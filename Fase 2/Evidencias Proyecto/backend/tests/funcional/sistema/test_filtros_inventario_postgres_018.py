@@ -1,25 +1,24 @@
-"""T5 (Feature 018): aislamiento cross-schema de los filtros de inventario (gated).
+"""Feature 018: aislamiento cross-schema de los filtros de inventario (gated).
 
 Cierra la evidencia que la suite SQLite no puede acreditar. SQLite tiene un unico
-contexto logico, de modo que ahi el `departamento_id` de otra institucion es una
-fila **visible** y responde **403**; en PostgreSQL cada tenant vive en su propio
-esquema y el identificador ajeno **no existe** en el esquema del actor. La spec
-(plan §1.4 y §3) exige no confundir ambas semantica:
+contexto logico; en PostgreSQL cada tenant vive en su propio esquema y los
+identificadores de otro esquema **no existen** para el actor. La spec (plan §1.4
+y §3, enmienda §12) fija esta semantica:
 
   * **AC-3**: `GET /api/v1/inventario/existencias?sede_id=<sede de otro tenant>`
     responde **200 con lista vacia**, nunca 403/404: `sede_id` es un filtro de
     lista, no un recurso. El contraste se fija aqui mismo: el endpoint de recurso
     `GET /api/v1/inventario/stock?sede_id=<sede ajena>` conserva el **404** de la
     Feature 011 (AC-3), cuyas pruebas gated siguen intactas.
-  * **AC-3/AC-4**: un `departamento_id` de otro tenant tampoco existe en el
-    esquema del actor y responde **200 con lista vacia**. No se escribe ninguna
-    prueba gated que espere el 403: esa semantica solo es observable en el arnes
-    SQLite.
-  * **AC-4**: `GET /api/v1/inventario/ambito` devuelve las opciones del propio
-    tenant -todas para el Administrador, solo su sede para el Bodeguero- sin
-    contaminacion del otro esquema.
+  * **D-19**: un `departamento_id` residual -de este o de otro esquema, existente
+    o no- se ignora: responde **200** con exactamente la misma lectura que sin el
+    parametro, acotada solo por rol y `sede_id`. El parametro ya no se declara ni
+    filtra.
+  * **AC-4/AC-18**: `GET /api/v1/inventario/ambito` devuelve **solo sedes** del
+    propio tenant -todas las activas para el Administrador, solo su sede para el
+    Bodeguero- sin `departamentos` ni contaminacion del otro esquema.
   * **AC-9**: cada tenant solo ve su catalogo y su saldo; los mismos numeros de
-    `sede_id`/`departamento_id` significan cosas distintas segun el esquema.
+    `sede_id` significan cosas distintas segun el esquema.
 
 COMO ACTIVARLA
     docker compose -f docker-compose.yml up -d db
@@ -313,9 +312,10 @@ def _sembrar_tenant_a(engine) -> dict[str, int]:
 def _sembrar_tenant_b(engine) -> dict[str, int]:
     """Tenant B: tres sedes (2 y 3 extra), dos departamentos con sede y saldo.
 
-    `sede_id=3` y `departamento_id=3` existen **solo** aqui, de modo que pedirlos
-    desde A prueba que un identificador de otro esquema es indistinguible de uno
-    inexistente en el esquema del actor.
+    `sede_id=3` y `departamento_id=3` existen **solo** aqui: el primero se usa
+    para probar el filtro de lista ajeno (200/[]) y el segundo, para comprobar
+    que un `departamento_id` residual no filtra ni revela nada entre esquemas
+    (D-19).
     """
     sesion = _sesion_tenant(engine, _INSTITUCION_B)
     try:
@@ -515,36 +515,39 @@ def test_sede_de_otro_tenant_devuelve_200_vacio_y_el_recurso_conserva_404(mundo_
 
 
 # ===========================================================================
-# AC-3/AC-4: `departamento_id` de otro esquema -> 200/[] (nunca 403 en PG)
+# D-19: `departamento_id` residual se ignora también entre esquemas
 # ===========================================================================
 
 
-def test_departamento_de_otro_tenant_devuelve_200_vacio_sin_403(mundo_018):
-    """AC-3/AC-4: entre esquemas la fila ajena no es visible: 200/[].
+def test_departamento_residual_se_ignora_sin_403_ni_filtro(mundo_018):
+    """D-19: el parametro retirado no filtra ni produce 403 entre esquemas.
 
-    El 403 de "departamento de otra institucion" solo es observable en el arnes
-    SQLite, donde la fila ajena convive en el mismo esquema (plan §1.4). En
-    PostgreSQL el identificador no existe para el actor y el filtro degrada a
-    lista vacia, exactamente como uno inexistente.
+    Se envia un departamento real del **otro** tenant y uno del propio: en ambos
+    casos la respuesta es **200** e identica a la lectura sin el parametro, que
+    incluye el catalogo y saldo del actor. El id residual no revela nada del otro
+    esquema ni recorta la lista.
     """
     departamento_solo_en_b = mundo_018["ids_b"]["departamento_sur"]
     with _cliente(mundo_018, mundo_018["identidad_admin_a"]) as cliente_a:
-        ajena = cliente_a.get(
+        ajeno = cliente_a.get(
             _RUTA_EXISTENCIAS, params={"departamento_id": departamento_solo_en_b}
         )
-    with _cliente(mundo_018, mundo_018["identidad_admin_b"]) as cliente_b:
-        propia_de_b = cliente_b.get(
-            _RUTA_EXISTENCIAS, params={"departamento_id": departamento_solo_en_b}
+        propio = cliente_a.get(
+            _RUTA_EXISTENCIAS,
+            params={"departamento_id": mundo_018["ids_a"]["departamento"]},
         )
+        sin_parametro = cliente_a.get(_RUTA_EXISTENCIAS)
 
-    assert ajena.status_code == 200, ajena.text
-    assert ajena.json() == []
-    assert ajena.status_code != 403, "entre esquemas no hay 403 de departamento"
-    # En B el mismo id resuelve a su sede y trae su saldo: era un id real.
-    assert propia_de_b.status_code == 200, propia_de_b.text
-    filas = propia_de_b.json()
-    assert _ids_producto(filas) == {mundo_018["ids_b"]["producto"]}
-    assert filas[0]["stock_total"] == 4, "saldo de Beta Sur"
+    assert sin_parametro.status_code == 200, sin_parametro.text
+    assert ajeno.status_code == 200, ajeno.text
+    assert ajeno.json() == sin_parametro.json(), (
+        "un departamento_id de otro esquema no debe filtrar ni dar 403"
+    )
+    assert propio.status_code == 200, propio.text
+    assert propio.json() == sin_parametro.json(), (
+        "un departamento_id propio tampoco filtra tras el retiro del parametro"
+    )
+    assert _ids_producto(sin_parametro.json()) == {mundo_018["ids_a"]["producto"]}
 
 
 # ===========================================================================
@@ -575,52 +578,39 @@ def test_cada_tenant_solo_ve_su_catalogo_y_su_saldo(mundo_018):
 
 
 # ===========================================================================
-# AC-4: lectura de ambito sin contaminacion del otro esquema
+# AC-4/AC-18: lectura de ambito sin contaminacion del otro esquema
 # ===========================================================================
 
 
 def test_ambito_administrador_contiene_solo_su_institucion(mundo_018):
-    """AC-4/D-6: el Administrador recibe sus sedes y departamentos con sede."""
+    """AC-4/AC-18: el Administrador recibe solo las sedes de su institucion."""
     with _cliente(mundo_018, mundo_018["identidad_admin_a"]) as cliente_a:
         ambito_a = _ambito(cliente_a)
 
+    assert set(ambito_a) == {"sedes"}, sorted(ambito_a)
     nombres_sedes_a = {fila["sede_nombre"] for fila in ambito_a["sedes"]}
     ids_sedes_a = {fila["sede_id"] for fila in ambito_a["sedes"]}
-    ids_departamentos_a = {
-        fila["departamento_id"] for fila in ambito_a["departamentos"]
-    }
 
     assert ids_sedes_a == {
         mundo_018["ids_a"]["sede_inicial"],
         mundo_018["ids_a"]["sede_extra"],
     }
     assert nombres_sedes_a == {_NOMBRE_SEDE_INICIAL, "Alfa Norte"}
-    assert ids_departamentos_a == {mundo_018["ids_a"]["departamento"]}
-    # Nada del tenant B, aunque comparta el numero de sede/departamento 2.
+    # Nada del tenant B, aunque comparta el numero de sede 2.
     assert mundo_018["ids_b"]["sede_sur"] not in ids_sedes_a
-    assert mundo_018["ids_b"]["departamento_sur"] not in ids_departamentos_a
     assert not {"Beta Centro", "Beta Sur"} & nombres_sedes_a
-    assert not {"Beta Bodega", "Beta Logistica"} & {
-        fila["departamento_nombre"] for fila in ambito_a["departamentos"]
-    }
 
 
-def test_ambito_bodeguero_solo_su_sede_y_sus_departamentos(mundo_018):
-    """AC-4/D-6: el Bodeguero no recibe sedes ajenas ni de otra sede."""
+def test_ambito_bodeguero_solo_su_sede(mundo_018):
+    """AC-4/D-6: el Bodeguero no recibe sedes ajenas ni opciones departamentales."""
     with _cliente(mundo_018, mundo_018["identidad_bodeguero_a"]) as cliente_a:
         ambito = _ambito(cliente_a)
 
+    assert set(ambito) == {"sedes"}, sorted(ambito)
     assert [fila["sede_id"] for fila in ambito["sedes"]] == [
         mundo_018["ids_a"]["sede_extra"]
     ]
     assert ambito["sedes"][0]["sede_nombre"] == "Alfa Norte"
-    assert {fila["departamento_id"] for fila in ambito["departamentos"]} == {
-        mundo_018["ids_a"]["departamento"]
-    }
-    assert all(
-        fila["sede_id"] == mundo_018["ids_a"]["sede_extra"]
-        for fila in ambito["departamentos"]
-    )
 
 
 # ===========================================================================

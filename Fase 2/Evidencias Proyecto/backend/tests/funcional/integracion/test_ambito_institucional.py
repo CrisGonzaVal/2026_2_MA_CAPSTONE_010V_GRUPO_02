@@ -6,9 +6,10 @@ inventario, catalogo y movimientos propios, y se observa, por rol, que:
 
   * Administrador/Bodeguero/Solicitante solo ven y operan datos de su institucion
     (derivada de `usuario.departamento_id -> departamento.institucion_id`, D-4).
-  * `departamento_id` de otra institucion en `/inventario/existencias` responde
-    403 (no se filtra en silencio); un `sede_id` ajeno o distinto en
-    `/inventario/stock` responde 404 (Feature 011, AC-3/AC-7).
+  * `departamento_id` residual en `/inventario/existencias` se ignora tras la
+    enmienda §12 de la 018 (D-19): responde 200 con la lectura acotada por
+    institucion, sin filtrar ni revelar datos ajenos; un `sede_id` ajeno o
+    distinto en `/inventario/stock` responde 404 (Feature 011, AC-3/AC-7).
   * Una identidad limitada sin institucion resoluble responde 403; nunca obtiene
     alcance global.
   * Superadmin conserva alcance global.
@@ -316,12 +317,20 @@ def test_catalogo_no_incluye_productos_de_otra_institucion(motor, ambito):
 
 
 def test_existencias_departamento_ajeno_responde_403(motor, ambito):
-    """`departamento_id` de otra institucion responde 403, no una lista vacia."""
+    """El nombre conserva el corte historico de la 008; la enmienda §12 de la 018
+    retiro el parametro departamental: un `departamento_id` residual se ignora
+    (D-19) y responde **200** con la misma lectura acotada por institucion.
+
+    No hay 403 de departamento ajeno porque ya no existe semantica departamental
+    en existencias; el id residual tampoco filtra ni revela datos del otro tenant.
+    """
     with _cliente(motor, "Administrador", ambito["departamento_id"]) as cliente:
         respuesta = cliente.get(
             RUTA_EXISTENCIAS, params={"departamento_id": ambito["dep_ajeno_id"]}
         )
-    assert respuesta.status_code == 403, respuesta.text
+        sin_parametro = cliente.get(RUTA_EXISTENCIAS)
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == sin_parametro.json()
 
 
 def test_existencias_departamento_propio_responde_200(motor, ambito):

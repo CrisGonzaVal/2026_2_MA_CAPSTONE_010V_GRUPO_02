@@ -315,6 +315,9 @@ visibilidad del checkbox para los **tres** roles está cubierta por los **3 caso
 `inventario.component.spec.ts` (bucle de rol), y solo Administrador y Solicitante
 quedaron verificados en vivo.
 
+**Actualización T21/T22 (28/Nov/2026):** el Bodeguero quedó verificado en 4200 y 8080,
+ya con el contrato sin departamento (`e018-01` y `e018-09`); el detalle está en §13.
+
 ### 12.3 Humo 8080 tras rebuild (27/Nov/2026)
 
 | Paso | Resultado real |
@@ -356,3 +359,49 @@ esta sección y en la captura.
 No hubo escrituras de negocio ni SQL de escritura durante T15: solo lecturas de
 contraste, inicios de sesión de Clerk y la reconstrucción de la imagen del frontend.
 No se reseteó la base ni se modificó `database/`, `backend/` ni `inventario.service.ts`.
+
+## 13. Enmienda 28/Nov/2026 — retiro del filtro departamental (T16–T23)
+
+Verificación de la **§12** de la spec (AC-14…AC-19), **backend y frontend**. Cierra el
+cambio *breaking* de dos operaciones ya publicadas: `GET /api/v1/inventario/existencias`
+sin `departamento_id` y `GET /api/v1/inventario/ambito` solo con `sedes`. Sin cambios de
+DDL, modelo, semilla, versión de esquema, matriz ni capacidades. La historia de §1–§11 y de
+§12 sigue intacta; esta sección registra la evidencia del cierre.
+
+### 13.1 Suites, contrato y build (T16–T20)
+
+| Comprobación | Resultado real |
+|---|---|
+| `cd backend && python -m pytest -q` (SQLite) | **2321 passed / 135 skipped / 0 failed** (414,02 s); los 135 skips son los gated sin variable |
+| `POSTGRES_TEST_URL=…; python -m pytest -q` (gated PostgreSQL 16) | **2449 passed / 7 skipped / 0 failed** (1006,20 s); los 7 skips son Redis sin `REDIS_TEST_URL`; módulo focalizado `test_filtros_inventario_postgres_018.py` **6 passed / 0 skipped**; `apt_erp` intacta (5 instituciones, 4 esquemas `tenant_%`, `version_esquema 026.1` y misma marca temporal) |
+| `npx ng test --watch=false --browsers=ChromeHeadless` | **758 SUCCESS / 0 failed**; focalizado servicio+componente **63/63** |
+| `npx ng build` | limpio, sin avisos de presupuesto: **Initial 348,36 kB** crudo / **96,61 kB** transferido; bundle servido **`main-XNRNNO63.js`** |
+| OpenAPI vivo (`app.openapi()`) | **73** operaciones v1 / **75** totales; `MATRIZ_PERMISOS` **73** y conjunto de claves idéntico en ambas direcciones; `GET /inventario/existencias` publica `q`, `categoria_id`, `sede_id`, `solo_criticos` (sin `departamento_id`); `AmbitoInventarioRespuesta` solo con `sedes`; `DepartamentoFiltroRespuesta` ausente |
+| 8080 tras `build frontend` + `up -d --force-recreate frontend` | imagen **`37ad86a1256e`** (`sha256:37ad86a1…`), contenedor **healthy**; `index.html` sirve `main-XNRNNO63.js`, el bundle anterior `main-UJT3LSFR.js` da **404** y `/inventario` (deep link) responde **200** |
+
+### 13.2 Mapeo AC-14…AC-19
+
+**AC-14 — Administrador solo con filtro de sede y sin nota D-3.**
+- **Tests:** `inventario.component.spec.ts` — *«el Administrador consulta el ámbito y ve solo el selector de sede»*, *«al elegir una sede acota la consulta y recalcula la franja de indicadores»*, *«volver a «Todas las sedes» no envía sede_id ni departamento_id»*, *«combina la sede con texto, categoría y «Solo stock crítico»»* y *««Limpiar filtros» restablece la sede y los filtros existentes»*.
+- **Recorrido 4200/8080:** `e018-04-admin-solo-sede.png` (solo `#filtro-sede`, opción «Todas las sedes», sin selector departamental), `e018-05-admin-sede-maipu.png` (`?sede_id=2` → 200, franja 6/6/2) y `e018-08-8080-admin-solo-sede.png` (misma vista en el build de producción).
+
+**AC-15 — Bodeguero sin selectores ni nota, con 409 y sin parámetros organizacionales.**
+- **Tests:** `inventario.component.spec.ts` — *«el Bodeguero no ve selectores ni la nota y no se pinta una tarjeta vacía»*, *«el Bodeguero no envía sede_id ni departamento_id al consultar existencias»* y *«un 409 de ámbito sin sede deja la vista con aviso y sin filtros sustitutos»*; `test_filtros_inventario_018.py::test_ambito_bodeguero_recibe_solo_su_sede`, `::test_ambito_bodeguero_sin_sede_responde_409`, `::test_existencias_bodeguero_sin_sede_responde_409`; gated `test_ambito_bodeguero_solo_su_sede` y `test_filtro_propio_acota_saldo_y_sede_ajena_en_rol_operativo_da_vacio`.
+- **Recorrido 4200/8080:** `e018-01-bodeguero-sin-selectores.png` y `e018-09-8080-bodeguero-sin-selectores.png` (0 `<select>`, sin tarjeta ni nota; existencias sin `sede_id`/`departamento_id`; ámbito solo `sedes`). El **409** no es reproducible en la UI sin una escritura organizacional: la única identidad operativa sin sede no es cuenta de prueba; queda acreditado por la suite y por la evidencia histórica §6.1, sin inventar una sede.
+
+**AC-16 — Ninguna petición con `departamento_id`; combinación y limpieza.**
+- **Tests:** `inventario.component.spec.ts` — *«ninguna secuencia de interacción envía departamento_id»*, *««Solo con stock» se combina con texto, categoría, críticos y el filtro de sede»*, *«volver a «Todas las sedes»…»* y *««Limpiar filtros»…»*; `inventario.service.spec.ts` — *«obtenerExistencias envía solo sede_id y nunca departamento_id (AC-18)»*; residual D-19 en `test_filtros_inventario_018.py::test_existencias_ignora_departamento_id_residual` (4 parámetros) y `::test_existencias_residual_no_altera_la_interseccion_con_sede`, más gated `test_departamento_residual_se_ignora_sin_403_ni_filtro`.
+- **Recorrido 4200/8080:** `e018-06-admin-combinacion.png` (sede + texto + categoría + críticos + «Solo con stock» → 1 fila, sin lectura nueva), `e018-03-solicitante-solo-con-stock.png` y `e018-11-8080-solicitante-solo-con-stock.png` (checkbox 10→6 filas, franja intacta, sin `departamento_id`).
+
+**AC-17 — Estados de vacío, carga y error conservados.**
+- **Tests:** `inventario.component.spec.ts` — *«con la sede filtrada sin resultados muestra el vacío filtrado»*, *«sin productos con stock muestra un vacío que distingue la falta de stock»* y *«el vacío de catálogo prevalece sobre el vacío de «Solo con stock»»*; los mensajes literales y la precedencia de D-12 no se tocaron.
+- **Recorrido 4200:** `e018-07-admin-vacio-filtrado.png` (Sede Maipu + texto sin coincidencias → «Ningún insumo coincide con los filtros aplicados.»); 8080 conserva el mismo comportamiento.
+
+**AC-18 — Contrato limpio, matriz y DDL sin cambios.**
+- **Tests:** `test_filtros_inventario_018.py::test_openapi_publica_ambito_y_el_parametro_sede_id`, `::test_openapi_documenta_respuestas_de_ambito_y_existencias`, `::test_openapi_publica_61_operaciones_tras_018` (nombre histórico; afirma **73** v1 / **75** totales), `::test_matriz_tiene_exactamente_61_operaciones_tras_018` (nombre histórico; afirma **73**), `::test_matriz_conserva_las_operaciones_previas_intactas` y `::test_capacidad_inventario_asociada_a_la_operacion_de_ambito`; `test_dto_ambito_018.py` (solo `sedes`, sin campos ni tipo departamental); `test_ambito_institucional.py::test_existencias_departamento_ajeno_responde_403` (nombre histórico; residual 200 e igualdad, no 403).
+- **Contrato vivo (T19):** **73** v1 / **75** totales; matriz **73** sin diferencias con OpenAPI; `departamento_id` y `departamentos` ausentes; `DepartamentoFiltroRespuesta` ausente; `departamento_id` residual **200** idéntico a la lectura sin el parámetro y sin ampliar el alcance. `git status` sin cambios en `database/`, `backend/app/models/`, DDL, semilla ni `026.1`.
+
+**AC-19 — Suites, build y recorridos de cierre.**
+- **Suites/build:** `pytest` SQLite **2321/135/0**; gated PostgreSQL **2449/7/0**; `ng test` **758/0**; `ng build` limpio; contrato y matriz 73/75; `apt_erp` intacta.
+- **Recorrido 4200 (T21):** Administrador (solo sede, combinación, limpieza y vacío), Bodeguero (0 selectores, sin nota ni tarjeta, sin parámetros organizacionales) y Solicitante (0 selectores, sin ámbito, checkbox funcional). **Humo 8080 (T22):** imagen `37ad86a1256e` healthy, `main-XNRNNO63.js`, bundle anterior 404, deep link 200 y los tres roles con el mismo comportamiento.
+- **Capturas:** `e018-01` a `e018-11` (las `e018-01…07` del recorrido 4200 y las `e018-08…11` del humo 8080). No hubo escrituras de negocio ni resets; solo lecturas, sesiones Clerk y la reconstrucción de la imagen.

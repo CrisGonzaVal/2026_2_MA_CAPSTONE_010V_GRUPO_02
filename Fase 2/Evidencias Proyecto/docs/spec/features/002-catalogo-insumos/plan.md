@@ -374,6 +374,8 @@ Devuelve las claves: `categoria_papeleria`, `categoria_toner`, `producto_resma`,
 | `test_crear_producto_con_categoria_inexistente_responde_404` | AC-11 | `POST /productos` con `categoria_id: 999999` → 404 con mensaje (no 500) |
 | `test_crear_producto_con_categoria_valida_sigue_creando` | AC-11 | El camino feliz de `POST /productos` no se rompió (regresión) |
 
+> **Nota (enmienda 018 §12, 28/Nov/2026):** `test_filtro_por_departamento_acota_sedes_y_total` conserva el nombre histórico; desde T16 usa `?sede_id=<bodega>` y mantiene las mismas aserciones de AC-7, porque `departamento_id` se retiró de `GET /inventario/existencias`.
+
 En `test_smoke.py` se agrega **un** caso a `CASOS_LECTURA`:
 `("existencias", "GET", "/api/v1/inventario/existencias", 200)`, y se actualizan los
 docstrings del módulo y de `test_endpoint_de_lectura_responde` ("10" → "11"). No se

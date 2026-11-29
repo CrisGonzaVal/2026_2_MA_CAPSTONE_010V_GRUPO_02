@@ -125,6 +125,7 @@ def datos_catalogo(motor, datos_base):
         ids = {
             "categoria_toner_id": categoria_toner.categoria_id,
             "departamento_bodega_id": departamento_bodega.departamento_id,
+            "sede_bodega_id": sede_bodega.sede_id,
             "producto_resma_id": resma.producto_id,
             "producto_toner_id": toner.producto_id,
             "producto_boligrota_id": boligrota.producto_id,
@@ -241,7 +242,14 @@ def test_filtro_por_categoria(cliente, datos_catalogo):
 
 
 def test_filtro_por_departamento_acota_sedes_y_total(cliente, datos_catalogo):
-    solo_bodega = _obtener(cliente, departamento_id=datos_catalogo["departamento_bodega_id"])
+    """El nombre conserva el corte historico de la 002; la enmienda §12 de la 018
+    retiro `departamento_id`: el filtro de ubicacion vigente es `sede_id`.
+
+    La asercion de AC-7 se conserva intacta: con la sede de Bodega, la resma
+    expone una sola sede y `stock_total` deja de sumar Operaciones; el cuaderno,
+    que solo vive en Operaciones, desaparece.
+    """
+    solo_bodega = _obtener(cliente, sede_id=datos_catalogo["sede_bodega_id"])
 
     resma = _por_id(solo_bodega, datos_catalogo["producto_resma_id"])
     assert [sede["sede_nombre"] for sede in resma["sedes"]] == ["Bodega"]
@@ -304,7 +312,7 @@ def test_consultar_existencias_no_altera_el_stock(cliente, datos_catalogo):
 
     _obtener(cliente)
     _obtener(cliente, q="resma", solo_criticos="true")
-    _obtener(cliente, departamento_id=datos_catalogo["departamento_bodega_id"])
+    _obtener(cliente, sede_id=datos_catalogo["sede_bodega_id"])
 
     assert cliente.get(RUTA_STOCK).json() == antes
 

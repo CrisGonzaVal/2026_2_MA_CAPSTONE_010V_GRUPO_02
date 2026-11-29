@@ -209,36 +209,21 @@ class SedeFiltroRespuesta(BaseModel):
     sede_nombre: str
 
 
-class DepartamentoFiltroRespuesta(BaseModel):
-    """Opcion de departamento de `GET /inventario/ambito` (Feature 018, AC-4).
-
-    Ademas del id y el nombre expone la **asociacion obligatoria** `sede_id`: es
-    lo que permite acotar los departamentos a la sede elegida sin volver a
-    consultar organizacion (spec D-6). Un departamento sin sede no es opcion, por
-    eso `sede_id` no es opcional.
-
-    Tampoco declara `from_attributes`: la fila se proyecta explicitamente.
-    """
-
-    departamento_id: int
-    departamento_nombre: str
-    sede_id: int
-
-
 class AmbitoInventarioRespuesta(BaseModel):
-    """Read model de `GET /inventario/ambito` (Feature 018, plan §1.2).
+    """Read model de `GET /inventario/ambito` (Feature 018, plan §1.2; §12).
 
-    Las dos colecciones salen siempre, aunque esten vacias: el Bodeguero con sede
-    inactiva recibe listas vacias y un Bodeguero sin sede recibe 409 desde el
-    servicio, nunca un ambito sustituto (spec D-5).
+    Tras la enmienda 28/Nov/2026 (spec §12, D-17) el cuerpo expone **solo** la
+    coleccion `sedes`: la lectura alimenta el selector de sede y ya no publica
+    opciones departamentales, porque el saldo operativo tiene granularidad
+    `(sede, producto)`. La coleccion sale siempre, aunque este vacia: el Bodeguero
+    con sede inactiva recibe `sedes: []` y un Bodeguero sin sede recibe 409 desde
+    el servicio, nunca un ambito sustituto (spec D-5).
 
-    No lleva `from_attributes`: cruza sede y departamento con proyecciones
-    explicitas armadas por el service, y no expone usuarios, tickets, productos,
-    stock ni agregados.
+    No lleva `from_attributes`: la proyeccion de sede la arma el service y el DTO
+    no expone usuarios, tickets, productos, stock ni agregados.
     """
 
     sedes: List[SedeFiltroRespuesta]
-    departamentos: List[DepartamentoFiltroRespuesta]
 
 
 # ---------------------------------------------------------------------------

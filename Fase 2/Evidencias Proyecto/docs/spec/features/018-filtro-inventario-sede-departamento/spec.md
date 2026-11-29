@@ -1,6 +1,7 @@
 # Feature 018: Filtros de existencias por sede y departamento
 
 **Estado:** Cerrada (21/Oct/2026). **Enmienda post-cierre del 27/Nov/2026 — checkbox «Solo con stock» (§11): cerrada el 27/Nov/2026 (T14/T15).**  
+**Enmienda post-cierre del 28/Nov/2026 — retiro del filtro departamental en UI y API (§12): aprobada e implementada (28/Nov/2026, T16–T23).**  
 **Release:** 2.0 — backlog posterior al Sprint 6  
 **Tipo:** Mejora de consulta de inventario
 
@@ -491,3 +492,382 @@ un `id` estable permite, además, la prueba DOM del contrato.
 - **Cierre de la enmienda** exige, por ser un cambio de frontend, reconstruir la imagen
   (`docker compose -f docker-compose.yml build frontend` + `up -d frontend`) y verificar los dos
   puertos, además de la suite y el build en verde.
+
+## 12. Enmienda post-cierre (28/Nov/2026): retiro del filtro departamental (UI y API)
+
+> **Qué enmienda.** No crea una feature nueva ni reescribe la historia ni el cierre de la 018:
+> retira de la pestaña «Existencias» el **selector de departamento** —y la nota literal de D-3 que
+> lo acompañaba—, deja el **selector de sede** como único filtro organizacional —visible solo para
+> el Administrador— y **limpia el API** de la semántica departamental que ya no tiene respaldo:
+> retira `departamento_id` de `GET /inventario/existencias` y `departamentos` de
+> `GET /inventario/ambito`. Añade las decisiones **D-15…D-19** y los criterios **AC-14…AC-19**.
+> **No cambia el DDL, el modelo de datos, la semilla, la versión de esquema, la matriz de
+> autorización (sin altas ni bajas), las capacidades ni los permisos**; sí cambia, de forma
+> deliberada y *breaking*, el contrato publicado de dos operaciones existentes. Las secciones
+> §1–§11 y el cierre del 21/Oct/2026 quedan intactos; lo superado se registra en §12.8.
+
+### 12.1 Problema
+
+La 018 expuso un selector departamental que nunca produjo información departamental. El saldo
+operativo tiene granularidad `(sede, producto)` y `stock_sede` sigue siendo su única fuente; el
+retiro de un pedido rebaja el saldo de `ticket.sede_id` y deja un `movimiento_inventario` con
+`stock_sede_id`, tipo, cantidad, fecha y observación, **sin** `departamento_id`; el ticket guarda
+`usuario_id` y `sede_id`, tampoco un departamento. La única atribución departamental del sistema es
+`usuario.departamento_id`, que es el valor **actual** y mutable, no el vigente al mover el stock.
+Por eso elegir un departamento solo puede significar «la sede de ese departamento» (D-2), y ese
+selector ya no aporta nada:
+
+- Para el **Bodeguero** es redundante: todas sus opciones pertenecen a su sede y el servidor ya
+  acota a ella; la selección solo ocultaba productos sin fila de stock, algo que «Solo con stock»
+  (§11) resuelve mejor y sin estrechar el catálogo.
+- Para el **Administrador** duplica el selector de sede: dos departamentos de una misma sede
+  devuelven el mismo saldo y las mismas filas, y el selector departamental no expresa ninguna
+  partición que el selector de sede no exprese ya.
+- La nota D-3 existía para advertir que el saldo no se divide por departamento. Sin selector
+  departamental no queda nada que advertir, y mantener ambos perpetúa en la interfaz una
+  granularidad que el dominio no posee. No existe hoy un informe de consumo por departamento (la
+  Feature 015 sigue pendiente y sin carpeta) que justifique conservar el control.
+
+En resumen: no falta un «registro por departamento»; el modelo nunca lo tuvo y el filtro
+departamental no lo simulaba. Lo que sobra es el control que sugiere lo contrario.
+
+El problema no se agota en la interfaz. El API sigue publicando `departamento_id` en
+`GET /inventario/existencias` y `departamentos` en `GET /inventario/ambito`, y el frontend es su
+único consumidor; retirado el selector, esa superficie queda como contrato muerto que promete una
+capacidad inexistente. Mantenerla obligaría a documentar y probar para siempre un parámetro que ya
+no usa nadie y que un cliente nuevo leería como una partición departamental disponible.
+
+### 12.2 Objetivo
+
+Retirar el selector de departamento y la nota D-3 de la pestaña «Existencias», dejar el selector de
+sede como único filtro organizacional —del Administrador, incluida la opción «Todas las sedes»—,
+eliminar toda selección organizacional del Bodeguero (su ámbito lo fija el servidor) y **limpiar el
+contrato del API** de la semántica departamental: existencias solo con `sede_id` y ámbito solo con
+sedes. Se conservan la autorización y los acotamientos server-side, el resto de filtros, los estados
+de vacío, carga, error y 409 del Bodeguero sin sede, y la matriz sin altas ni bajas.
+
+### 12.3 Alcance de la enmienda
+
+#### Dentro
+
+- Retiro del control de selección de departamento de la pestaña «Existencias» para **todos** los
+  roles, y retiro de la nota literal de D-3 junto con él.
+- Conservación del selector de sede del **Administrador**, con la opción «Todas las sedes» y la
+  misma semántica de `sede_id` de la 018 (lista, `stock_total`, `es_critico` y franja).
+- **Bodeguero** sin ningún selector organizacional ni tarjeta de filtros vacía: su vista carga el
+  agregado de su sede que resuelve el servidor, y conserva el aviso de sede no asignada (409).
+- **Retiro de `departamento_id` de `GET /api/v1/inventario/existencias`**: firma del endpoint,
+  servicio, documentación, OpenAPI y pruebas. `listar_existencias` deja de resolver
+  `sede_de_departamento` y de llamar a `validar_departamento_en_alcance`; conserva `sede_id` con la
+  semántica actual. No se tocan otros usos de `departamento_id` en organización, usuarios ni
+  tickets.
+- **Retiro de `departamentos` de `GET /api/v1/inventario/ambito`**: `AmbitoInventarioRespuesta`
+  queda solo con `sedes` y `DepartamentoFiltroRespuesta` se elimina (solo lo usaba el ámbito). Se
+  conservan los roles Administrador+Bodeguero, el gating `inventario`, el 409 del Bodeguero sin sede y
+  la semántica de sedes activas; `summary`, `description` y el contrato semántico se actualizan.
+- **Frontend:** `AmbitoInventario` solo con `sedes`, `DepartamentoFiltro` eliminado y
+  `FiltrosExistencias` solo con `sede_id`; la vista y su servicio HTTP dejan de enviar
+  `departamento_id` y de usar o renderizar departamentos.
+- Conservación de la combinación de la sede con texto, categoría, «Solo stock crítico», «Solo con
+  stock» y «Limpiar filtros», y de la precedencia de estados vacíos de AC-6/D-12.
+- Actualización de las pruebas de backend (`test_filtros_inventario_018.py`,
+  `test_dto_ambito_018.py`, gated PostgreSQL si usa departamentos y aserciones OpenAPI) y de las
+  pruebas de frontend que exigían el selector departamental, la nota o los tipos retirados; pruebas
+  nuevas de ausencia de controles, campos y parámetros.
+- `pytest`, `npx ng test`, `npx ng build`, recorrido funcional en 4200 y humo en 8080 con la imagen
+  reconstruida.
+
+#### Fuera
+
+- Cambiar la matriz de autorización, las capacidades, el gating o los permisos: no hay altas ni bajas
+  y el número de operaciones publicadas no cambia.
+- Rechazar con **422** un `departamento_id` residual: se ignora conforme a D-19.
+- Añadir `departamento_id` a `movimiento_inventario`, al ticket o a `stock_sede`, o crear cualquier
+  atribución, historial o informe de consumo departamental. La Feature 015 no se toca.
+- Modificar otros usos de `departamento_id` en organización, usuarios o tickets, o sus contratos.
+- Modificar tickets, retiro, movimientos, dashboard, compras o autenticación Clerk.
+- Cambiar el modelo de datos, el DDL, la semilla o la versión de esquema.
+- Cambiar la visibilidad o el comportamiento de Solicitante y Superadmin.
+- Rediseñar la barra de filtros, mover el selector de sede a otra superficie o crear un componente
+  compartido; persistir filtros; alterar la semántica de los indicadores o de «Solo con stock».
+
+### 12.4 Decisiones
+
+#### D-15 — El selector departamental sale de la interfaz, con su nota
+
+El control de selección de departamento y la nota literal de D-3 se retiran de la pestaña
+«Existencias» para todos los roles. No quedan ocultos, deshabilitados ni reemplazados por una
+sección de agrupación: simplemente dejan de existir en la vista.
+
+**Por qué:** la selección departamental no particionaba el saldo (D-2) ni filtraba nada que el
+selector de sede no filtrara; su único efecto adicional —ocultar productos sin fila de stock en la
+sede— lo cubre mejor «Solo con stock» (§11) sin estrechar el catálogo ni exigir una explicación. La
+nota D-3 era una salvaguarda contra una lectura falsa del saldo, no una funcionalidad: al
+desaparecer el selector desaparece el riesgo que advertía. Conservar el control obligaría a
+mantener en la interfaz la idea de un saldo departamental que el modelo no tiene.
+
+#### D-16 — Un solo filtro organizacional: la sede del Administrador
+
+El Administrador conserva el selector de sede con «Todas las sedes» y las sedes de su ámbito; el
+Bodeguero no ve ningún selector organizacional. La vista del Bodeguero carga el agregado de su sede
+que el servidor fija, y no se renderiza para él una tarjeta de filtros vacía ni un control
+deshabilitado.
+
+**Por qué:** de los dos selectores de la 018, solo el de sede cambia el ámbito que resuelve el
+servidor para el Administrador. El del Bodeguero no podía cambiar su alcance —todas sus opciones
+eran de su sede— y su único efecto era acotar a productos con fila de stock, que es una decisión de
+presentación ya cubierta por «Solo con stock». Mostrar un selector sin efecto, o su tarjeta vacía,
+sugeriría una elección que no existe; la interfaz debe reflejar que el ámbito operativo del
+Bodeguero lo determina el servidor.
+
+#### D-17 — Limpieza deliberada del contrato del API
+
+`GET /api/v1/inventario/existencias` deja de aceptar `departamento_id`: el parámetro desaparece de la
+firma, del servicio, de la documentación y de OpenAPI. `GET /api/v1/inventario/ambito` deja de
+devolver `departamentos`: el DTO queda solo con `sedes` y el tipo de opción departamental se elimina
+al quedar sin uso. El frontend alinea sus tipos (`AmbitoInventario` solo con sedes,
+`FiltrosExistencias` solo con `sede_id`, sin `DepartamentoFiltro`) y deja de enviar o renderizar
+departamentos. Se conservan los roles Administrador+Bodeguero del ámbito, su gating `inventario`, el
+409 del Bodeguero sin sede y la semántica de sedes activas; `sede_id` conserva su comportamiento.
+
+**Por qué:** (1) el filtro departamental **no tenía respaldo de dominio**: no existe saldo ni
+movimiento por departamento (D-2/D-18), de modo que el parámetro solo resolvía la sede y su único
+efecto era omitir productos sin fila de stock; (2) el **frontend es el único consumidor** de ambas
+operaciones y se actualiza en el mismo cambio, así que conservar el contrato dejaría una superficie
+muerta que un cliente nuevo leería como una capacidad existente; (3) el ámbito **solo alimentaba el
+selector retirado** y el estado del Bodeguero, que no necesita los departamentos. Es un cambio
+*breaking* de contrato —dos operaciones ya publicadas—, pero **no** de DDL, modelo, semilla,
+versión de esquema, matriz (sin altas ni bajas) ni número de operaciones OpenAPI. El coste se
+concentra en las pruebas y en `docs/spec/stack.md`, que se actualizó al cierre.
+**Alternativa descartada:** conservar el parámetro «por compatibilidad», que mantendría documentación
+y pruebas de una capacidad inexistente sin ningún consumidor real.
+
+#### D-18 — No se crea ni se simula atribución departamental
+
+No se añade `departamento_id` a `movimiento_inventario`, al ticket ni a `stock_sede`, no se
+reconstruye a posteriori la relación departamento–movimiento y no se ofrece ningún reporte de
+consumo por departamento en esta enmienda.
+
+**Por qué:** el retiro ya rebaja `stock_sede` y audita contra esa fila; el ticket solo conserva
+`usuario_id` y `sede_id`; y `usuario.departamento_id` es el valor actual, que puede cambiar después
+del movimiento. Una atribución departamental fiel exigiría capturar y persistir el departamento en
+el momento del retiro, lo que es un cambio de modelo de datos con justificación aprobada en
+`docs/spec/stack.md` (AGENTS.md §7) y un alcance muy superior al de esta petición. Inventar la
+atribución leyendo el departamento actual produciría un dato falso; por eso la interfaz deja de
+sugerirla en lugar de simularla. Si en el futuro la 015 requiere consumo departamental, se especifica
+con su propio registro histórico.
+
+#### D-19 — Un `departamento_id` residual se ignora, no se rechaza
+
+Tras el retiro, un cliente que envíe `?departamento_id=…` recibe **200** con la lectura acotada por
+rol y, si corresponde, por `sede_id`; el parámetro ya no se publica ni filtra. No se añade un 422
+dedicado para parámetros de consulta desconocidos.
+
+**Por qué:** es el comportamiento estándar de FastAPI y el del resto del API, que hoy ignora
+cualquier query param no declarado; un 422 solo en esta ruta introduciría una validación especial
+que no existe en ninguna otra operación y exigiría pruebas propias sin mejorar la seguridad, porque
+el ámbito por rol lo sigue fijando el servidor. El efecto de un cliente obsoleto es acotado: deja de
+ocultar productos sin fila de stock en la sede; nunca amplía el alcance autorizado.
+**Alternativa descartada:** rechazo explícito con 422, que además obligaría a decidir si se rechazan
+todos los parámetros desconocidos del API —una decisión transversal— y no solo este.
+
+### 12.5 Reglas del flujo
+
+1. **Administrador.** Al abrir «Existencias» consulta la lectura de ámbito —que ya solo devuelve
+   sedes activas— para poblar el selector de sede y carga las existencias sin `sede_id`. Elegir una
+   sede envía `?sede_id=…`; «Todas las sedes» no envía el parámetro y recupera el agregado permitido
+   por rol. Lista, `stock_total`, `es_critico` y franja corresponden a la respuesta (AC-1 vigente).
+2. **Bodeguero.** Consulta la lectura de ámbito solo para resolver su estado; no se renderiza
+   ningún selector. Las existencias se piden sin `sede_id` y el servidor las acota a su sede, como
+   hoy sin filtros organizacionales.
+3. **Solicitante.** No consulta el ámbito ni ve selectores; conserva exactamente la vista y las
+   peticiones de la 018 y de la §11. **Superadmin** sigue sin acceso a la vista.
+4. **Contrato de existencias:** el único filtro organizacional publicado es `sede_id`.
+   `departamento_id` deja de declararse; si un cliente lo envía, se ignora y no filtra (D-19).
+5. **Contrato de ámbito:** responde solo `sedes` (ID y nombre), sin `departamentos`; conserva
+   Administrador+Bodeguero, gating `inventario`, 409 del Bodeguero sin sede y sedes activas.
+6. La sede del Administrador se combina en intersección con texto, categoría, «Solo stock crítico»
+   y «Solo con stock»; cambiar de sede conserva los filtros de cliente y reaplica la cadena sobre
+   la nueva respuesta. «Limpiar filtros» restablece la sede y todos los filtros de cliente, y solo
+   emite una lectura nueva si había una sede activa.
+7. **Bodeguero sin sede:** el 409 de la lectura de ámbito se muestra como aviso de sede no
+   asignada, sin selectores sustitutos y sin presentar el listado como «sin resultados de filtros».
+   La vista no inventa una sede ni ofrece una opción por defecto.
+8. **Estados vacíos:** se conserva la precedencia vigente —catálogo vacío → «El catálogo no tiene
+   insumos cargados.»; con «Solo con stock» y catálogo no vacío → «Ningún insumo con stock coincide
+   con los filtros aplicados.»; en los demás casos con filtros → «Ningún insumo coincide con los
+   filtros aplicados.»—. Carga y error conservan sus mensajes y su orden; un error del backend no se
+   presenta como «sin stock» ni como «sin sede».
+9. **Fallo de la lectura de ámbito del Administrador:** se conserva el aviso actual y no se ofrece
+   un selector sin opciones; las existencias siguen cargándose como hoy, sin que el fallo del
+   ámbito las oculte.
+10. **Sin cambios fuera de alcance:** autorización, matriz (sin altas ni bajas), capacidad, gating,
+    DDL, modelo, semilla y versión de esquema quedan como en la 018; otros usos de `departamento_id`
+    en organización, usuarios y tickets no se tocan.
+
+### 12.6 Contrato de la interfaz
+
+| Elemento | Contrato |
+|---|---|
+| Selector de sede | `<select id="filtro-sede">` con `<label for>` «Sede», opción `''` = «Todas las sedes» y las sedes del ámbito. Visible **solo** para Administrador. Envía `sede_id` únicamente con una sede elegida; conserva foco visible y clases Tailwind. |
+| Selector de departamento | **No existe en el DOM** para ningún rol. No se sustituye por un control deshabilitado, una sección de agrupación ni una nota. |
+| Nota D-3 | **No se renderiza** para ningún rol; su texto deja de ser un requisito de la interfaz y las pruebas que lo exigían se retiran o se invierten en «no aparece». |
+| Tarjeta de filtros organizacionales | Se renderiza solo si hay al menos un control que mostrar (Administrador). Para el Bodeguero no se pinta una tarjeta vacía. |
+| Petición de existencias | `GET /inventario/existencias` declara **solo** `sede_id` (opcional, solo Administrador). `departamento_id` ya no existe en el contrato ni se envía; un valor residual se ignora (D-19). Sin sede elegida, sin parámetros organizacionales. |
+| Lectura de ámbito | `GET /inventario/ambito` devuelve **solo sedes** (`sede_id`, `sede_nombre`): sin `departamentos` ni tipo de opción departamental. Administrador la usa para las opciones de sede; Bodeguero solo para su estado (200/401/403/409). Solicitante no la consulta; Superadmin no accede a la vista. |
+| Tipos de la vista | `AmbitoInventario` solo con `sedes`; `FiltrosExistencias` solo con `sede_id`; `DepartamentoFiltro` eliminado. |
+| Combinación y limpieza | La sede se combina con texto, categoría, críticos y «Solo con stock»; «Limpiar filtros» restablece todo y solo relee existencias si había sede activa. |
+| Indicadores | Sin cambios: siguen midiendo la respuesta server-side del ámbito seleccionado (AC-1/D-10 vigentes). |
+| Estados | Vacío, carga, error y 409 conservan sus mensajes y su precedencia (AC-17). |
+| Contrato del backend | **Cambia en dos operaciones**: existencias sin `departamento_id` y ámbito sin `departamentos`. Matriz sin altas ni bajas: **73** operaciones v1 vigentes y **75** OpenAPI (73 v1 + `GET /` + `/health`), sin delta por la enmienda; **61** es el corte histórico de la 018. Mismos roles/gating/409 y DDL/versión sin cambios (AC-18). |
+| Autorización | Sin entradas nuevas ni retiradas en la matriz; capacidades y gating intactos. El acotamiento por rol y sede sigue en el servidor. |
+| Persistencia | Ninguna: la sede y los filtros viven solo en memoria de la vista, como en la 018. |
+
+### 12.7 Criterios de aceptación (AC-14…AC-19)
+
+- **AC-14 — El Administrador ve solo el filtro de sede y filtra con él.** DADO un Administrador en
+  la pestaña «Existencias», CUANDO la vista termina de cargar, ENTONCES existe el selector de sede
+  (`#filtro-sede`, etiqueta «Sede», opción «Todas las sedes» y las sedes de su ámbito) y **no**
+  existe ningún selector de departamento ni la nota literal de D-3. CUANDO elige una sede, ENTONCES
+  la petición a `GET /inventario/existencias` lleva `sede_id` y la lista, `stock_total`, `es_critico`
+  y la franja corresponden a esa sede, conforme a AC-1. CUANDO vuelve a «Todas las sedes», ENTONCES
+  la petición no lleva `sede_id` y la vista recupera el agregado permitido por rol. El selector
+  conserva etiqueta accesible, foco visible y clases Tailwind.
+  - **Evidencia esperada:** `inventario.component.spec.ts` —control de sede visible solo para
+    Administrador, ausencia de `#filtro-departamento` y de la nota, query `sede_id` y ausencia de
+    query con «Todas las sedes»—; recorrido 4200 con Administrador.
+
+- **AC-15 — El Bodeguero no ve selectores ni la nota, y su estado 409 se conserva.** DADO un
+  Bodeguero con sede asignada, CUANDO abre «Existencias», ENTONCES no existe `#filtro-sede` ni
+  `#filtro-departamento` ni la nota D-3 ni una tarjeta de filtros vacía; ninguna petición a
+  `GET /inventario/existencias` lleva `sede_id` ni `departamento_id`; la lista es el agregado de su
+  sede que fija el servidor. DADO un Bodeguero sin sede, ENTONCES la vista muestra el aviso de sede
+  no asignada proveniente del 409 de la lectura de ámbito, sin selectores sustitutos y sin inventar
+  una sede. DADO un Solicitante, ENTONCES conserva la vista y las peticiones de la 018 y de la §11
+  (sin ámbito ni selectores); el Superadmin sigue sin acceso a la vista.
+  - **Evidencia esperada:** `inventario.component.spec.ts` —ausencia de ambos selectores y de la
+    nota para Bodeguero, ausencia de parámetros organizacionales, estado 409 y vista del
+    Solicitante intacta—; recorrido 4200 con Bodeguero y, si no hay identidad sin sede disponible en
+    la UI, contraste por API del 409; humo en 8080.
+
+- **AC-16 — La UI no envía `departamento_id` y el resto de filtros sigue combinando.** DADO
+  cualquier rol y cualquier secuencia de interacción en «Existencias», ENTONCES ninguna petición a
+  `GET /inventario/existencias` incluye el parámetro `departamento_id`. DADO un Administrador con
+  una sede elegida, CUANDO combina texto, categoría, «Solo stock crítico» y «Solo con stock»,
+  ENTONCES los filtros se aplican simultáneamente sobre el conjunto acotado por el servidor, con la
+  semántica de AC-7 y AC-12 vigente en su parte de cliente, y los conteos del panel de categorías
+  coinciden con lo que la tabla mostrará. CUANDO pulsa «Limpiar filtros», ENTONCES la sede y todos
+  los filtros de cliente vuelven a su estado inicial y solo se emite una lectura nueva si había una
+  sede activa.
+  - **Evidencia esperada:** `inventario.component.spec.ts` —aserción de que ninguna petición lleva
+    `departamento_id` en carga, cambio de sede, combinación y limpieza; combinación y limpieza con
+    sede—; recorrido 4200 con Administrador.
+
+- **AC-17 — Estados de vacío, carga y error conservados.** DADO que la consulta con sede no devuelve
+  productos, ENTONCES la vista muestra «Ningún insumo coincide con los filtros aplicados.» o, si el
+  que deja la tabla vacía es «Solo con stock», «Ningún insumo con stock coincide con los filtros
+  aplicados.». DADO que el catálogo del ámbito está vacío, ENTONCES conserva «El catálogo no tiene
+  insumos cargados.» con la precedencia de D-12. Los estados de carga y de error conservan sus
+  mensajes y su orden actuales; un error del backend no se presenta como «sin stock» ni como «sin
+  sede». El aviso del Bodeguero sin sede se conserva conforme a AC-15.
+  - **Evidencia esperada:** pruebas de AC-6 y AC-13 que conservan el contrato literal de los
+    mensajes, con los casos departamentales retirados, más la comprobación de que el vacío filtrado
+    por sede conserva el mensaje genérico; recorrido 4200 con un vacío filtrado.
+
+- **AC-18 — Limpieza del contrato publicada, matriz y DDL sin cambios.** DADO el cierre de la
+  enmienda, ENTONCES `GET /api/v1/inventario/existencias` declara **únicamente** `sede_id` como
+  filtro organizacional —sin `departamento_id` en la firma, el servicio, la documentación ni
+  OpenAPI— y `GET /api/v1/inventario/ambito` responde **solo con `sedes`**, sin `departamentos` ni
+  `DepartamentoFiltroRespuesta`; conserva Administrador+Bodeguero, gating `inventario`, 409 del
+  Bodeguero sin sede y sedes activas. La matriz no gana ni pierde operaciones: sin delta respecto de
+  la matriz vigente (**73** operaciones v1); el **61** era el corte histórico de la 018. El número de
+  operaciones OpenAPI tampoco cambia (**75** = 73 v1 + `GET /` + `/health`), aunque el contrato de
+  las dos operaciones sí. El DDL, el modelo, la semilla y la versión de esquema no cambian, y no se
+  tocan tickets, retiro, movimientos, dashboard ni autenticación. `pytest` queda verde con
+  `test_filtros_inventario_018.py`, `test_dto_ambito_018.py`, el gated PostgreSQL y las aserciones
+  OpenAPI actualizados, y `stack.md` se actualizó al cierre con el contrato nuevo, la matriz sin
+  delta respecto de la vigente (**73**) y el DDL/versión sin cambios.
+  - **Evidencia esperada:** `pytest` SQLite y gated PostgreSQL con las suites de la 018 actualizadas
+    y verdes; contraste de `/openapi.json` sin `departamento_id` en existencias y sin
+    `departamentos` en ámbito, con el mismo número de operaciones y la matriz sin altas ni bajas;
+    `git diff` sin cambios en `database/`, modelos ni DDL; subsección de la 018 de `stack.md`
+    actualizada.
+
+- **AC-19 — Pruebas, build y recorridos de cierre.** DADO el cambio de backend y frontend, CUANDO se
+  cierra, ENTONCES `pytest` queda verde con las pruebas de la 018 actualizadas —sin casos de
+  `departamento_id` en existencias ni de `departamentos` en el ámbito— y sin cambios en las pruebas
+  de otras features; `ng test` queda verde con las pruebas que exigen la ausencia del selector
+  departamental, de la nota, de los tipos retirados y de `departamento_id` en las peticiones, y
+  `npx ng build` queda limpio. Las pruebas previas que asertaban el selector o la nota (AC-2, AC-5 y
+  la mención departamental de AC-12) se retiran o se invierten, sin debilitar aserciones ajenas. El
+  recorrido funcional en 4200 cubre Administrador (sede, combinación, limpieza y vacío) y Bodeguero
+  (sin selectores ni nota; 409 por API si no hay una identidad sin sede verificable en la UI), y el
+  humo en 8080 se hace sobre la imagen reconstruida (`docker compose -f docker-compose.yml build
+  frontend` + `up -d frontend`), comprobando la ausencia del selector departamental y de la nota.
+  - **Evidencia esperada:** salida de `pytest` (SQLite y gated si aplica), `npx ng test --watch=false
+    --browsers=ChromeHeadless` y `npx ng build`; contraste de OpenAPI; capturas de 4200 por rol y de
+    8080 reconstruido; sección nueva en `evidencia/README.md` con el mapeo AC-14…AC-19.
+
+### 12.8 Superación, limpieza del contrato y cierre
+
+**El API se limpia de forma deliberada.** `GET /api/v1/inventario/existencias` deja de aceptar
+`departamento_id` y `GET /api/v1/inventario/ambito` deja de devolver `departamentos` (D-17). Es un
+cambio *breaking* de contrato de dos operaciones ya publicadas, pero no de DDL, modelo, semilla,
+versión de esquema ni número de operaciones OpenAPI: la matriz vigente (**73** operaciones v1) no
+gana ni pierde ninguna y no hay delta respecto de ella. El frontend es el
+único consumidor y se actualiza en el mismo cambio; un `departamento_id` residual se ignora (D-19).
+`docs/spec/stack.md` se actualizó al cierre para retirar el parámetro y el campo y dejar constancia
+del cambio.
+
+**La historia no se reescribe.** El estado histórico `Cerrada (21/Oct/2026)`, la §10 con la evidencia
+de AC-1…AC-9 y la §11 con la enmienda «Solo con stock» quedan intactos. Los textos de §1–§4 que
+describen el selector departamental son registro histórico y se leen con esta §12. Lo superado:
+
+| Elemento | Estado tras la enmienda |
+|---|---|
+| **D-2** | **Superada también por el API.** `departamento_id` deja de existir en existencias; el API ya no expone semántica departamental. |
+| **D-3** (nota obligatoria del selector del Bodeguero) | **Superada.** La nota y su obligación literal se retiran con el selector. |
+| **D-4** (acotación de departamentos al cambiar sede) | **Superada en la UI.** Sin selector departamental no hay opciones que acotar; la sede del Administrador no depende de departamentos. |
+| **D-5** | **Ajustada**: el ámbito ofrece solo sedes activas; las opciones departamentales desaparecen. |
+| **D-6** | **Ajustada**: lectura de ámbito solo con `sedes`; se conservan roles, gating, 409 y sedes activas. El frontend ya no la usa para departamentos. |
+| **D-7** | **Ajustada**: existencias solo con `sede_id`; desaparecen `departamento_id` y sus códigos (403 de departamento ajeno, 200/`[]` no resoluble y combinación sede-departamento). |
+| **D-8** (visibilidad: «Administrador y Bodeguero ven filtros apropiados») | **Superada en su parte de selectores.** El Bodeguero ya no ve selectores; la lectura de ámbito sigue siendo Admin+Bodeguero y la visibilidad se mantiene en un helper `puede*` central con pruebas. |
+| **D-18** | **Vigente**: no se añade departamento a ticket, movimiento ni `stock_sede`. |
+| **AC-1** | **Vigente**: filtro de sede, totales y franja sin cambios; las pruebas se adaptan a que ya no convive con `departamento_id`. |
+| **AC-2** | **Superado por completo (UI y API)**: sin selector, sin nota y sin parámetro departamental en existencias; el backend ya no resuelve departamento en `listar_existencias`. |
+| **AC-3** | **Vigente en la parte de `sede_id`; superada la combinación con departamento**: el parámetro y sus parejas incoherentes ya no existen. |
+| **AC-4** | **Superado en la parte departamental y de opciones del ámbito** (el ámbito ya no devuelve departamentos y los códigos de `departamento_id` desaparecen). **Vigente** el 409 del Bodeguero sin sede y el ámbito restringido a su sede. |
+| **AC-5** | **Superado**: no hay selector departamental que acotar ni limpiar. La coherencia de la sede con el resto de filtros se traslada a AC-14/AC-16. |
+| **AC-6** | **Matizado**: la referencia a «la sede del departamento» desaparece; los mensajes y la precedencia se conservan (AC-17). |
+| **AC-7** | **Superado en su parte organizacional**: solo la sede participa; combinación y limpieza se conservan en AC-16. |
+| **AC-8** | **Vigente con matiz**: la matriz vigente (**73** operaciones v1) conserva sus entradas y roles, sin altas ni bajas ni delta; el **61** era el corte histórico de la 018. El número de operaciones OpenAPI no cambia (**75** = 73 v1 + `GET /` + `/health`); el contrato de dos operaciones sí (AC-18). |
+| **AC-9** | **Matizado**: la verificación se amplía con AC-18/AC-19, la nota y el filtro departamental salen de la lista, y las suites de backend se actualizan (ya no hay «sin delta»). |
+| **AC-10, AC-11, AC-13** | **Vigentes**. AC-11 mantiene que el checkbox no cambia el contrato: esa afirmación es de la §11 y no de esta limpieza. |
+| **AC-12** | **Matizado**: el filtro organizacional de la UI es solo la sede; la aserción departamental se retira. |
+
+**Plan, tareas y documentación.** Esta §12 anunció un cambio de **backend y frontend**;
+`plan.md` §8 y `tasks.md` T16–T23 lo ejecutaron con el siguiente alcance: retiro de
+`departamento_id` en existencias (ruta, servicio, documentación y OpenAPI), retiro de
+`departamentos` del ámbito y del DTO de opción departamental, limpieza de tipos y componente del
+frontend, actualización de las suites de integración, unitarias y gated, y de las aserciones
+OpenAPI, `pytest`, `ng test`, `ng build`, actualización de `stack.md`, `roadmap.md` y `MEMORY.md`, y
+recorridos 4200/8080. La descripción departamental histórica de `plan.md` (§1.5 y §7.5) y
+`tasks.md` (T6–T8 y T14) queda superada y se lee con esta §12. `stack.md` retiró `departamento_id` y
+`departamentos` de su subsección de la 018 y dejó constancia del cambio *breaking*.
+
+**Cierre.** Por ser un cambio de backend y frontend, exige `pytest` (SQLite y, si el gated usa
+departamentos, PostgreSQL 16) y `ng test`/`ng build` en verde, OpenAPI contrastado sin
+`departamento_id` ni `departamentos` y matriz sin delta respecto de la vigente (**73**), recorrido
+funcional en 4200 y humo en 8080
+tras reconstruir la imagen (el backend se recarga solo; el frontend no), más la evidencia de
+AC-14…AC-19 en `evidencia/README.md`.
+
+**Cierre implementado (28/Nov/2026, T16–T23).** Las suites quedaron en **2321 passed / 135 skipped /
+0 failed** en SQLite y **2449 passed / 7 skipped / 0 failed** con PostgreSQL 16 gated (los 7 skips
+son Redis sin `REDIS_TEST_URL`; `apt_erp` intacta), `ng test` **758 SUCCESS / 0 failed** y `ng build`
+limpio (Initial **348,36 kB**, bundle servido **`main-XNRNNO63.js`**). El contrato vivo publica **73**
+operaciones v1 y **75** totales, con la matriz en **73** y correspondencia exacta;
+`GET /inventario/existencias` no declara `departamento_id`, `GET /inventario/ambito` solo devuelve
+`sedes` y `DepartamentoFiltroRespuesta` no existe. El DDL, el modelo, la semilla y la versión siguen
+intactos (**`026.1`**). Los recorridos 4200 y 8080 quedaron registrados con las capturas
+`e018-01…e018-11` y el mapeo AC-14…AC-19 está en [`evidencia/README.md`](evidencia/README.md) §13.

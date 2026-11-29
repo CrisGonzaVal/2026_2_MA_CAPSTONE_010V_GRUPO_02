@@ -9,7 +9,6 @@ import { AutenticacionService } from '../../core/services/auth.service';
 import {
   AmbitoInventario,
   Categoria,
-  DepartamentoFiltro,
   FiltrosExistencias,
   GestionCatalogo,
   HistorialTransicionCategoria,
@@ -24,17 +23,8 @@ import {
 import { InventarioService } from './services/inventario.service';
 
 /**
- * Nota literal de la decisión D-3 de la Feature 018.
- *
- * La selección departamental no particiona el saldo: solo acota la lista a los
- * productos con fila de stock en la sede del departamento. Se muestra
- * **únicamente** al Bodeguero, junto a su selector de departamento (AC-2). El
- * texto es contractual: no se parafrasea.
+ * Los dos recursos con ciclo de vida propio (Feature 014, AC-11).
  */
-export const NOTA_STOCK_COMPARTIDO =
-  'El stock es compartido por la sede. Elegir un departamento no divide ni cambia el saldo; solo muestra productos con stock en esta sede.';
-
-/** Los dos recursos con ciclo de vida propio (Feature 014, AC-11). */
 type TipoRecursoCatalogo = 'producto' | 'categoria';
 
 /**
@@ -257,10 +247,9 @@ export class InventarioComponent implements OnInit {
  * tienen su propio lugar (el panel de categorias y la tabla). Por eso no se mueven
  * mientras se escribe en el buscador.
  *
- * Feature 018 (AC-1/AC-7): como `sede_id`/`departamento_id` los resuelve el
- * servidor, la respuesta cargada ya viene acotada y la franja se recalcula sola
- * al cambiar de sede o departamento, y vuelve al agregado permitido por rol al
- * limpiar los filtros organizacionales.
+ * Feature 018 (AC-1/AC-7): como `sede_id` lo resuelve el servidor, la respuesta
+ * cargada ya viene acotada y la franja se recalcula sola al cambiar de sede y
+ * vuelve al agregado permitido por rol al limpiar el filtro organizacional.
  */
 readonly totalCatalogo = computed(() => this.insumos().length);
 
@@ -307,12 +296,12 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
     () => this.categorias().find((categoria) => categoria.categoria_id === this.categoriaSeleccionada())?.nombre_cat ?? null,
   );
 
-  // --- Filtros organizacionales (Feature 018) ---
+  // --- Filtro organizacional de sede (Feature 018; enmienda §12) ---
 
   /**
-   * Opciones de los selectores, tal como las devuelve `GET /inventario/ambito`
-   * (D-6): solo sedes y departamentos activos del alcance del rol. `null`
-   * mientras no haya respuesta, para distinguir «sin cargar» de «ámbito vacío».
+   * Opciones de sede de `GET /inventario/ambito` (D-6/D-17): solo sedes activas
+   * del alcance del rol. `null` mientras no haya respuesta, para distinguir
+   * «sin cargar» de «ámbito vacío».
    */
   readonly ambito = signal<AmbitoInventario | null>(null);
 
@@ -322,47 +311,33 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
   readonly errorAmbito = signal<string | null>(null);
 
   readonly sedeSeleccionada = signal<number | null>(null);
-  readonly departamentoSeleccionado = signal<number | null>(null);
 
-  /** Solo Administrador y Bodeguero ven filtros; el resto no consulta el ámbito (D-8). */
+  /**
+   * Solo Administrador y Bodeguero consultan la lectura de ámbito (D-8). El
+   * Bodeguero la pide únicamente para resolver su estado (200/409), porque no
+   * tiene selector; el Solicitante no la pide.
+   */
   readonly filtrosVisibles = computed(() => puedeVerFiltrosInventario(this.rolActual()));
 
   /**
-   * El Bodeguero nunca elige sede: su ámbito ya está acotado a la suya (D-3).
-   * El resto de roles con filtros —el Administrador— sí la elige.
+   * Solo el Administrador elige sede; el Bodeguero conserva el agregado de la
+   * suya que fija el servidor (D-16). La tarjeta de filtros se gatea con este
+   * predicado, no con `filtrosVisibles()`.
    */
   readonly sedeVisible = computed(() => this.rolActual() === 'Administrador');
-
-  /** La nota de saldo compartido es exclusiva del selector departamental del Bodeguero. */
-  readonly notaStockCompartido = computed(() => this.rolActual() === 'Bodeguero');
-
-  /** Texto literal de D-3; la plantilla no lo reescribe. */
-  readonly textoNotaStockCompartido = NOTA_STOCK_COMPARTIDO;
 
   readonly sedesDisponibles = computed<SedeFiltro[]>(() => this.ambito()?.sedes ?? []);
 
   /**
-   * Departamentos elegibles: con sede elegida, solo los asociados a ella (D-4);
-   * sin sede, todos los del ámbito. La asociación viene del propio ámbito, así
-   * que no se consulta `/organizacion/*` (el Bodeguero recibiría 403).
+   * El único filtro organizacional que resuelve el servidor (D-17/D-19):
+   * `null` no agrega query param. `departamento_id` ya no existe en la vista.
    */
-  readonly departamentosDisponibles = computed<DepartamentoFiltro[]>(() => {
-    const departamentos = this.ambito()?.departamentos ?? [];
-    const sedeId = this.sedeSeleccionada();
-    if (sedeId === null) {
-      return departamentos;
-    }
-    return departamentos.filter((departamento) => departamento.sede_id === sedeId);
-  });
-
-  /** Los dos filtros que resuelve el servidor; `null` no agrega query param. */
   readonly filtrosOrganizacionales = computed<FiltrosExistencias>(() => ({
     sede_id: this.sedeSeleccionada(),
-    departamento_id: this.departamentoSeleccionado(),
   }));
 
   readonly filtrosOrganizacionalesActivos = computed(
-    () => this.sedeSeleccionada() !== null || this.departamentoSeleccionado() !== null,
+    () => this.sedeSeleccionada() !== null,
   );
 
   ngOnInit(): void {
@@ -410,22 +385,21 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
     this.soloCriticos.set(false);
     this.soloConStock.set(false);
     this.sedeSeleccionada.set(null);
-    this.departamentoSeleccionado.set(null);
 
     // AC-7: si el ámbito lo resolvía el servidor, hay que volver a pedir el
-    // agregado permitido por rol. Sin filtros organizacionales el listado
-    // cargado ya es ese agregado y no se gasta una lectura extra.
+    // agregado permitido por rol. Sin filtro organizacional el listado cargado
+    // ya es ese agregado y no se gasta una lectura extra.
     if (organizacionalActivo) {
       this.cargarExistenciasFiltradas();
     }
   }
 
-  // --- Filtros organizacionales (Feature 018) ---
+  // --- Filtro organizacional de sede (Feature 018; enmienda §12) ---
 
   /**
-   * Cambio de sede (solo Administrador). Acota las opciones departamentales y
-   * limpia una selección incompatible antes de consultar (D-4): la UI nunca
-   * envía una pareja sede/departamento que el servidor respondería vacía.
+   * Cambio de sede (solo Administrador). La sede es el único filtro
+   * organizacional que resuelve el servidor; «Todas las sedes» envía `null` y
+   * recupera el agregado permitido por rol (D-16/D-17).
    */
   alCambiarSede(evento: Event): void {
     const valor = (evento.target as HTMLSelectElement).value;
@@ -435,29 +409,6 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
     }
 
     this.sedeSeleccionada.set(sedeId);
-
-    const departamento = this.departamentoSeleccionado();
-    if (
-      departamento !== null &&
-      !this.departamentosDisponibles().some(
-        (opcion) => opcion.departamento_id === departamento,
-      )
-    ) {
-      this.departamentoSeleccionado.set(null);
-    }
-
-    this.cargarExistenciasFiltradas();
-  }
-
-  /** Cambio de departamento: el servidor resuelve su sede y acota el saldo. */
-  alCambiarDepartamento(evento: Event): void {
-    const valor = (evento.target as HTMLSelectElement).value;
-    const departamentoId = valor === '' ? null : Number(valor);
-    if (departamentoId === this.departamentoSeleccionado()) {
-      return;
-    }
-
-    this.departamentoSeleccionado.set(departamentoId);
     this.cargarExistenciasFiltradas();
   }
 
@@ -617,8 +568,8 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
    * Una sola carga para categorias e insumos: dos observables sueltos darían dos
    * estados de carga y dos de error, y la vista solo puede mostrar uno de cada.
    *
-   * Las existencias se piden con los filtros organizacionales vigentes: tras una
-   * transición del catálogo la vista conserva la sede/departamento elegidos.
+   * Las existencias se piden con el filtro de sede vigente: tras una transición
+   * del catálogo la vista conserva la sede elegida.
    */
   private cargarCatalogo(): void {
     this.cargando.set(true);
@@ -646,9 +597,10 @@ readonly totalCriticos = computed(() => this.insumos().filter((insumo) => insumo
   }
 
   /**
-   * Opciones de los selectores (Feature 018, D-6). Es una lectura propia, no un
+   * Lectura de ámbito (Feature 018, D-6/D-17). Es una lectura propia, no un
    * `forkJoin` con el catálogo: un 409 de Bodeguero sin sede debe dejar un aviso
-   * sin tumbar el listado operativo (AC-4).
+   * sin tumbar el listado operativo (AC-15). El Bodeguero la consulta solo para
+   * resolver su estado, aunque no tenga selector.
    */
   private cargarAmbito(): void {
     this.cargandoAmbito.set(true);

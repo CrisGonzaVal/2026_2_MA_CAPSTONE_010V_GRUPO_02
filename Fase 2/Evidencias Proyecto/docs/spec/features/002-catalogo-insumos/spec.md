@@ -345,6 +345,8 @@ esperando navegador: ver `AGENTS.md` §5).
 | AC-25 | `npm run build` compila. El chunk `inventario-component` quedó en 11.90 kB y sigue siendo lazy |
 | AC-26 | `roadmap.md`, `stack.md` y `MEMORY.md` actualizados en esta feature; sin rutas `.md` rotas |
 
+> **Nota (enmienda 018 §12, 28/Nov/2026):** `test_filtro_por_departamento_acota_sedes_y_total` conserva el nombre histórico, pero desde T16 filtra con `sede_id` y conserva las mismas aserciones de AC-7 (una sola sede y `stock_total == 30`); `departamento_id` ya no existe en el contrato de existencias.
+
 **Verificación adicional no exigida por los AC:** el endpoint se ejecutó contra
 **PostgreSQL 16 real** (no solo SQLite), porque el riesgo principal de `plan.md` §10 es que
 `ilike` se comporte distinto en el motor de producción. Los 4 filtros, el orden y la

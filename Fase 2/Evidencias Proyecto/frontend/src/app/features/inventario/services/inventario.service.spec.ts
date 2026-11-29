@@ -17,19 +17,16 @@ const AMBITO: AmbitoInventario = {
     { sede_id: 1, sede_nombre: 'Sede Central' },
     { sede_id: 3, sede_nombre: 'Sede Norte' },
   ],
-  departamentos: [
-    { departamento_id: 10, departamento_nombre: 'Operaciones', sede_id: 1 },
-    { departamento_id: 12, departamento_nombre: 'Logística', sede_id: 3 },
-  ],
 };
 
 /**
- * Feature 018 (T6/T7): contrato HTTP de la lectura de ámbito y de los filtros
- * organizacionales de existencias.
+ * Feature 018 (T6/T7; enmienda §12 de T18): contrato HTTP de la lectura de
+ * ámbito y del filtro de sede de existencias.
  *
  * T6 dejó estas pruebas en rojo con acceso dinámico porque la superficie no
- * existía; T7 las convierte en llamadas directas sobre los tipos y métodos
- * publicados.
+ * existía; T7 las convirtió en llamadas directas sobre los tipos y métodos
+ * publicados. T18 retira `departamentos` del ámbito y `departamento_id` de los
+ * filtros: el fixture deja de compilar si alguno reaparece.
  */
 describe('InventarioService — ámbito y filtros (Feature 018)', () => {
   const RUTA_AMBITO = `${URL_API}/inventario/ambito`;
@@ -62,10 +59,10 @@ describe('InventarioService — ámbito y filtros (Feature 018)', () => {
   });
 
   /**
-   * AC-3/AC-4/AC-8: la lectura de ámbito es una operación propia, sin query ni
-   * cuerpo, y devuelve el DTO con sedes y departamentos.
+   * AC-14/AC-18: la lectura de ámbito es una operación propia, sin query ni
+   * cuerpo, y devuelve el DTO con **solo** `sedes`.
    */
-  it('obtenerAmbitoInventario pide GET /inventario/ambito sin parámetros y devuelve el DTO', () => {
+  it('obtenerAmbitoInventario pide GET /inventario/ambito sin parámetros y devuelve solo sedes', () => {
     const recibidas: AmbitoInventario[] = [];
     servicio.obtenerAmbitoInventario().subscribe((datos) => recibidas.push(datos));
 
@@ -76,6 +73,7 @@ describe('InventarioService — ámbito y filtros (Feature 018)', () => {
     peticion.flush(AMBITO);
 
     expect(recibidas).toEqual([AMBITO]);
+    expect(Object.keys(recibidas[0])).toEqual(['sedes']);
   });
 
   /** AC-3: `sede_id` viaja como query cuando se informa. */
@@ -89,15 +87,17 @@ describe('InventarioService — ámbito y filtros (Feature 018)', () => {
   });
 
   /**
-   * AC-2/AC-5: el filtro departamental también se envía al servidor, combinable
-   * con `sede_id`; el cliente solo acota el texto, la categoría y los críticos.
+   * AC-18/D-17: `sede_id` es el único filtro organizacional. Ninguna petición
+   * declara ni envía `departamento_id`; el contrato público del método ya no lo
+   * acepta.
    */
-  it('obtenerExistencias envía departamento_id como query cuando se informa (AC-2)', () => {
-    servicio.obtenerExistencias({ sede_id: 1, departamento_id: 10 }).subscribe();
+  it('obtenerExistencias envía solo sede_id y nunca departamento_id (AC-18)', () => {
+    servicio.obtenerExistencias({ sede_id: 1 }).subscribe();
 
     const peticion = peticionExistencias();
+    expect(peticion.request.params.keys()).toEqual(['sede_id']);
     expect(peticion.request.params.get('sede_id')).toBe('1');
-    expect(peticion.request.params.get('departamento_id')).toBe('10');
+    expect(peticion.request.params.has('departamento_id')).toBe(false);
     peticion.flush([]);
   });
 
@@ -226,8 +226,8 @@ describe('InventarioService — detalle de producto por alcance (Feature 019)', 
 
   /**
    * AC-9/D-3: el identificador viaja en la ruta y el cliente **no** elige el
-   * ámbito. El detalle ignora los filtros de sede/departamento de la lista: el
-   * servidor aplica el alcance completo del rol.
+   * ámbito. El detalle ignora los filtros de la lista: el servidor aplica el
+   * alcance completo del rol.
    */
   it('lleva el id en la ruta y no envía producto_id, sede_id ni departamento_id (AC-9/D-3)', () => {
     invocarDetalle(42).subscribe();

@@ -2,8 +2,8 @@
 
 Clasificación de los specs de Angular por **tipo de prueba**.
 
-Son **44 archivos** de spec bajo `src/app/` que ejecutan **671 casos** en la
-última corrida verificada (27/Nov/2026). El índice los cubre todos; al final hay
+Son **46 archivos** de spec bajo `src/app/` que ejecutan **758 casos** en la
+última corrida verificada (29/Nov/2026). El índice los cubre todos; al final hay
 un comando para detectar si alguno queda fuera.
 
 ## Por qué hay un índice y no una mudanza
@@ -29,6 +29,7 @@ rápidos).
 | [`app/core/auth/roles.spec.ts`](../../app/core/auth/roles.spec.ts) | Resolución de roles y capacidades |
 | [`app/shared/utils/etiqueta-estado.spec.ts`](../../app/shared/utils/etiqueta-estado.spec.ts) | Etiquetado de estados |
 | [`app/shared/utils/errores-http.spec.ts`](../../app/shared/utils/errores-http.spec.ts) | Mapeo de errores HTTP |
+| [`app/shared/utils/refresco-agrupado.spec.ts`](../../app/shared/utils/refresco-agrupado.spec.ts) | Agrupador de refrescos: ventana de 250 ms, tope de 1 s, sin solapes, cancelación y errores |
 | [`app/shared/utils/rut.spec.ts`](../../app/shared/utils/rut.spec.ts) | RUT: módulo 11 y forma visible |
 | [`app/shared/utils/validacion-http.spec.ts`](../../app/shared/utils/validacion-http.spec.ts) | Parser de `loc`/`type` del 422 |
 
@@ -37,6 +38,7 @@ rápidos).
 | Spec | Qué prueba |
 |---|---|
 | [`app/core/services/auth.service.spec.ts`](../../app/core/services/auth.service.spec.ts) | Sesión Clerk, token y sesión Angular |
+| [`app/core/services/tiempo-real.service.spec.ts`](../../app/core/services/tiempo-real.service.spec.ts) | Hub SSE: parser, retroceso/Retry-After, conexión con Bearer, estados, visibilidad y cierre/logout |
 | [`app/core/interceptors/token.interceptor.spec.ts`](../../app/core/interceptors/token.interceptor.spec.ts) | Inyección del Bearer y `X-Request-ID` |
 | [`app/core/guards/auth.guard.spec.ts`](../../app/core/guards/auth.guard.spec.ts) | Guard de autenticación |
 | [`app/core/guards/role.guard.spec.ts`](../../app/core/guards/role.guard.spec.ts) | Guard de rol |

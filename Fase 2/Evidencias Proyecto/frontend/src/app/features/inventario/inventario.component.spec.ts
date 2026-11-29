@@ -107,56 +107,37 @@ const INSUMOS: ProductoExistencia[] = [
   }),
 ];
 
-// --- Feature 018: filtros de sede y departamento (T6) ---
+// --- Feature 018: filtro de sede (T6; enmienda §12) ---
 
 /**
- * Forma pactada de `GET /inventario/ambito` (plan 018 §1.2). Los tipos
- * compartidos llegan en T7; aquí se fija el contrato para probar en rojo.
+ * Forma pactada de `GET /inventario/ambito` tras la enmienda 28/Nov/2026
+ * (spec 018 §12, D-17): la lectura devuelve **solo** sedes. Los tipos
+ * compartidos se limpian en T18; aquí se fija el contrato observable.
  */
 interface SedeFiltro {
   sede_id: number;
   sede_nombre: string;
 }
 
-interface DepartamentoFiltro {
-  departamento_id: number;
-  departamento_nombre: string;
-  sede_id: number;
-}
-
 interface AmbitoInventario {
   sedes: SedeFiltro[];
-  departamentos: DepartamentoFiltro[];
 }
 
-/** Ámbito del Administrador: dos sedes y departamentos repartidos entre ellas. */
+/** Ámbito del Administrador: dos sedes activas de su institución. */
 const AMBITO_ADMIN: AmbitoInventario = {
   sedes: [
     { sede_id: 1, sede_nombre: 'Sede Central' },
     { sede_id: 3, sede_nombre: 'Sede Norte' },
   ],
-  departamentos: [
-    { departamento_id: 10, departamento_nombre: 'Operaciones', sede_id: 1 },
-    { departamento_id: 11, departamento_nombre: 'Compras', sede_id: 1 },
-    { departamento_id: 12, departamento_nombre: 'Logística', sede_id: 3 },
-  ],
 };
 
-/** Ámbito del Bodeguero: solo su sede y los departamentos de esa sede. */
+/** Ámbito del Bodeguero: solo su sede, que ni siquiera se renderiza. */
 const AMBITO_BODEGUERO: AmbitoInventario = {
   sedes: [{ sede_id: 1, sede_nombre: 'Sede Central' }],
-  departamentos: [
-    { departamento_id: 10, departamento_nombre: 'Operaciones', sede_id: 1 },
-    { departamento_id: 11, departamento_nombre: 'Compras', sede_id: 1 },
-  ],
 };
 
-/**
- * Nota literal de la decisión D-3 de la spec 018. Es exclusiva del Bodeguero y
- * debe aparecer textualmente junto a su selector departamental.
- */
-const NOTA_STOCK_COMPARTIDO =
-  'El stock es compartido por la sede. Elegir un departamento no divide ni cambia el saldo; solo muestra productos con stock en esta sede.';
+/** Prefijo de la nota D-3 retirada: no debe reaparecer en el DOM. */
+const TEXTO_NOTA_D3_RETIRADA = 'El stock es compartido por la sede';
 
 /** Respuesta de existencias acotada a la Sede Central (sede_id 1). */
 const INSUMOS_SEDE_CENTRAL: ProductoExistencia[] = [
@@ -430,7 +411,8 @@ describe('InventarioComponent', () => {
     peticiones.insumos.flush(insumos);
     peticiones.categorias.flush(categorias);
     // El rol por defecto es Bodeguero: desde la Feature 018 también pide el
-    // ámbito para poblar su selector departamental. El Solicitante no lo pide.
+    // ámbito para resolver su estado (200/409), aunque no tenga selector. El
+    // Solicitante no lo pide.
     for (const ambito of httpMock.match(RUTA_AMBITO)) {
       ambito.flush(AMBITO_ADMIN);
     }
@@ -1040,11 +1022,12 @@ describe('InventarioComponent', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // Filtros de sede y departamento (Feature 018, T6)
+  // Filtro de sede (Feature 018; enmienda §12 de 28/Nov/2026)
   //
-  // La implementación (signals y plantilla) llega en T8. Estas pruebas fijan el
-  // contrato observable por DOM y HTTP: nombre accesible de los `<select>`,
-  // opciones recibidas del ámbito, query enviada y textos de estado.
+  // El único filtro organizacional de la vista es la sede del Administrador.
+  // Bodeguero y Solicitante no ven selectores; el Bodeguero conserva la lectura
+  // de ámbito solo para resolver su estado (409 sin sede). Ninguna petición
+  // envía `departamento_id` (D-17/D-19) ni se renderiza la nota D-3.
   // ---------------------------------------------------------------------------
 
   /** Nombre accesible de un `<select>`: `aria-label`, `<label for>` o label envolvente. */
@@ -1167,33 +1150,42 @@ describe('InventarioComponent', () => {
     return solicitadas;
   }
 
-  describe('filtros de sede y departamento (Feature 018)', () => {
-    /** AC-1/AC-5: el Administrador recibe el ámbito y ve ambos selectores. */
-    it('el Administrador consulta el ámbito y ve sede y departamento con sus opciones', () => {
+  describe('filtro de sede (Feature 018, enmienda §12)', () => {
+    /** AC-14: el Administrador ve solo el selector de sede, con etiqueta y «Todas». */
+    it('el Administrador consulta el ámbito y ve solo el selector de sede', () => {
       const solicitadas = montarConRol('Administrador');
       expect(solicitadas).toContain(RUTA_AMBITO);
 
-      const sedes = opcionesDelSelector('sede');
-      expect(sedes).toContain('Sede Central');
-      expect(sedes).toContain('Sede Norte');
-      expect(sedes.length).toBe(2);
-
-      expect(selectorDe('departamento'))
-        .withContext('selector de departamento')
-        .toBeTruthy();
-      const departamentos = opcionesDelSelector('departamento');
-      const permitidos = AMBITO_ADMIN.departamentos.map(
-        (departamento) => departamento.departamento_nombre,
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        '#filtro-sede',
       );
-      expect(departamentos.length).toBeGreaterThan(0);
-      for (const nombre of departamentos) {
-        expect(permitidos).withContext(nombre).toContain(nombre);
-      }
+      expect(select).withContext('selector #filtro-sede').toBeTruthy();
+      expect(select!.id).toBe('filtro-sede');
+      expect(nombreDelSelector(select!)).toBe('Sede');
+      expect(
+        ((fixture.nativeElement as HTMLElement).querySelector('label[for="filtro-sede"]')
+          ?.textContent ?? '').trim(),
+      ).toBe('Sede');
+      expect((select!.options[0]?.textContent ?? '').trim()).toBe('Todas las sedes');
+
+      const sedes = opcionesDelSelector('sede');
+      expect(sedes).toEqual(['Sede Central', 'Sede Norte']);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('#filtro-departamento'),
+      ).toBeNull();
+      expect(selectorDe('departamento')).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('#filtros-organizacionales'),
+      ).toBeTruthy();
+
+      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(texto).not.toContain(TEXTO_NOTA_D3_RETIRADA);
     });
 
     /**
-     * AC-1: elegir sede acota la consulta con `sede_id` y recalcula la franja de
-     * indicadores y los `stock_total` sobre la respuesta filtrada.
+     * AC-14/AC-16: elegir sede acota la consulta con `sede_id` —y solo con ese
+     * parámetro— y recalcula la franja de indicadores sobre la respuesta.
      */
     it('al elegir una sede acota la consulta y recalcula la franja de indicadores', () => {
       montarConRol('Administrador');
@@ -1202,6 +1194,7 @@ describe('InventarioComponent', () => {
 
       const consulta = consultaExistencias();
       expect(consulta?.request.params.get('sede_id')).toBe('3');
+      expect(consulta?.request.params.has('departamento_id')).toBe(false);
       consulta?.flush(INSUMOS_SEDE_NORTE);
       fixture.detectChanges();
 
@@ -1215,51 +1208,37 @@ describe('InventarioComponent', () => {
       expect(componente.totalCriticos()).toBe(1);
     });
 
-    /**
-     * AC-5: cambiar de sede limpia el departamento incompatible y restringe las
-     * opciones departamentales a la sede elegida.
-     */
-    it('cambiar de sede limpia el departamento incompatible y acota sus opciones', () => {
+    /** AC-14: «Todas las sedes» recupera el agregado sin `sede_id`. */
+    it('volver a «Todas las sedes» no envía sede_id ni departamento_id', () => {
       montarConRol('Administrador');
 
-      elegirEnSelector('sede', 'Sede Central');
-      consultaExistencias()?.flush(INSUMOS_SEDE_CENTRAL);
-      fixture.detectChanges();
-
-      elegirEnSelector('departamento', 'Operaciones');
-      const conDepartamento = consultaExistencias();
-      expect(conDepartamento?.request.params.get('sede_id')).toBe('1');
-      expect(conDepartamento?.request.params.get('departamento_id')).toBe('10');
-      conDepartamento?.flush(INSUMOS_SEDE_CENTRAL);
-      fixture.detectChanges();
-
       elegirEnSelector('sede', 'Sede Norte');
-      const alCambiar = consultaExistencias();
-      expect(alCambiar?.request.params.get('sede_id')).toBe('3');
-      // El departamento de la sede anterior no viaja en la nueva consulta.
-      expect(alCambiar?.request.params.has('departamento_id')).toBe(false);
-      alCambiar?.flush(INSUMOS_SEDE_NORTE);
+      consultaExistencias()?.flush(INSUMOS_SEDE_NORTE);
       fixture.detectChanges();
 
-      const departamentos = opcionesDelSelector('departamento');
-      expect(departamentos).toContain('Logística');
-      expect(departamentos).not.toContain('Operaciones');
+      elegirEnSelector('sede', 'Todas');
+      const agregado = consultaExistencias();
+      expect(agregado?.request.params.has('sede_id')).toBe(false);
+      expect(agregado?.request.params.has('departamento_id')).toBe(false);
+      agregado?.flush(INSUMOS);
+      fixture.detectChanges();
+
+      expect(componente.sedeSeleccionada()).toBeNull();
+      expect(filas().length).toBe(3);
+      expect(componente.totalCatalogo()).toBe(3);
     });
 
     /**
-     * AC-2/AC-7: los filtros organizacionales se combinan con texto, categoría y
-     * «Solo stock crítico» sin excluirse.
+     * AC-16: la sede se combina en intersección con texto, categoría y «Solo
+     * stock crítico», sin ningún parámetro departamental.
      */
-    it('combina sede y departamento con texto, categoría y «Solo stock crítico»', () => {
+    it('combina la sede con texto, categoría y «Solo stock crítico»', () => {
       montarConRol('Administrador');
 
       elegirEnSelector('sede', 'Sede Central');
-      consultaExistencias()?.flush(INSUMOS_SEDE_CENTRAL);
-      fixture.detectChanges();
-
-      elegirEnSelector('departamento', 'Operaciones');
       const consulta = consultaExistencias();
-      expect(consulta?.request.params.get('departamento_id')).toBe('10');
+      expect(consulta?.request.params.get('sede_id')).toBe('1');
+      expect(consulta?.request.params.has('departamento_id')).toBe(false);
       consulta?.flush(INSUMOS_SEDE_CENTRAL);
       fixture.detectChanges();
 
@@ -1274,10 +1253,10 @@ describe('InventarioComponent', () => {
     });
 
     /**
-     * AC-7: «Limpiar filtros» restablece también los filtros organizacionales y
+     * AC-16: «Limpiar filtros» restablece la sede y los filtros de cliente y
      * vuelve a pedir el agregado permitido por rol.
      */
-    it('«Limpiar filtros» restablece los filtros organizacionales y los existentes', () => {
+    it('«Limpiar filtros» restablece la sede y los filtros existentes', () => {
       montarConRol('Administrador');
 
       elegirEnSelector('sede', 'Sede Norte');
@@ -1296,6 +1275,7 @@ describe('InventarioComponent', () => {
 
       const consulta = consultaExistencias();
       expect(consulta?.request.params.has('sede_id')).toBe(false);
+      expect(consulta?.request.params.has('departamento_id')).toBe(false);
       consulta?.flush(INSUMOS);
       fixture.detectChanges();
 
@@ -1305,71 +1285,103 @@ describe('InventarioComponent', () => {
     });
 
     /**
-     * AC-2/AC-4: el Bodeguero no tiene selector de sede, ve solo los
-     * departamentos de su sede y la nota literal D-3.
+     * AC-15/D-16: el Bodeguero no ve ningún selector, ni la nota D-3, ni una
+     * tarjeta de filtros vacía.
      */
-    it('el Bodeguero no ve selector de sede, ve sus departamentos y la nota literal', () => {
+    it('el Bodeguero no ve selectores ni la nota y no se pinta una tarjeta vacía', () => {
       montarConRol('Bodeguero', { ambito: AMBITO_BODEGUERO });
 
-      expect(selectorDe('sede'))
-        .withContext('selector de sede del Bodeguero')
-        .toBeNull();
+      const raiz = fixture.nativeElement as HTMLElement;
+      expect(raiz.querySelector('#filtro-sede')).toBeNull();
+      expect(raiz.querySelector('#filtro-departamento')).toBeNull();
+      expect(selectorDe('sede')).toBeNull();
+      expect(selectorDe('departamento')).toBeNull();
+      expect(raiz.querySelector('#filtros-organizacionales')).toBeNull();
 
-      const departamentos = opcionesDelSelector('departamento');
-      expect(departamentos.length).toBe(2);
-      expect(departamentos).toContain('Operaciones');
-      expect(departamentos).toContain('Compras');
-      expect(departamentos).not.toContain('Logística');
-
-      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(texto).toContain(NOTA_STOCK_COMPARTIDO);
+      const texto = raiz.textContent ?? '';
+      expect(texto).not.toContain(TEXTO_NOTA_D3_RETIRADA);
+      expect(texto).not.toContain('Cargando filtros...');
     });
 
-    /** AC-2: el Bodeguero consulta por `departamento_id`, nunca por `sede_id`. */
-    it('el Bodeguero consulta existencias con el departamento elegido', () => {
-      montarConRol('Bodeguero', { ambito: AMBITO_BODEGUERO });
-
-      elegirEnSelector('departamento', 'Operaciones');
-      const consulta = consultaExistencias();
-      expect(consulta?.request.params.get('departamento_id')).toBe('10');
-      // Sin selector de sede, el Bodeguero no envía `sede_id` (D-4).
-      expect(consulta?.request.params.has('sede_id')).toBe(false);
-      consulta?.flush(INSUMOS_SEDE_CENTRAL);
+    /** AC-15: su vista carga el agregado de su sede que fija el servidor. */
+    it('el Bodeguero no envía sede_id ni departamento_id al consultar existencias', () => {
+      identidad.set(crearIdentidad('Bodeguero'));
       fixture.detectChanges();
 
-      expect(filas().length).toBe(2);
-    });
+      const existencias = consultaExistencias();
+      expect(existencias?.request.params.has('sede_id')).toBe(false);
+      expect(existencias?.request.params.has('departamento_id')).toBe(false);
 
-    /** AC-2: la nota de stock compartido es exclusiva del Bodeguero. */
-    it('la nota de stock compartido no se muestra al Administrador', () => {
-      montarConRol('Administrador');
+      httpMock.expectOne(RUTA_AMBITO).flush(AMBITO_BODEGUERO);
+      httpMock.expectOne(RUTA_CATEGORIAS).flush(CATEGORIAS);
+      existencias?.flush(INSUMOS);
+      fixture.detectChanges();
 
-      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
-      expect(texto).not.toContain(NOTA_STOCK_COMPARTIDO);
+      expect(filas().length).toBe(3);
+      expect(selectorDe('sede')).toBeNull();
     });
 
     /**
-     * AC-4: un 409 de ámbito (Bodeguero sin sede) deja la vista sin filtros
+     * AC-15: un 409 de ámbito (Bodeguero sin sede) deja la vista sin filtros
      * sustitutos, con aviso, y no rompe el panel operativo.
      */
     it('un 409 de ámbito sin sede deja la vista con aviso y sin filtros sustitutos', () => {
       montarConRol('Bodeguero', { ambitoSinSede: true });
 
-      const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      const raiz = fixture.nativeElement as HTMLElement;
+      const texto = raiz.textContent ?? '';
       expect(texto).toContain('sede asignada');
 
       expect(selectorDe('sede')).toBeNull();
-      const departamento = selectorDe('departamento');
-      expect(departamento === null || departamento.disabled)
-        .withContext('selector departamental no disponible')
-        .toBe(true);
+      expect(selectorDe('departamento')).toBeNull();
+      expect(raiz.querySelector('#filtros-organizacionales')).toBeNull();
       // La vista no se rompe: el panel operativo sigue montado.
       expect(panelExistencias()).toBeTruthy();
     });
 
     /**
-     * AC-7 (guardia): el Solicitante no recibe ámbito ni selectores y conserva
-     * exactamente la vista operativa de hoy.
+     * AC-15/AC-16: ninguna secuencia de interacción envía `departamento_id`.
+     * La carga inicial, el cambio de sede y «Todas las sedes» son los tres
+     * momentos en que se emite una lectura de existencias.
+     */
+    it('ninguna secuencia de interacción envía departamento_id', () => {
+      identidad.set(crearIdentidad('Administrador'));
+      fixture.detectChanges();
+
+      const inicial = consultaExistencias();
+      expect(inicial?.request.params.has('departamento_id')).toBe(false);
+      httpMock.expectOne(RUTA_AMBITO).flush(AMBITO_ADMIN);
+      httpMock.expectOne(RUTA_CATEGORIAS).flush(CATEGORIAS);
+      httpMock.expectOne(RUTA_GESTION).flush(GESTION);
+      inicial?.flush(INSUMOS);
+      fixture.detectChanges();
+
+      elegirEnSelector('sede', 'Sede Norte');
+      const porSede = consultaExistencias();
+      expect(porSede?.request.params.get('sede_id')).toBe('3');
+      expect(porSede?.request.params.has('departamento_id')).toBe(false);
+      porSede?.flush(INSUMOS_SEDE_NORTE);
+      fixture.detectChanges();
+
+      elegirEnSelector('sede', 'Todas');
+      const agregado = consultaExistencias();
+      expect(agregado?.request.params.has('sede_id')).toBe(false);
+      expect(agregado?.request.params.has('departamento_id')).toBe(false);
+      agregado?.flush(INSUMOS);
+      fixture.detectChanges();
+
+      // Limpiar sin sede activa no relee: el agregado cargado ya es el permitido.
+      componente.consulta.set('resma');
+      componente.seleccionarCategoria(1);
+      componente.alternarSoloCriticos();
+      componente.limpiarFiltros();
+      fixture.detectChanges();
+      expect(httpMock.match((peticion) => peticion.url === RUTA_EXISTENCIAS).length).toBe(0);
+    });
+
+    /**
+     * AC-15/AC-16 (guardia): el Solicitante no recibe ámbito ni selectores y
+     * conserva exactamente la vista operativa de hoy.
      */
     it('el Solicitante no recibe ámbito ni selectores y conserva la vista operativa', () => {
       const solicitadas = montarConRol('Solicitante');
@@ -1377,14 +1389,17 @@ describe('InventarioComponent', () => {
       expect(solicitadas).not.toContain(RUTA_AMBITO);
       expect(selectorDe('sede')).toBeNull();
       expect(selectorDe('departamento')).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('#filtros-organizacionales'),
+      ).toBeNull();
       expect(filas().length).toBe(3);
     });
 
     /**
-     * AC-6: con filtros organizacionales y cero resultados el mensaje es el de
+     * AC-17: con el filtro de sede y cero resultados el mensaje es el de
      * filtros aplicados, distinto del catálogo vacío.
      */
-    it('con filtros organizacionales sin resultados muestra el vacío filtrado', () => {
+    it('con la sede filtrada sin resultados muestra el vacío filtrado', () => {
       montarConRol('Administrador');
 
       elegirEnSelector('sede', 'Sede Norte');
@@ -1532,7 +1547,7 @@ describe('InventarioComponent', () => {
   // Enmienda 018 §11: checkbox «Solo con stock» (T14; AC-10…AC-13)
   //
   // El filtro es solo de presentación: parte de la respuesta ya acotada por rol
-  // y filtros organizacionales, no viaja al servidor y no mueve la franja de
+  // y por la sede elegida, no viaja al servidor y no mueve la franja de
   // indicadores. Las pruebas usan `INSUMOS_CON_CERO` para no mutar `INSUMOS`.
   // ---------------------------------------------------------------------------
 
@@ -1705,20 +1720,14 @@ describe('InventarioComponent', () => {
 
     // --- AC-12: combinación con los demás filtros y limpieza ---
 
-    it('«Solo con stock» se combina con texto, categoría, críticos y filtros organizacionales', () => {
+    it('«Solo con stock» se combina con texto, categoría, críticos y el filtro de sede', () => {
       montarConRol('Administrador');
 
       elegirEnSelector('sede', 'Sede Central');
       const porSede = consultaExistencias();
       expect(porSede?.request.params.get('sede_id')).toBe('1');
+      expect(porSede?.request.params.has('departamento_id')).toBe(false);
       porSede?.flush(INSUMOS_SEDE_CENTRAL_CON_CERO);
-      fixture.detectChanges();
-
-      elegirEnSelector('departamento', 'Operaciones');
-      const porDepartamento = consultaExistencias();
-      expect(porDepartamento?.request.params.get('sede_id')).toBe('1');
-      expect(porDepartamento?.request.params.get('departamento_id')).toBe('10');
-      porDepartamento?.flush(INSUMOS_SEDE_CENTRAL_CON_CERO);
       fixture.detectChanges();
 
       componente.consulta.set('toner');
@@ -1741,10 +1750,7 @@ describe('InventarioComponent', () => {
       expect(componente.consulta()).toBe('toner');
       expect(componente.categoriaSeleccionada()).toBe(2);
       expect(componente.soloCriticos()).toBe(true);
-      expect(componente.filtrosOrganizacionales()).toEqual({
-        sede_id: 1,
-        departamento_id: 10,
-      });
+      expect(componente.filtrosOrganizacionales()).toEqual({ sede_id: 1 });
       sinPeticionesNuevas();
     });
 

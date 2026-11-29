@@ -211,11 +211,13 @@ def crear_producto(
         "actor -incluido uno de otro tenant- responde **200 con lista vacia**, no "
         "**404**: no se hace un lookup previo de la sede. Esto no altera el 404 de "
         "`GET /inventario/stock?sede_id=...` (Feature 011, AC-3), que consulta un "
-        "recurso. Combinado con `departamento_id`: si ambos apuntan a sedes "
-        "distintas la respuesta es **200 con lista vacia**; sin ninguno de los dos, "
-        "los productos sin saldo siguen visibles en cero. Un `departamento_id` de "
-        "otra institucion sigue respondiendo **403** y un rol de sede operativa "
-        "sin asignacion, **409**."
+        "recurso. Sin ningun filtro organizacional, los productos sin saldo siguen "
+        "visibles en cero. Un rol de sede operativa sin asignacion responde "
+        "**409**.\n\n"
+        "Enmienda 28/Nov/2026 (spec §12, D-17/D-19): `sede_id` es el **unico** "
+        "filtro organizacional publicado. `departamento_id` ya no se declara; un "
+        "valor residual se ignora y responde **200** con la misma lectura que sin "
+        "el, acotada solo por rol y, si corresponde, por `sede_id`."
     ),
     responses={
         **dependencies.respuestas_de_autorizacion(),
@@ -231,9 +233,6 @@ def listar_existencias(
         description="Busqueda parcial, sin distincion de mayusculas, sobre nombre y descripcion.",
     ),
     categoria_id: Optional[int] = Query(default=None, description="Filtra por categoria."),
-    departamento_id: Optional[int] = Query(
-        default=None, description="Acota el stock y las sedes a un departamento."
-    ),
     sede_id: Optional[int] = Query(
         default=None,
         description=(
@@ -256,7 +255,6 @@ def listar_existencias(
             sesion,
             q=q,
             categoria_id=categoria_id,
-            departamento_id=departamento_id,
             sede_id=sede_id,
             solo_criticos=solo_criticos,
             identidad=identidad,
@@ -328,23 +326,21 @@ def obtener_existencias_producto(
     "/ambito",
     response_model=AmbitoInventarioRespuesta,
     status_code=status.HTTP_200_OK,
-    summary="Opciones de sede y departamento para filtrar existencias",
+    summary="Opciones de sede para filtrar existencias",
     description=(
-        "Feature 018 (D-6/AC-4): lectura **aditiva** y minima que solo abastece "
-        "los selectores de la pestana de existencias. Devuelve "
-        "`{sedes: [{sede_id, sede_nombre}], departamentos: [{departamento_id, "
-        "departamento_nombre, sede_id}]}` con **unicamente** filas vigentes: sedes "
-        "activas y departamentos activos con sede asignada. No expone usuarios, "
-        "tickets, productos, stock ni agregados, y no sustituye la autorizacion de "
+        "Feature 018 (D-6/AC-4), enmendada el 28/Nov/2026 (spec §12, D-17): "
+        "lectura **aditiva** y minima que solo abastece el selector de sede de la "
+        "pestana de existencias. Devuelve `{sedes: [{sede_id, sede_nombre}]}` con "
+        "**unicamente** sedes activas. No expone departamentos, usuarios, tickets, "
+        "productos, stock ni agregados, y no sustituye la autorizacion de "
         "`GET /inventario/existencias`.\n\n"
-        "El **Administrador** recibe las opciones de su institucion; el "
-        "**Bodeguero**, solo su sede asignada y los departamentos de esa sede, sin "
-        "selector de sede. Un Bodeguero **sin sede asignada** responde **409** sin "
-        "ambito alternativo ni sede por defecto, y si su sede esta desactivada "
-        "recibe ambas listas vacias. Solicitante y Superadmin reciben **403** por "
-        "matriz; con la capacidad institucional `inventario` apagada, **403** "
-        "tambien para los dos roles autorizados. El orden es determinista: sedes "
-        "por nombre e id, departamentos por nombre e id."
+        "El **Administrador** recibe las sedes activas de su institucion; el "
+        "**Bodeguero**, solo su sede asignada, sin selector de sede. Un Bodeguero "
+        "**sin sede asignada** responde **409** sin ambito alternativo ni sede por "
+        "defecto, y si su sede esta desactivada recibe la lista vacia. Solicitante "
+        "y Superadmin reciben **403** por matriz; con la capacidad institucional "
+        "`inventario` apagada, **403** tambien para los dos roles autorizados. El "
+        "orden es determinista: sedes por nombre e id."
     ),
     responses={
         **dependencies.respuestas_de_autorizacion(),

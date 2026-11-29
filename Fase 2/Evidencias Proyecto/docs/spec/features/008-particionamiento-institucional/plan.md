@@ -251,3 +251,5 @@ validación del servidor.
 | AC-19 | `ng test` verde y recorrido funcional 4200 con contexto, catálogo/stock aislado y roles; evidencia de no filtración UI. |
 | AC-20 | DDL + seed coherentes con pertenencia y evidencia de migración existente sin reset de volumen ni seed. |
 | AC-21 | Todas las tareas marcadas, tabla AC de spec con evidencia, pytest/ng test, recorrido 4200 y humo 8080 reconstruido, y grep documental de AGENTS/MEMORY/skills registrado. |
+
+> **Nota (enmienda 018 §12, 28/Nov/2026):** `test_existencias_departamento_ajeno_responde_403` conserva el nombre histórico; desde T16 afirma que un `departamento_id` residual en existencias responde **200** e iguala la lectura sin el parámetro (D-19), no 403. El resto de las aserciones de esta lista no cambian.

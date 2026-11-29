@@ -48,6 +48,8 @@ Spec: [`spec.md`](spec.md) · Plan: [`plan.md`](plan.md)
   - **Verificación:** `pytest` de endpoints por A/B y roles; objeto ajeno vs inexistente; parámetros de departamento ajeno 403; comprobación de no persistencia.
   - **Hecho cuando:** ningún endpoint presenta datos B a usuario limitado de A y Superadmin identifica cada lectura global por institución.
 
+  > **Nota (enmienda 018 §12, 28/Nov/2026):** `test_existencias_departamento_ajeno_responde_403` conserva el nombre histórico; desde T16 afirma que un `departamento_id` residual en existencias responde **200** e iguala la lectura sin el parámetro (D-19), no 403. El resto de las aserciones de esta lista no cambian.
+
 - [x] **T7 — Aislar tickets, referencias y despacho**
   - Archivos: `backend/app/services/ticket_service.py`, `backend/app/api/v1/endpoints/tickets.py`, schemas ticket afectados.
   - Acotar productos/stock de `/tickets/catalogos`, validar solicitante/productos en creación, ticket ajeno en objeto/estado y relaciones de inventario/producto/ticket antes de despacho; preservar atomicidad, `FOR UPDATE` y auditoría.

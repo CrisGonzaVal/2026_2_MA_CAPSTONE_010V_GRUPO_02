@@ -1,41 +1,31 @@
-"""T1 (Feature 018): filtros de existencias por sede y departamento — pruebas rojas.
+"""Feature 018: filtros de existencias por sede y lectura de ambito.
 
 Seam bajo prueba: la **interfaz HTTP del `app` real** (`TestClient`), igual que el
-resto de la suite. La Feature 018 es **aditiva**: agrega la lectura minima de
-ambito (`GET /api/v1/inventario/ambito`) para Administrador y Bodeguero, y el
-parametro de filtro `sede_id` a `GET /api/v1/inventario/existencias`. No cambia el
-modelo de datos, no reasigna saldo por departamento y no altera ninguna operacion
-existente de la matriz.
+resto de la suite. La Feature 018 agrega la lectura minima de ambito
+(`GET /api/v1/inventario/ambito`) para Administrador y Bodeguero y el parametro de
+filtro `sede_id` a `GET /api/v1/inventario/existencias`. No cambia el modelo de
+datos, no reasigna saldo por departamento y no altera ninguna operacion existente
+de la matriz.
 
-Contrato que estas pruebas fijan (spec §7 y plan §1.2):
+Contrato vigente tras la enmienda 28/Nov/2026 (spec §12, plan §8, D-17/D-19):
 
-  * **Ambito** -> `{sedes: [{sede_id, sede_nombre}], departamentos:
-    [{departamento_id, departamento_nombre, sede_id}]}`, solo filas activas y
-    departamentos con sede asignada. Administrador: su institucion; Bodeguero:
-    unicamente su sede. Bodeguero sin sede: **409**. Solicitante/Superadmin:
-    **403**. Capacidad `inventario` apagada: **403**. Orden determinista.
+  * **Ambito** -> `{sedes: [{sede_id, sede_nombre}]}`. Sin `departamentos` ni
+    tipo de opcion departamental. Administrador: las sedes activas de su
+    institucion; Bodeguero: unicamente su sede asignada, o listas vacias si esta
+    desactivada. Bodeguero sin sede: **409**. Solicitante/Superadmin: **403**.
+    Capacidad `inventario` apagada: **403**. Orden determinista.
   * **Existencias + `sede_id`** -> la lista se acota a esa sede y `stock_total`,
     `es_critico` y `sedes[]` describen solo ese saldo. Un `sede_id` inexistente o
     ajeno al esquema del actor responde **200 con lista vacia** (es un filtro de
     lista, no un recurso: el 404 de `GET /inventario/stock` de la Feature 011
-    queda intacto). `sede_id` + `departamento_id` incoherentes: **200/[]**.
-    Productos sin fila de stock: visibles sin filtro organizacional (`sedes: []`,
-    `stock_total: 0`) y ocultos cuando hay filtro.
-  * **Matriz, capacidad y OpenAPI** -> una sola operacion nueva con
-    `{Administrador, Bodeguero}`, matriz **60 -> 61**, gating `inventario` y
-    contrato publicado.
-
-Fase ROJA de TDD: hoy la ruta de ambito no existe, `existencias` no acepta
-`sede_id`, la matriz no declara la operacion nueva y el mapa de capacidades no la
-asocia. Cada prueba falla por esa ausencia de comportamiento con un motivo
-legible —nunca por `ImportError` ni por sintaxis— salvo las guardas de regresion,
-que deben seguir verdes desde el primer dia.
-
-Salvedad de QA (plan §1.4): el **403** de un `departamento_id` de otra
-institucion se afirma **solo en este arnes SQLite**, donde la fila ajena es
-visible; en PostgreSQL cross-schema la entidad no existe en el esquema del actor
-y el resultado correcto es 200/`[]`. No se escribe ninguna prueba gated que
-espere ese 403.
+    queda intacto).
+  * **`departamento_id` residual** -> el parametro ya no se declara en OpenAPI ni
+    filtra: un valor residual responde **200** con exactamente la misma lectura
+    que sin el (D-19), acotada solo por rol y, si corresponde, por `sede_id`.
+  * **Matriz, capacidad y OpenAPI** -> la operacion de ambito conserva
+    `{Administrador, Bodeguero}`; la matriz vigente es **73** operaciones v1 y el
+    contrato **75** en total (73 v1 + `GET /` + `/health`), sin delta por la
+    enmienda. El **61** es el corte historico de la 018.
 """
 
 from __future__ import annotations
@@ -76,11 +66,8 @@ RUTA_EXISTENCIAS = "/api/v1/inventario/existencias"
 #: Campos exactos de cada fila (spec §7: "campos minimos"). Ni usuarios, ni
 #: tickets, ni stock, ni otra institucion.
 CAMPOS_SEDE = frozenset({"sede_id", "sede_nombre"})
-CAMPOS_DEPARTAMENTO = frozenset(
-    {"departamento_id", "departamento_nombre", "sede_id"}
-)
-#: Claves exactas del cuerpo de ambito: nada de productos, stock ni agregados.
-CLAVES_AMBITO = frozenset({"sedes", "departamentos"})
+#: Claves exactas del cuerpo de ambito: solo sedes, sin semantica departamental.
+CLAVES_AMBITO = frozenset({"sedes"})
 
 #: La unica operacion que la 018 agrega a la matriz central (spec D-6/AC-8),
 #: transcrita de la spec y no leida de `MATRIZ_PERMISOS`.
@@ -94,14 +81,14 @@ CAPACIDADES_018: dict[tuple[str, str], str] = {
     clave: "inventario" for clave in OPERACIONES_018
 }
 
-#: Total de operaciones de la matriz tras las ampliaciones documentadas: la 018
-#: (60 -> 61), la Feature 019 (61 -> 62, `GET
-#: /api/v1/inventario/existencias/{producto_id}`), la Feature 020 (62 -> 72,
-#: diez rutas de compras), la Feature 021 (72 -> 73, preview de cobertura), la
-#: ampliacion 25/Nov/2026 de la 013 (73 -> 75) y la enmienda 27/Nov/2026 de la
-#: 012, que retira tres (75 -> 72). El baseline historico de la 018 sigue siendo
-#: 60 previas + su operacion de ambito.
-TOTAL_OPERACIONES_018 = 72
+#: Total de operaciones de la matriz vigente. El **61** era el corte historico de
+#: la 018; la 019, la 020, la 021, la ampliacion 25/Nov/2026 de la 013, la
+#: enmienda 27/Nov/2026 de la 012 y la Feature 028 dejan el total en **73**, y la
+#: enmienda 28/Nov/2026 de la 018 (spec §12) no gana ni pierde operaciones.
+TOTAL_OPERACIONES_018 = 73
+#: Cardinalidad total del contrato OpenAPI: 73 operaciones v1 + `GET /` y
+#: `/health`. La enmienda de la §12 tampoco la altera (AC-18).
+TOTAL_OPENAPI_018 = 75
 
 _METODOS_OPENAPI = {"get", "put", "post", "delete", "patch"}
 _PREFIJO_CONTRATO = "/api/v1/"
@@ -254,7 +241,7 @@ def _asignar_sede_a_usuario(motor, usuario_id: int, sede_id: int | None) -> None
 
 @pytest.fixture
 def mundo(motor, dos_instituciones):
-    """Mundo de la 018: sedes, departamentos y saldos por sede en INST01/INST02.
+    """Mundo de la 018: sedes y saldos por sede en INST01/INST02.
 
     Sobre `dos_instituciones` (INST01 propia + INST02 ajena, con un usuario
     persistido por rol) siembra:
@@ -262,11 +249,12 @@ def mundo(motor, dos_instituciones):
     * **Sedes INST01**: `Norte`, `Sur` y `Este` activas (insertadas en ese orden,
       que no es el alfabetico, para que el orden determinista sea observable) y
       `Central Inactiva` desactivada. INST02 aporta `Bodega Ajena`.
-    * **Departamentos INST01**: `Operaciones` (de `datos_base`, y el del
-      Solicitante) en `Norte`; `Almacen` tambien en `Norte` (dos departamentos de
-      la **misma** sede, AC-2); `Logistica` en `Sur`; `Deposito Este` en `Este`;
-      `Sin Sede` activo sin sede (no es opcion, D-5); `Archivado` desactivado en
-      `Norte`. El departamento de INST02 queda en `Bodega Ajena`.
+    * **Departamentos INST01**: el de `datos_base` (`Operaciones`, el del
+      Solicitante) en `Norte`, que fija su ambito operativo; `Almacen` en `Norte`
+      y `Logistica` en `Sur`, que se usan para comprobar que un
+      `departamento_id` residual no filtra (D-19); `Sin Sede` activo sin sede,
+      que reutiliza la suite de la 019 para el 409 del Solicitante. INST02
+      conserva su departamento, sin sede asignada.
     * **Productos INST01**: `Cuaderno linedado` (el de `datos_base`; 30 en Norte y
       12 en Sur), `Cinta adhesiva` (solo 3 en Sur), `Regla metalica` (100 en
       Norte, 3 en Sur: critico global, holgado en Norte) y `Goma de borrar` (sin
@@ -291,26 +279,18 @@ def mundo(motor, dos_instituciones):
     with sesion(motor) as db:
         operaciones = db.get(Departamento, dos_instituciones["departamento_id"])
         operaciones.sede_id = norte
-        departamento_ajeno = db.get(
-            Departamento, dos_instituciones["departamento_ajeno_id"]
-        )
-        departamento_ajeno.sede_id = bodega_ajena
         db.commit()
 
+    # Dos departamentos reales con sedes distintas: el residual debe ignorarlos
+    # incluso cuando su sede no coincide con `sede_id` (D-19).
     almacen = _crear_departamento(
         motor, institucion_id=inst, nombre="Almacen", sede_id=norte
     )
     logistica = _crear_departamento(
         motor, institucion_id=inst, nombre="Logistica", sede_id=sur
     )
-    deposito_este = _crear_departamento(
-        motor, institucion_id=inst, nombre="Deposito Este", sede_id=este
-    )
     sin_sede = _crear_departamento(
         motor, institucion_id=inst, nombre="Sin Sede", sede_id=None
-    )
-    archivado = _crear_departamento(
-        motor, institucion_id=inst, nombre="Archivado", sede_id=norte, activo=False
     )
 
     cinta = _crear_producto(
@@ -391,9 +371,7 @@ def mundo(motor, dos_instituciones):
         "sede_ajena": bodega_ajena,
         "dep_almacen": almacen,
         "dep_logistica": logistica,
-        "dep_este": deposito_este,
         "dep_sin_sede": sin_sede,
-        "dep_archivado": archivado,
         "producto_cinta": cinta,
         "producto_regla": regla,
         "producto_goma": goma,
@@ -432,10 +410,9 @@ def _ids(filas: list[dict]) -> set[int]:
 def test_ambito_administrador_devuelve_solo_opciones_activas_de_su_institucion(
     motor, mundo
 ):
-    """AC-4/D-6: sedes activas y departamentos activos con sede de la institucion.
+    """AC-4/D-6/§12: sedes activas de la institucion, sin opciones departamentales.
 
-    Se excluyen la sede desactivada, el departamento desactivado, el
-    departamento sin sede y todo el arbol de INST02.
+    Se excluyen la sede desactivada y todo el arbol de INST02.
     """
     _exigir_ruta_018(RUTA_AMBITO)
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
@@ -447,14 +424,7 @@ def test_ambito_administrador_devuelve_solo_opciones_activas_de_su_institucion(
         mundo["sede_sur"],
         mundo["sede_este"],
     }, sorted(sedes)
-
-    departamentos = {fila["departamento_id"] for fila in cuerpo["departamentos"]}
-    assert departamentos == {
-        mundo["departamento_id"],
-        mundo["dep_almacen"],
-        mundo["dep_logistica"],
-        mundo["dep_este"],
-    }, sorted(departamentos)
+    assert "departamentos" not in cuerpo, sorted(cuerpo)
 
 
 def test_ambito_administrador_no_expone_campos_ni_recursos_ajenos(motor, mundo):
@@ -462,7 +432,8 @@ def test_ambito_administrador_no_expone_campos_ni_recursos_ajenos(motor, mundo):
 
     Ni usuarios, ni tickets, ni productos/stock, ni agregados, ni campos de mas:
     un cliente que consuma este contrato no puede inferir organizacion o saldo
-    fuera de las opciones de filtro.
+    fuera de las opciones de filtro. Tras la §12 tampoco hay opciones
+    departamentales.
     """
     _exigir_ruta_018(RUTA_AMBITO)
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
@@ -471,19 +442,10 @@ def test_ambito_administrador_no_expone_campos_ni_recursos_ajenos(motor, mundo):
     assert set(cuerpo) == CLAVES_AMBITO, sorted(cuerpo)
     for fila in cuerpo["sedes"]:
         assert set(fila) == CAMPOS_SEDE, sorted(fila)
-    for fila in cuerpo["departamentos"]:
-        assert set(fila) == CAMPOS_DEPARTAMENTO, sorted(fila)
-        # El `sede_id` del departamento es la asociacion que la UI necesita para
-        # acotar departamentos al elegir sede (D-6), no un saldo.
-        assert fila["sede_id"] in {
-            mundo["sede_norte"],
-            mundo["sede_sur"],
-            mundo["sede_este"],
-        }
 
 
 def test_ambito_orden_determinista(motor, mundo):
-    """AC-4/plan §1.2: sedes por `(nombre, sede_id)`, departamentos por `(nombre_dep, id)`."""
+    """AC-4/plan §1.2: sedes por `(nombre, sede_id)` ascendente."""
     _exigir_ruta_018(RUTA_AMBITO)
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
         cuerpo = _ambito(cliente_http)
@@ -493,16 +455,10 @@ def test_ambito_orden_determinista(motor, mundo):
         "Norte",
         "Sur",
     ], "las sedes se ordenan por nombre, no por orden de insercion"
-    assert [fila["departamento_nombre"] for fila in cuerpo["departamentos"]] == [
-        "Almacen",
-        "Deposito Este",
-        "Logistica",
-        "Operaciones",
-    ], "los departamentos se ordenan por nombre"
 
 
-def test_ambito_bodeguero_recibe_solo_su_sede_y_sus_departamentos(motor, mundo):
-    """AC-4/D-6: el Bodeguero no recibe niguna otra sede ni deps de otra sede."""
+def test_ambito_bodeguero_recibe_solo_su_sede(motor, mundo):
+    """AC-4/D-6/§12: el Bodeguero recibe unicamente su sede asignada."""
     _exigir_ruta_018(RUTA_AMBITO)
     with cliente_de_rol(motor, mundo, "Bodeguero") as cliente_http:
         cuerpo = _ambito(cliente_http)
@@ -510,14 +466,7 @@ def test_ambito_bodeguero_recibe_solo_su_sede_y_sus_departamentos(motor, mundo):
     assert [fila["sede_id"] for fila in cuerpo["sedes"]] == [
         mundo["sede_norte"]
     ], "el Bodeguero solo ve su sede asignada"
-    assert {fila["departamento_id"] for fila in cuerpo["departamentos"]} == {
-        mundo["departamento_id"],
-        mundo["dep_almacen"],
-    }, "solo los departamentos activos de su sede"
-    assert all(
-        fila["sede_id"] == mundo["sede_norte"]
-        for fila in cuerpo["departamentos"]
-    )
+    assert "departamentos" not in cuerpo, sorted(cuerpo)
 
 
 def test_ambito_bodeguero_sin_sede_responde_409(motor, mundo):
@@ -681,93 +630,60 @@ def test_existencias_solicitante_su_sede_filtra_y_otra_sede_da_vacio(motor, mund
 
 
 # ===========================================================================
-# AC-2/AC-3: combinacion con `departamento_id`
+# D-19: `departamento_id` residual se ignora (200, sin efecto)
 # ===========================================================================
 
 
-def test_departamentos_de_la_misma_sede_devuelven_el_mismo_saldo(motor, mundo):
-    """AC-2/D-2: el departamento solo localiza la sede; el saldo es compartido."""
+@pytest.mark.parametrize(
+    "origen", ["misma_sede", "otra_sede", "otra_institucion", "inexistente"]
+)
+def test_existencias_ignora_departamento_id_residual(motor, mundo, origen):
+    """D-19/AC-18: el parametro retirado no filtra ni cambia la respuesta.
+
+    Se envia un departamento real de la misma sede (`Almacen`), uno de otra sede
+    (`Logistica`, en Sur), uno de otra institucion y uno inexistente. En los
+    cuatro casos la respuesta es **200** e identica a la lectura sin el
+    parametro, acotada solo por rol: ya no hay semantica departamental.
+    """
     _exigir_ruta_018(RUTA_EXISTENCIAS)
+    if origen == "misma_sede":
+        departamento_id = mundo["dep_almacen"]
+    elif origen == "otra_sede":
+        departamento_id = mundo["dep_logistica"]
+    elif origen == "otra_institucion":
+        departamento_id = mundo["departamento_ajeno_id"]
+    else:
+        departamento_id = 999_999
+
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
-        operaciones = _existencias(
-            cliente_http, departamento_id=mundo["departamento_id"]
+        respuesta = cliente_http.get(
+            RUTA_EXISTENCIAS, params={"departamento_id": departamento_id}
         )
-        almacen = _existencias(cliente_http, departamento_id=mundo["dep_almacen"])
+        sin_parametro = _existencias(cliente_http)
 
-    assert operaciones == almacen, "dos departamentos de la misma sede, mismo saldo"
-    cuaderno = producto_de_existencias(operaciones, mundo["producto_id"])
-    assert cuaderno["stock_total"] == 30, "el saldo es el de la sede, no del depto"
+    assert respuesta.status_code == 200, respuesta.text
+    assert respuesta.json() == sin_parametro, (
+        "un departamento_id residual no debe filtrar ni alterar la lectura (D-19)"
+    )
 
 
-def test_existencias_sede_y_departamento_coherentes_acotan_igual(motor, mundo):
-    """AC-3: si ambos filtros son coherentes, se aplican juntos sin cambiar la lista."""
+def test_existencias_residual_no_altera_la_interseccion_con_sede(motor, mundo):
+    """D-19: con `sede_id`, el residual se ignora aunque apunte a otra sede."""
     _exigir_ruta_018(RUTA_EXISTENCIAS)
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
         solo_sede = _existencias(cliente_http, sede_id=mundo["sede_norte"])
         ambos = _existencias(
             cliente_http,
             sede_id=mundo["sede_norte"],
-            departamento_id=mundo["dep_almacen"],
+            departamento_id=mundo["dep_logistica"],  # Logistica esta en Sur
         )
 
-    assert _ids(ambos) == _ids(solo_sede)
-
-
-def test_existencias_sede_y_departamento_incoherentes_responde_200_vacio(
-    motor, mundo
-):
-    """AC-3/D-7: un par incoherente responde lista vacia (la UI no lo envia)."""
-    _exigir_ruta_018(RUTA_EXISTENCIAS)
-    with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
-        respuesta = cliente_http.get(
-            RUTA_EXISTENCIAS,
-            params={
-                "sede_id": mundo["sede_sur"],
-                "departamento_id": mundo["dep_almacen"],  # Almacen esta en Norte
-            },
-        )
-
-    assert respuesta.status_code == 200, respuesta.text
-    assert respuesta.json() == []
-
-
-@pytest.mark.parametrize("caso", ["sin_sede", "inexistente", "otra_sede_sin_stock"])
-def test_existencias_departamento_no_resoluble_responde_200_vacio(
-    motor, mundo, caso
-):
-    """AC-4/D-7: departamento sin sede, inexistente o de una sede sin saldo -> []."""
-    _exigir_ruta_018(RUTA_EXISTENCIAS)
-    if caso == "sin_sede":
-        departamento_id = mundo["dep_sin_sede"]
-    elif caso == "inexistente":
-        departamento_id = 999_999
-    else:
-        departamento_id = mundo["dep_este"]  # sede Este, sin filas de stock
-
-    with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
-        respuesta = cliente_http.get(
-            RUTA_EXISTENCIAS, params={"departamento_id": departamento_id}
-        )
-
-    assert respuesta.status_code == 200, respuesta.text
-    assert respuesta.json() == []
-
-
-def test_existencias_departamento_de_otra_institucion_responde_403(motor, mundo):
-    """AC-4: 403 solo en el arnes SQLite, donde la fila ajena es visible.
-
-    En PostgreSQL cada tenant vive en su esquema: un `departamento_id` ajeno no
-    existe en el esquema del actor y el resultado correcto es 200/[] (plan §1.4).
-    Por eso esta prueba no se replica en la suite gated.
-    """
-    _exigir_ruta_018(RUTA_EXISTENCIAS)
-    with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
-        respuesta = cliente_http.get(
-            RUTA_EXISTENCIAS,
-            params={"departamento_id": mundo["departamento_ajeno_id"]},
-        )
-
-    assert respuesta.status_code == 403, respuesta.text
+    assert ambos == solo_sede, (
+        "el residual no puede vaciar la lista ni cambiar el saldo de la sede"
+    )
+    assert mundo["producto_goma"] not in _ids(ambos), (
+        "el filtro de sede sigue ocultando productos sin fila de stock"
+    )
 
 
 # ===========================================================================
@@ -778,18 +694,14 @@ def test_existencias_departamento_de_otra_institucion_responde_403(motor, mundo)
 def test_existencias_con_filtro_organizacional_oculta_productos_sin_saldo(
     motor, mundo
 ):
-    """AC-6/D-7: sin filtro aparece en cero; con sede o departamento desaparece."""
+    """AC-6/D-7: sin filtro aparece en cero; con sede desaparece."""
     _exigir_ruta_018(RUTA_EXISTENCIAS)
     with cliente_de_rol(motor, mundo, "Administrador") as cliente_http:
         sin_filtro = _existencias(cliente_http)
         por_sede = _existencias(cliente_http, sede_id=mundo["sede_norte"])
-        por_departamento = _existencias(
-            cliente_http, departamento_id=mundo["dep_almacen"]
-        )
 
     assert mundo["producto_goma"] in _ids(sin_filtro)
     assert mundo["producto_goma"] not in _ids(por_sede)
-    assert mundo["producto_goma"] not in _ids(por_departamento)
 
 
 # ===========================================================================
@@ -887,21 +799,25 @@ def test_matriz_tiene_exactamente_61_operaciones_tras_018():
     previa. La Feature 020 suma despues diez rutas de compras (62 -> 72), la 021
     el preview de cobertura (72 -> 73) y la ampliacion 25/Nov/2026 de la 013 la
     aprobacion del pedido y la confirmacion de entrega (73 -> 75), y la enmienda
-    27/Nov/2026 de la 012 retira las tres operaciones auxiliares (75 -> 72). Por
-    eso `previas` pasa de 60 a 71: las operaciones de la 019, la 020, la 021, la
-    aprobacion y la confirmacion son, desde este modulo, anteriores a la
-    comprobacion de cardinalidad de la 018. Ampliacion documentada, no
-    reescritura silenciosa.
+    27/Nov/2026 de la 012 retira las tres operaciones auxiliares (75 -> 72) y la
+    Feature 028 (T5) suma el canal de tiempo real (72 -> 73). Por eso `previas`
+    pasa de 60 a 72: las operaciones de la 019, la 020, la 021, la aprobacion,
+    la confirmacion y el canal de tiempo real son, desde este modulo, anteriores
+    a la comprobacion de cardinalidad de la 018. Ampliacion documentada, no
+    reescritura silenciosa. La enmienda 28/Nov/2026 de la 018 (spec §12) cambia
+    el contrato de existencias y ambito pero **no** gana ni pierde operaciones:
+    el total sigue en 73.
     """
     total = len(permisos.MATRIZ_PERMISOS)
     previas = set(permisos.MATRIZ_PERMISOS) - set(OPERACIONES_018)
     assert total == TOTAL_OPERACIONES_018, (
-        "la matriz debe tener 72 operaciones (60 previas + la de ambito de la 018 "
+        "la matriz debe tener 73 operaciones (60 previas + la de ambito de la 018 "
         f"+ el detalle de producto de la 019 + las 10 de compras de la 020 + el "
         f"preview de la 021 + la aprobacion y la confirmacion de la ampliacion de "
-        f"la 013, menos las tres de la enmienda 27/Nov/2026 de la 012); tiene {total}"
+        f"la 013 + el canal de la 028, menos las tres de la enmienda 27/Nov/2026 "
+        f"de la 012); tiene {total}"
     )
-    assert len(previas) == 71, (
+    assert len(previas) == 72, (
         "la operacion nueva no puede sustituir a ninguna previa; "
         f"quedan {len(previas)} operaciones anteriores"
     )
@@ -920,7 +836,12 @@ def test_capacidad_inventario_asociada_a_la_operacion_de_ambito():
 
 
 def test_openapi_publica_ambito_y_el_parametro_sede_id(cliente):
-    """AC-8/AC-9: el contrato publica la ruta nueva y `sede_id` en existencias."""
+    """AC-8/AC-9/AC-18: contrato sin semantica departamental.
+
+    El ambito publica solo `sedes` (sin `departamentos` ni el DTO de opcion
+    departamental) y existencias declara **unicamente** `sede_id` como filtro
+    organizacional: `departamento_id` ya no aparece entre sus parametros.
+    """
     contrato = cliente.get("/openapi.json").json()
 
     ambito = contrato["paths"].get(RUTA_AMBITO, {}).get("get")
@@ -932,6 +853,15 @@ def test_openapi_publica_ambito_y_el_parametro_sede_id(cliente):
     assert ambito.get("parameters", []) == [], (
         "la lectura de ambito no recibe parametros ni cuerpo"
     )
+
+    referencia = ambito["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ]["$ref"]
+    nombre_schema = referencia.rsplit("/", 1)[-1]
+    assert nombre_schema == "AmbitoInventarioRespuesta", nombre_schema
+    propiedades = contrato["components"]["schemas"][nombre_schema]["properties"]
+    assert set(propiedades) == {"sedes"}, sorted(propiedades)
+    assert "DepartamentoFiltroRespuesta" not in contrato["components"]["schemas"]
 
     existencias = contrato["paths"][RUTA_EXISTENCIAS]["get"]
     parametros = {
@@ -947,6 +877,13 @@ def test_openapi_publica_ambito_y_el_parametro_sede_id(cliente):
     assert parametros["sede_id"]["required"] is False, (
         "`sede_id` es un filtro opcional"
     )
+    assert "departamento_id" not in parametros, sorted(parametros)
+    assert set(parametros) == {
+        "q",
+        "categoria_id",
+        "sede_id",
+        "solo_criticos",
+    }, sorted(parametros)
 
 
 def test_openapi_documenta_respuestas_de_ambito_y_existencias(cliente):
@@ -978,15 +915,13 @@ def test_openapi_documenta_respuestas_de_ambito_y_existencias(cliente):
 
 
 def test_openapi_publica_61_operaciones_tras_018(cliente):
-    """AC-8/AC-9: el contrato v1 publica la misma cardinalidad que la matriz.
+    """AC-8/AC-9/AC-18: el contrato v1 publica la misma cardinalidad que la matriz.
 
-    El nombre conserva el baseline historico de la 018; la Feature 019 amplia
-    **explicitamente** la cardinalidad a 62 al publicar
-    `GET /api/v1/inventario/existencias/{producto_id}` (spec D-6/AC-11), la
-    Feature 020 la lleva a 72 con las diez rutas de compras, la Feature 021 a 73
-    con el preview de cobertura, la ampliacion 25/Nov/2026 de la 013 a 75 con la
-    aprobacion del pedido y la confirmacion de entrega, y la enmienda 27/Nov/2026
-    de la 012 retira tres y deja 72.
+    El nombre conserva el baseline historico de la 018. La matriz vigente es
+    **73** operaciones v1 y el contrato **75** en total (73 v1 + `GET /` +
+    `/health`); el **61** era el corte historico de la 018. La enmienda
+    28/Nov/2026 (§12) cambia el contrato de existencias y ambito pero no gana ni
+    pierde operaciones.
     """
     contrato = cliente.get("/openapi.json").json()
     total = sum(
@@ -999,4 +934,14 @@ def test_openapi_publica_61_operaciones_tras_018(cliente):
     assert total == TOTAL_OPERACIONES_018, (
         f"/openapi.json debe publicar {TOTAL_OPERACIONES_018} operaciones v1; "
         f"publica {total}"
+    )
+    total_contrato = sum(
+        1
+        for operaciones in contrato["paths"].values()
+        for metodo in operaciones
+        if metodo in _METODOS_OPENAPI
+    )
+    assert total_contrato == TOTAL_OPENAPI_018, (
+        f"/openapi.json debe publicar {TOTAL_OPENAPI_018} operaciones en total "
+        f"(73 v1 + GET / + /health); publica {total_contrato}"
     )

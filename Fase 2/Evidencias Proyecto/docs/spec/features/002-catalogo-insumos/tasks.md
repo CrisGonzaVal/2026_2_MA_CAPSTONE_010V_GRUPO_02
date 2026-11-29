@@ -102,6 +102,8 @@ frontend **12 tests en verde** (4 previos + 8 nuevos) · `npm run build` compila
       actualizar los docstrings ("10" → "11")
 - [x] `conftest.py` sin cambios (`git diff` vacío)
 
+> **Nota (enmienda 018 §12, 28/Nov/2026):** `test_filtro_por_departamento_acota_sedes_y_total` conserva el nombre histórico; desde T16 filtra con `sede_id` y conserva las mismas aserciones de AC-7.
+
 ### Verificación de Fase C
 
 | Prueba | Resultado |

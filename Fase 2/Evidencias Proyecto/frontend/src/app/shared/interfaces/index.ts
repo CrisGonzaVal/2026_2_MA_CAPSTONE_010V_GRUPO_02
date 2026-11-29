@@ -130,43 +130,32 @@ export interface SedeFiltro {
 }
 
 /**
- * Opción de departamento de `GET /inventario/ambito`
- * (`DepartamentoFiltroRespuesta`, Feature 018, AC-4).
- *
- * `sede_id` es la asociación obligatoria que permite acotar los departamentos a
- * la sede elegida sin consultar `/organizacion/departamentos` (el Bodeguero
- * recibiría 403). Un departamento sin sede no es opción, por eso no es nulo.
- */
-export interface DepartamentoFiltro {
-  departamento_id: number;
-  departamento_nombre: string;
-  sede_id: number;
-}
-
-/**
  * Read model de `GET /inventario/ambito` (`AmbitoInventarioRespuesta`, Feature
- * 018, D-6/AC-4).
+ * 018, D-17/AC-18).
  *
- * Ambas colecciones llegan siempre, aunque estén vacías: un Bodeguero con sede
- * inactiva recibe listas vacías y uno sin sede recibe 409 desde el servidor,
- * nunca un ámbito sustituto. No incluye usuarios, tickets, productos ni stock.
+ * Tras la enmienda 28/Nov/2026 (spec 018 §12) el cuerpo expone **solo**
+ * `sedes`: la lectura alimenta el selector de sede y ya no publica opciones
+ * departamentales. La colección llega siempre, aunque esté vacía: un Bodeguero
+ * con sede inactiva recibe `sedes: []` y uno sin sede recibe 409 desde el
+ * servidor, nunca un ámbito sustituto. No incluye usuarios, tickets, productos
+ * ni stock.
  */
 export interface AmbitoInventario {
   sedes: SedeFiltro[];
-  departamentos: DepartamentoFiltro[];
 }
 
 /**
- * Filtros organizacionales opcionales de `GET /inventario/existencias`
- * (Feature 018, AC-3/AC-5).
+ * Filtro organizacional opcional de `GET /inventario/existencias` (Feature 018,
+ * D-17/AC-18).
  *
- * Solo `sede_id` y `departamento_id` viajan al servidor: el texto, la categoría
- * y los críticos siguen resolviéndose en cliente sobre el conjunto ya cargado.
- * Un valor `null`/`undefined` no agrega el parámetro de query.
+ * Solo `sede_id` viaja al servidor: el texto, la categoría y los críticos siguen
+ * resolviéndose en cliente sobre el conjunto ya cargado. Un valor
+ * `null`/`undefined` no agrega el parámetro de query. `departamento_id` ya no
+ * existe en el contrato; un valor residual de un cliente obsoleto se ignora en
+ * el backend (D-19).
  */
 export interface FiltrosExistencias {
   sede_id?: number | null;
-  departamento_id?: number | null;
 }
 
 // --- Ciclo de vida del catálogo (Feature 014) ---

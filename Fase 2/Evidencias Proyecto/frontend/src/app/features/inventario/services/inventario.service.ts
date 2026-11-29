@@ -43,13 +43,12 @@ export class InventarioService {
   }
 
   /**
-   * Opciones mínimas para filtrar existencias (Feature 018, AC-4/AC-8).
+   * Opciones mínimas para filtrar existencias (Feature 018, AC-4/AC-18).
    *
-   * `GET /inventario/ambito` devuelve solo sedes y departamentos activos del
-   * alcance del rol, sin consultar `/organizacion/*`: el Bodeguero no tiene
-   * acceso a esas lecturas administrativas. Es la única fuente de los selectores
-   * de la vista; el servidor autoriza la operación y aplica el gating de
-   * `inventario`.
+   * `GET /inventario/ambito` devuelve **solo** las sedes activas del alcance del
+   * rol, sin consultar `/organizacion/*`: el Bodeguero no tiene acceso a esas
+   * lecturas administrativas. Es la única fuente del selector de sede de la
+   * vista; el servidor autoriza la operación y aplica el gating de `inventario`.
    */
   obtenerAmbitoInventario(): Observable<AmbitoInventario> {
     return this.http.get<AmbitoInventario>(`${URL_API}/inventario/ambito`);
@@ -58,10 +57,11 @@ export class InventarioService {
   /**
    * Catalogo clasificado por producto y por sede.
    *
-   * Feature 018: los filtros **organizacionales** (`sede_id` y
-   * `departamento_id`) los resuelve el servidor, que acota la respuesta, los
-   * totales y la criticidad a ese ámbito. Los parámetros se envían solo cuando
-   * tienen valor: `null`/`undefined` no agregan la clave de query.
+   * Feature 018: el filtro **organizacional** (`sede_id`) lo resuelve el
+   * servidor, que acota la respuesta, los totales y la criticidad a esa sede.
+   * El parámetro se envía solo cuando tiene valor: `null`/`undefined` no agrega
+   * la clave de query. `departamento_id` ya no existe en el contrato (spec 018
+   * §12, D-17).
    *
    * El texto (`q`), la categoría y los críticos no se envían: siguen
    * filtrándose en cliente sobre el conjunto organizacional ya cargado.
@@ -72,12 +72,6 @@ export class InventarioService {
     let params = new HttpParams();
     if (filtros.sede_id !== null && filtros.sede_id !== undefined) {
       params = params.set('sede_id', filtros.sede_id);
-    }
-    if (
-      filtros.departamento_id !== null &&
-      filtros.departamento_id !== undefined
-    ) {
-      params = params.set('departamento_id', filtros.departamento_id);
     }
     return this.http.get<ProductoExistencia[]>(
       `${URL_API}/inventario/existencias`,

@@ -368,3 +368,100 @@ mutar `INSUMOS`, que sostiene las pruebas existentes.
   `roadmap.md` anotada con la enmienda (sin crear fila ni feature nueva), `MEMORY.md` y grep de
   coherencia sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`. `stack.md` no cambia: no hay API,
   DDL, matriz ni capacidad nuevos.
+
+## 8. Enmienda 28/Nov/2026: retiro del filtro departamental (UI y API)
+
+Spec: [`spec.md`](spec.md) §12, **aprobada**. Sustituye en lo departamental a las tareas T6–T8 y T14
+(que quedan históricas, sin reabrir sus notas de fase) y añade T16–T23. Es un cambio de **backend y
+frontend**: retira el selector y la nota D-3 de la UI, `departamento_id` de
+`GET /inventario/existencias` y `departamentos` de `GET /inventario/ambito`. **No** toca DDL, modelo,
+semilla, versión de esquema, matriz ni capacidades: la matriz vigente es **73** operaciones v1 y
+OpenAPI **75** (73 v1 + `GET /` + `/health`), sin delta por esta enmienda; **61** es el corte
+histórico de la 018. Un `departamento_id` residual se ignora con 200 (D-19), sin 422.
+
+### 8.1 Alcance y decisiones técnicas
+
+- **UI:** fuera el selector departamental y la nota D-3; el Administrador conserva solo el selector de
+  sede (con «Todas las sedes»); el Bodeguero no ve selectores ni tarjeta vacía y su ámbito lo fija el
+  servidor; Solicitante y Superadmin no cambian.
+- **API:** fuera `departamento_id` de existencias (firma, servicio, documentación y OpenAPI) y fuera
+  `departamentos` del ámbito (`AmbitoInventarioRespuesta` solo con `sedes`; se elimina
+  `DepartamentoFiltroRespuesta`, que solo usaba esa lectura). Se conservan `sede_id`, los roles
+  Administrador+Bodeguero, el gating `inventario`, el 409 del Bodeguero sin sede y las sedes activas.
+- **D-19:** FastAPI ignora los query params no declarados; un `departamento_id` residual responde
+  **200** y no filtra. No se añade validación de parámetros desconocidos ni un 422 local.
+- **Helper de rol:** se conserva `puedeVerFiltrosInventario` (Administrador+Bodeguero) para decidir la
+  **lectura de ámbito**; la **tarjeta** de filtros se gatea con `sedeVisible()`, que ya es cierto solo
+  para Administrador. No se toca `roles.ts` ni `roles.spec.ts`. Alternativa descartada: redefinir el
+  helper a Administrador y añadir otra condición para la llamada de ámbito; duplicaría la regla de
+  presentación sin ganancia y obligaría a tocar el helper y sus pruebas.
+- **Fuera de alcance:** otros usos de `departamento_id` (organización, usuarios, tickets), DDL,
+  modelo, semilla, versión, informe de consumo (015), tickets, retiro, movimientos, dashboard y
+  autenticación.
+
+### 8.2 Backend
+
+| Archivo | Responsabilidad |
+|---|---|
+| `backend/app/api/v1/endpoints/inventario.py` | Retirar `departamento_id` de la firma de `GET /inventario/existencias` y de la llamada al servicio; actualizar `summary`/`description` para que existencias solo declare `sede_id` y ámbito solo sedes. Sin cambios de roles, gating ni códigos. |
+| `backend/app/services/inventario_service.py` | Quitar `departamento_id` de `listar_existencias`; eliminar el bloque `sede_de_departamento` y la llamada a `ambito_service.validar_departamento_en_alcance`; conservar `sede_id` dentro de `condicion_stock`, la degradación a INNER y los agregados/criticidad. En `obtener_ambito_inventario`, eliminar la consulta y construcción de departamentos y devolver `AmbitoInventarioRespuesta(sedes=sedes)`. **No borrar** `validar_departamento_en_alcance`: la usa `usuario_service`; solo se retira su uso en inventario. |
+| `backend/app/schemas/inventario_schema.py` | `AmbitoInventarioRespuesta` solo con `sedes`; eliminar `DepartamentoFiltroRespuesta` (sin otros usos) y sus imports; actualizar docstrings. |
+| `backend/tests/funcional/integracion/test_filtros_inventario_018.py` | Actualizar ámbito a solo sedes; retirar los casos de filtro departamental; añadir el residual `?departamento_id=…` → 200 sin efecto; conservar sede, roles, gating, 409 y matriz 73; OpenAPI sin `departamento_id` ni `departamentos`; no renombrar las funciones históricas de cardinalidad (sus aserciones ya son 73/75 desde la 028). |
+| `backend/tests/funcional/unitarios/test_dto_ambito_018.py` | Retirar los casos de `DepartamentoFiltroRespuesta`; afirmar que `AmbitoInventarioRespuesta` solo declara `sedes` y que no reaparecen campos departamentales. |
+| `backend/tests/funcional/sistema/test_filtros_inventario_postgres_018.py` | Ajustar los casos departamentales al contrato nuevo (sede y ámbito solo sedes; residual 200) y mantener el aislamiento por tenant. |
+| `backend/tests/funcional/integracion/test_ambito_institucional.py` (si aplica) | Retirar o adaptar cualquier aserción que dependa de `departamento_id` en existencias; no debilitar las de organización/usuarios. |
+
+### 8.3 Frontend
+
+| Archivo | Responsabilidad |
+|---|---|
+| `frontend/src/app/shared/interfaces/index.ts` | `AmbitoInventario` solo con `sedes`; eliminar `DepartamentoFiltro`; `FiltrosExistencias` solo con `sede_id`. |
+| `frontend/src/app/features/inventario/services/inventario.service.ts` / `.spec.ts` | `obtenerExistencias` deja de aceptar/enviar `departamento_id`; el spec verifica que solo viaja `sede_id` y que no hay `departamento_id` en ninguna petición. |
+| `frontend/src/app/features/inventario/inventario.component.ts` | Eliminar `DepartamentoFiltro`, `departamentoSeleccionado`, `departamentosDisponibles`, `alCambiarDepartamento`, `notaStockCompartido`, `textoNotaStockCompartido` y la constante `NOTA_STOCK_COMPARTIDO`; `filtrosOrganizacionales` y `filtrosOrganizacionalesActivos` solo con sede; `alCambiarSede` sin limpieza departamental; `limpiarFiltros` sin reset departamental; conservar `filtrosVisibles()` para la lectura de ámbito y `sedeVisible()` para la tarjeta. |
+| `frontend/src/app/features/inventario/inventario.component.html` | Tarjeta solo con `@if (sedeVisible() && !errorAmbito())`; eliminar el bloque departamental y la nota; conservar el aviso de error de ámbito y el 409. |
+| `frontend/src/app/features/inventario/inventario.component.spec.ts` | Quitar fixtures/aserciones departamentales y de la nota; añadir ausencia de `#filtro-departamento`, de la nota y de `departamento_id` en peticiones; conservar Administrador con sede, Bodeguero sin selectores/409, Solicitante intacto, combinación, limpieza, vacíos y carga/error. |
+| `frontend/src/app/core/auth/roles.ts` / `roles.spec.ts` | **Sin cambios**: el helper sigue siendo Admin+Bodeguero para la lectura de ámbito; la tarjeta se gatea con `sedeVisible()`. Solo se tocaría si se descartara esa alternativa. |
+
+### 8.4 Estrategia de pruebas
+
+- **SQLite/OpenAPI (T16/T19):** ejecutar primero las expectativas nuevas —ámbito solo sedes,
+  existencias sin `departamento_id` en firma/OpenAPI, residual 200 sin efecto, DTO sin campos
+  departamentales— y después implementar. `pytest` completo debe quedar verde; la matriz conserva 73
+  entradas y OpenAPI 75, con las dos operaciones cambiadas pero sin alta/baja.
+- **Gated PostgreSQL 16 (T20):** con `POSTGRES_TEST_URL` en base desechable; comprobar aislamiento por
+  tenant, ámbito solo sedes y que el residual no filtra; no tocar `apt_erp`.
+- **Frontend (T17/T18):** `CHROME_BIN` + `npx ng test --watch=false --browsers=ChromeHeadless`;
+  `inventario.component.spec.ts` y `inventario.service.spec.ts` actualizados, `roles.spec.ts` intacto;
+  `npx ng build` limpio y sin avisos de presupuesto.
+- **Recorridos (T21/T22):** 4200 con Administrador, Bodeguero y Solicitante; 8080 tras reconstruir la
+  imagen; sin escrituras de negocio.
+
+### 8.5 Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|---|---|
+| *Breaking change* de contrato en dos operaciones | El frontend es el único consumidor y se actualiza en la misma enmienda; el residual se ignora con 200 (D-19); se documenta en `stack.md` al cierre. |
+| Pruebas históricas que asertaban departamento | Se actualizan o retiran solo los casos afectados; no se debilitan las aserciones de sede, roles, gating, 409 ni las de otras features. |
+| `ng test` estricto aborta si se retiran tipos antes que sus usos | Orden T17 (componente/plantilla) → T18 (tipos/servicio): primero se quitan los usos y después los tipos. |
+| Gated PostgreSQL largo | T20 es verificación dedicada, sin mezclar cambios de código; T16 deja el módulo gated actualizado y `pytest` SQLite verde. |
+| Borrar un helper compartido | `validar_departamento_en_alcance` sigue en `ambito_service` porque la usa `usuario_service`; solo se retira su llamada en `listar_existencias`. |
+| Cambiar la matriz por accidente | No hay operaciones nuevas ni retiradas: matriz 73 y OpenAPI 75 se contrastan en T19 con `MATRIZ_PERMISOS` y `/openapi.json`. |
+
+### 8.6 Mapa AC → partes
+
+| AC | Cobertura técnica principal |
+|---|---|
+| AC-14 | Componente/plantilla: sede solo Administrador, sin selector departamental ni nota; T17/T21. |
+| AC-15 | Componente sin selectores para Bodeguero, ámbito solo para 409, Solicitante intacto; endpoint/servicio conservan 409 y roles; T16/T17/T21. |
+| AC-16 | Componente/servicio sin `departamento_id`, combinación con texto/categoría/críticos/stock y limpieza; T17/T18/T21. |
+| AC-17 | Computeds de vacío y mensajes de carga/error sin cambios; T17/T21. |
+| AC-18 | Endpoint/servicio/schema sin `departamento_id` ni `departamentos`; OpenAPI y matriz 73/75 sin delta; DDL intacto; T16/T18/T19/T20/T23. |
+| AC-19 | Suites SQLite/gated/ángular, build y recorridos 4200/8080 con evidencia; T16…T23. |
+
+### 8.7 Cierre
+
+T23 actualiza `evidencia/README.md` §13, `stack.md` (contrato sin `departamento_id` ni
+`departamentos`, matriz 73/OpenAPI 75 sin delta, DDL/versión sin cambios), la fila 018 de
+`roadmap.md` y `MEMORY.md`, ejecuta el grep de coherencia de AGENTS.md §8.7 y verifica que solo se
+tocaron los archivos previstos. El backend se recarga solo; el frontend exige
+`docker compose -f docker-compose.yml build frontend` + `up -d frontend` antes del humo.

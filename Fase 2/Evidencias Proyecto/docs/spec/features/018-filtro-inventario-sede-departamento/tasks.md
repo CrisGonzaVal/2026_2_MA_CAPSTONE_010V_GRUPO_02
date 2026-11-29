@@ -240,3 +240,146 @@ Spec: [`spec.md`](spec.md) · Plan: [`plan.md`](plan.md)
 | AC-11 | T14, T15 |
 | AC-12 | T14, T15 |
 | AC-13 | T14, T15 |
+
+## Enmienda 28/Nov/2026: retiro del filtro departamental (UI y API)
+
+> Tareas de la **§12 aprobada** (AC-14…AC-19; spec `spec.md` §12, plan `plan.md` §8). Cambio de
+> backend y frontend: UI sin selector departamental ni nota D-3, API sin `departamento_id` en
+> existencias y sin `departamentos` en el ámbito. Sin DDL, modelo, semilla ni versión; matriz **73**
+> y OpenAPI **75** sin delta (61 es el corte histórico de la 018). `departamento_id` residual se
+> ignora con 200 (D-19). Ejecutar en orden, una tarea por incremento y con pruebas primero; **cada
+> tarea termina con su suite en verde, sin rojas transitorias**. Si el código contradice la §12,
+> detenerse y elevar la duda al coordinator.
+>
+> **Tareas históricas/superadas:** **T6–T8** (frontend del selector y la nota) y **T14** (checkbox
+> «Solo con stock», en su aserción departamental) quedan **históricas en lo departamental**. No se
+> reabren, no se reescriben sus notas de fase y conservan su `[x]`; su cobertura departamental se
+> sustituye por T16–T23 y por los AC-14…AC-19. La cobertura del checkbox AC-10…AC-13 sigue vigente.
+
+- [x] **T16 — Backend: contrato sin departamento y pruebas SQLite/OpenAPI.**
+  - **Archivos:** `backend/app/api/v1/endpoints/inventario.py`,
+    `backend/app/services/inventario_service.py`, `backend/app/schemas/inventario_schema.py`,
+    `backend/tests/funcional/integracion/test_filtros_inventario_018.py`,
+    `backend/tests/funcional/unitarios/test_dto_ambito_018.py`, y actualización (sin ejecutar) de
+    `backend/tests/funcional/sistema/test_filtros_inventario_postgres_018.py`.
+  - **Prueba primero:** ámbito solo con `sedes` y sin campos departamentales; existencias sin
+    `departamento_id` en firma/OpenAPI; `?departamento_id=…` residual → 200 sin efecto; DTO sin
+    `DepartamentoFiltroRespuesta`; conservar roles, gating y 409. Ver rojo antes de implementar.
+  - **Implementación:** retirar el query param y su paso al servicio; quitar `departamento_id` de
+    `listar_existencias`, el bloque `sede_de_departamento` y la llamada a
+    `validar_departamento_en_alcance` (la función **se conserva**: la usa `usuario_service`);
+    conservar `sede_id` y la degradación a INNER; `obtener_ambito_inventario` devuelve solo sedes;
+    `AmbitoInventarioRespuesta` solo `sedes`; eliminar `DepartamentoFiltroRespuesta`; actualizar
+    `summary`/`description`. No tocar otros endpoints ni organización/usuarios/tickets.
+  - **AC:** AC-15, AC-18, AC-19.
+  - **Depende de:** — (§12 aprobada).
+  - **Hecho cuando:** las pruebas focalizadas y `pytest` SQLite completo quedan verdes; OpenAPI no
+    publica `departamento_id` ni `departamentos`; matriz 73 / OpenAPI 75 sin delta; el residual
+    responde 200 igual que sin él. **[pytest SQLite + OpenAPI]**
+
+- [x] **T17 — Frontend UI: sin selector departamental ni nota.**
+  - **Archivos:** `frontend/src/app/features/inventario/inventario.component.ts`,
+    `inventario.component.html`, `inventario.component.spec.ts`.
+  - **Prueba primero:** Administrador con solo `#filtro-sede` (y «Todas las sedes»), ausencia de
+    `#filtro-departamento` y de la nota; Bodeguero sin selectores ni tarjeta vacía; ninguna petición
+    con `departamento_id`; 409 sin sede; Solicitante intacto; combinación, limpieza, vacíos y
+    carga/error. Retirar o invertir las pruebas departamentales y de la nota.
+  - **Implementación:** eliminar estado/métodos/constante departamentales; `filtrosOrganizacionales`
+    solo con sede; tarjeta con `@if (sedeVisible() && !errorAmbito())`; conservar
+    `filtrosVisibles()` para la lectura de ámbito y el aviso del 409.
+  - **AC:** AC-14, AC-15, AC-16, AC-17.
+  - **Depende de:** T16 (el ámbito ya no devuelve departamentos).
+  - **Hecho cuando:** `npx ng test --watch=false --browsers=ChromeHeadless` queda verde, sin
+    selectores departamentales ni nota en el DOM y sin `departamento_id` en las peticiones.
+    **[ng test]**
+
+- [x] **T18 — Frontend tipos y servicio: limpieza y build.**
+  - **Archivos:** `frontend/src/app/shared/interfaces/index.ts`,
+    `frontend/src/app/features/inventario/services/inventario.service.ts` y `.spec.ts`, y ajustes de
+    tipo en el componente si el compilador los exige. `roles.ts`/`roles.spec.ts` **no se tocan**.
+  - **Prueba primero:** el spec del servicio afirma que `obtenerExistencias` solo envía `sede_id` y
+    que ninguna petición lleva `departamento_id`; los tipos ya no declaran `DepartamentoFiltro` ni
+    `departamentos`.
+  - **Implementación:** `AmbitoInventario` solo `sedes`; eliminar `DepartamentoFiltro`;
+    `FiltrosExistencias` solo `sede_id`; retirar el envío de `departamento_id` del servicio.
+  - **AC:** AC-16, AC-18, AC-19.
+  - **Depende de:** T17 (primero se retiran los usos y después los tipos).
+  - **Hecho cuando:** `ng test` y `npx ng build` quedan verdes y no quedan referencias a
+    `DepartamentoFiltro`, `departamentos` ni `departamento_id` en la vista. **[ng test + ng build]**
+
+- [x] **T19 — Verificación SQLite/OpenAPI/matriz (sin código).**
+  - **Archivos:** ninguno.
+  - **Verificación:** `cd backend && python -m pytest -q`; contraste de `/openapi.json` con
+    `MATRIZ_PERMISOS`; comprobar 73 operaciones v1 / 75 OpenAPI, ausencia de `departamento_id` y
+    `departamentos`, residual 200 y `git diff` sin cambios en `database/`, modelos ni DDL.
+  - **AC:** AC-18, AC-19.
+  - **Depende de:** T16 y T18.
+  - **Hecho cuando:** suite verde, contrato y matriz sin delta y sin cambios de esquema; si algo
+    falla, se corrige en T16/T18 y se repite. **[pytest + OpenAPI]**
+
+- [x] **T20 — Gated PostgreSQL 16: aislamiento y contrato.**
+  - **Archivos:** `backend/tests/funcional/sistema/test_filtros_inventario_postgres_018.py` (solo si
+    T16 no dejó el módulo actualizado) y ejecución de la suite gated.
+  - **Verificación:** `$env:POSTGRES_TEST_URL = "postgresql://postgres:postgres@localhost:5433/postgres"`;
+    base desechable, nunca `apt_erp`; ámbito solo sedes, aislamiento por tenant y residual sin efecto.
+  - **AC:** AC-18, AC-19.
+  - **Depende de:** T16 y T19.
+  - **Hecho cuando:** gated PostgreSQL queda verde y sin skips por variable ausente; `apt_erp`
+    intacta. **[PostgreSQL gated]**
+
+- [x] **T21 — Recorrido funcional 4200 (sin código).**
+  - **Archivos:** evidencia del feature.
+  - **Verificación:** Administrador (solo sede, combinación, limpieza, vacío), Bodeguero (sin
+    selectores ni nota; 409 por API si no hay identidad sin sede verificable en la UI) y Solicitante
+    (sin selectores). Red sin `departamento_id`; sin 4xx/5xx; sin escrituras de negocio.
+  - **AC:** AC-14, AC-15, AC-16, AC-17.
+  - **Depende de:** T18.
+  - **Hecho cuando:** recorrido registrado con capturas y sin datos alterados. **[4200]**
+
+- [x] **T22 — 8080 reconstruido y humo (sin código).**
+  - **Archivos:** imagen frontend y evidencia.
+  - **Verificación:** `docker compose -f docker-compose.yml build frontend` +
+    `up -d frontend` (o `--force-recreate`), hash del bundle servido, deep link `/inventario` y humo
+    por rol comprobando ausencia del selector departamental y de la nota.
+  - **AC:** AC-19.
+  - **Depende de:** T21.
+  - **Hecho cuando:** imagen recreada sirve el build nuevo y el humo queda registrado. **[8080]**
+
+- [x] **T23 — Evidencia, documentación, grep y cierre documental.**
+  - **Archivos:** `docs/spec/features/018-filtro-inventario-sede-departamento/evidencia/README.md`
+    (§13 nueva), `docs/spec/stack.md`, `docs/spec/roadmap.md`, `MEMORY.md`, este `tasks.md` y
+    `frontend/src/testing/funcional/README.md` si cita pruebas o nombres retirados.
+  - **Verificación:** mapear AC-14…AC-19 a evidencia real; actualizar `stack.md` (existencias sin
+    `departamento_id`, ámbito sin `departamentos`, matriz 73/OpenAPI 75 sin delta, DDL/versión sin
+    cambios); anotar la enmienda en la fila 018 de `roadmap.md` y en `MEMORY.md`; grep de coherencia
+    sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`; marcar T16–T23.
+  - **AC:** AC-14, AC-15, AC-16, AC-17, AC-18, AC-19.
+  - **Depende de:** T19, T20, T21 y T22.
+  - **Hecho cuando:** cada AC enlaza evidencia, `stack.md`/`roadmap.md`/`MEMORY.md` están
+    sincronizados, el grep no descubre referencias obsoletas y no hay cambios fuera de los archivos
+    previstos. **[cierre documental]**
+  - **Nota de fase:** cierre documental sin tocar código de producción. `evidencia/README.md` §13
+    mapea AC-14…AC-19; `stack.md` deja el contrato sin `departamento_id`/`departamentos`, matriz
+    **73**/OpenAPI **75** y DDL/versión sin cambios (**`026.1`**); `roadmap.md` (fila 018) y
+    `MEMORY.md` quedan sincronizados; notas de una línea en la 002 y la 008 por los nombres
+    históricos adaptados. Suites: SQLite **2321/135/0**, gated PostgreSQL **2449/7/0**, `ng test`
+    **758/0**, `ng build` **348,36 kB** y **`main-XNRNNO63.js`**, imagen **`37ad86a1256e`**;
+    `apt_erp` intacta (5 instituciones, 4 esquemas, `026.1`); capturas **`e018-01…e018-11`**. Sin
+    cambios en `database/`, modelos, DDL, semilla ni dependencias.
+  - **Corrección post-validación (29/Nov/2026) — `VEREDICTO: APROBADO` del reviewer:** ajustes
+    documentales sin código ni cambios de AC: (1) `MEMORY.md` normaliza `/openapi.json` a **73/75**
+    (v1/total); (2) las notas históricas de la 002 dicen «desde T16», no T18; (3) la 008 (`plan.md` y
+    `tasks.md`) recibe la misma nota histórica que su `spec.md` sobre
+    `test_existencias_departamento_ajeno_responde_403` (hoy **200** e igualdad con la lectura sin el
+    parámetro, D-19, no 403).
+
+### Matriz de trazabilidad AC ↔ tareas (enmienda)
+
+| AC | Tareas |
+|---|---|
+| AC-14 | T17, T21 |
+| AC-15 | T16, T17, T20, T21 |
+| AC-16 | T17, T18, T21 |
+| AC-17 | T17, T21 |
+| AC-18 | T16, T18, T19, T20, T23 |
+| AC-19 | T16, T17, T18, T19, T20, T21, T22, T23 |

@@ -53,7 +53,7 @@ from app.services.auth_service import IdentidadAutenticada
 # manual de movimientos al Bodeguero, y sin las tres operaciones que la
 # enmienda 27/Nov/2026 de la 012 retira). Las operaciones de
 # 014/018/019/020/021/028 se transcriben en sus propios modulos; la igualdad viva
-# rutas-MATRIZ_PERMISOS se contrasta abajo con las 73 operaciones vigentes.
+# rutas-MATRIZ_PERMISOS se contrasta abajo con las 77 operaciones vigentes.
 # ---------------------------------------------------------------------------
 
 _TODOS = {"Superadmin", "Administrador", "Bodeguero", "Solicitante"}

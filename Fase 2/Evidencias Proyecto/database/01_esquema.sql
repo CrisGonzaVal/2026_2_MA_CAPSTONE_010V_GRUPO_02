@@ -6,8 +6,8 @@
 --
 -- PROPOSITO
 --   Crear TODA la estructura de una instalacion limpia:
---     * el esquema global `control` (25 tablas);
---     * un esquema `tenant_<slug>_<hash>` por institucion, con las 22 tablas
+--     * el esquema global `control` (26 tablas);
+--     * un esquema `tenant_<slug>_<hash>` por institucion, con las 23 tablas
 --       de negocio replicadas.
 --   Los datos de negocio los siembra `02_datos_semilla.sql`, que corre despues.
 --
@@ -24,20 +24,20 @@
 --   en `02_datos_semilla.sql`.
 --
 -- MODELO
---   Es el modelo canonico de 21 entidades de dominio (institucion, sede,
+--   Es el modelo canonico de 22 entidades de dominio (institucion, sede,
 --   departamento, rol, usuario, categoria, producto, stock_sede,
 --   movimiento_inventario, prioridad, estado_ticket, ticket, detalle_ticket,
 --   historial_transicion_ticket, historial_transicion_producto,
 --   historial_transicion_categoria, proveedor, orden_compra,
---   detalle_orden_compra, factura_compra, orden_compra_ticket),
+--   detalle_orden_compra, factura_compra, orden_compra_ticket, notificacion),
 --   mas las tablas de control (`funcion_institucion`, `mapa_usuario_esquema`,
 --   `registro_motivo_constancia`, `version_esquema`). La enmienda 27/Nov/2026 de
 --   la 012 retiro la tabla puente auxiliar del modelo organizacional. Las
---   justificaciones de las Features 008/010/011/012/013/014/017/020/021/026 viven
---   en docs/spec/stack.md; aqui solo esta el DDL vigente.
+--   justificaciones de las Features 008/010/011/012/013/014/017/020/021/026/016
+--   viven en docs/spec/stack.md; aqui solo esta el DDL vigente.
 --
 -- VERSION OBJETIVO DEL DDL
---   026.1 (`VERSION_ESQUEMA_OBJETIVO` en backend/app/core/config.py).
+--   016.1 (`VERSION_ESQUEMA_OBJETIVO` en backend/app/core/config.py).
 -- =====================================================
 
 -- =====================================================
@@ -865,6 +865,61 @@ ALTER TABLE control.historial_transicion_ticket
     REFERENCES orden_compra(orden_compra_id);
 
 -- =====================================================
+-- 12h. NOTIFICACION  (Feature 016)
+-- =====================================================
+-- Aviso personal y persistente de los cambios de pedido que involucran a cada
+-- usuario: una fila por destinatario y mutacion (no una lista derivada). La FK
+-- compuesta con `institucion_id` impide apuntar a un pedido de otra
+-- institucion; las dos FK a `usuario` distinguen destinatario y actor.
+-- `detalle` solo guarda el motivo de anulacion/rechazo y el estado de lectura es
+-- por usuario. `control` la crea por paridad estructural y nace vacia; la
+-- semilla no la puebla (sin backfill).
+
+CREATE TABLE control.notificacion (
+    notificacion_id SERIAL PRIMARY KEY,
+    institucion_id VARCHAR(20) NOT NULL,
+    usuario_id INTEGER NOT NULL,
+    ticket_id INTEGER NOT NULL,
+    tipo VARCHAR(40) NOT NULL,
+    actor_usuario_id INTEGER NOT NULL,
+    detalle VARCHAR(500),
+    leida BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha_lectura TIMESTAMP,
+    CONSTRAINT notificacion_institucion_fk
+        FOREIGN KEY (institucion_id) REFERENCES control.institucion (institucion_id),
+    CONSTRAINT notificacion_usuario_fk
+        FOREIGN KEY (usuario_id) REFERENCES control.usuario (usuario_id),
+    CONSTRAINT notificacion_actor_fk
+        FOREIGN KEY (actor_usuario_id) REFERENCES control.usuario (usuario_id),
+    CONSTRAINT notificacion_ticket_institucion_fk
+        FOREIGN KEY (institucion_id, ticket_id)
+        REFERENCES control.ticket (institucion_id, ticket_id),
+    CONSTRAINT notificacion_tipo_ck CHECK (tipo IN (
+        'pedido_creado', 'pedido_editado', 'pedido_aprobado', 'pedido_retirado',
+        'pedido_confirmado', 'pedido_anulado', 'pedido_rechazado',
+        'pedido_cambio_estado', 'pedido_desbloqueado'
+    )),
+    CONSTRAINT notificacion_detalle_ck CHECK (
+        tipo NOT IN ('pedido_anulado', 'pedido_rechazado') OR detalle IS NOT NULL
+    ),
+    CONSTRAINT notificacion_lectura_ck CHECK (
+        (leida = FALSE AND fecha_lectura IS NULL)
+        OR (leida = TRUE AND fecha_lectura IS NOT NULL)
+    ),
+    CONSTRAINT notificacion_fecha_lectura_ck CHECK (
+        fecha_lectura IS NULL OR fecha_lectura >= fecha_creacion
+    )
+);
+
+CREATE INDEX notificacion_usuario_leida_fecha_idx
+    ON control.notificacion (usuario_id, leida, fecha_creacion DESC, notificacion_id DESC);
+CREATE INDEX notificacion_usuario_fecha_idx
+    ON control.notificacion (usuario_id, fecha_creacion DESC, notificacion_id DESC);
+CREATE INDEX notificacion_institucion_ticket_idx
+    ON control.notificacion (institucion_id, ticket_id);
+
+-- =====================================================
 -- INDICES P0  (Feature 026)
 -- =====================================================
 -- Cubren los planes de lectura mas calientes de la API: saldo por producto/sede,
@@ -999,7 +1054,7 @@ AS $nombre$
 $nombre$;
 
 -- Crea un esquema tenant por cada institucion de la topologia. Las plantillas
--- son identicas al DDL de `control` de las 22 tablas de negocio, con las FKs
+-- son identicas al DDL de `control` de las 23 tablas de negocio, con las FKs
 -- calificadas al mismo esquema (sin referencias cross-schema). El espejo
 -- `institucion` se limita a dos columnas (`institucion_id`, `nombre`): `rut`,
 -- `direccion`, `activo` y `funcion_institucion` viven SOLO en control.
@@ -1305,6 +1360,48 @@ BEGIN
         'CREATE INDEX orden_compra_ticket_producto_idx '
         'ON %1$I.orden_compra_ticket (institucion_id, producto_id)',
 
+        -- Feature 016: aviso personal persistente por destinatario y mutacion.
+        -- La FK compuesta ata el aviso al pedido de su misma institucion.
+        'CREATE TABLE %1$I.notificacion ('
+        'notificacion_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, '
+        'institucion_id VARCHAR(20) NOT NULL, '
+        'usuario_id INTEGER NOT NULL, '
+        'ticket_id INTEGER NOT NULL, '
+        'tipo VARCHAR(40) NOT NULL, '
+        'actor_usuario_id INTEGER NOT NULL, '
+        'detalle VARCHAR(500), '
+        'leida BOOLEAN NOT NULL DEFAULT FALSE, '
+        'fecha_creacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, '
+        'fecha_lectura TIMESTAMP, '
+        'CONSTRAINT notificacion_institucion_fk FOREIGN KEY (institucion_id) '
+        'REFERENCES %1$I.institucion(institucion_id), '
+        'CONSTRAINT notificacion_usuario_fk FOREIGN KEY (usuario_id) '
+        'REFERENCES %1$I.usuario(usuario_id), '
+        'CONSTRAINT notificacion_actor_fk FOREIGN KEY (actor_usuario_id) '
+        'REFERENCES %1$I.usuario(usuario_id), '
+        'CONSTRAINT notificacion_ticket_institucion_fk FOREIGN KEY (institucion_id, ticket_id) '
+        'REFERENCES %1$I.ticket(institucion_id, ticket_id), '
+        'CONSTRAINT notificacion_tipo_ck CHECK (tipo IN ('
+        '''pedido_creado'', ''pedido_editado'', ''pedido_aprobado'', ''pedido_retirado'', '
+        '''pedido_confirmado'', ''pedido_anulado'', ''pedido_rechazado'', '
+        '''pedido_cambio_estado'', ''pedido_desbloqueado'')), '
+        'CONSTRAINT notificacion_detalle_ck CHECK ('
+        'tipo NOT IN (''pedido_anulado'', ''pedido_rechazado'') OR detalle IS NOT NULL), '
+        'CONSTRAINT notificacion_lectura_ck CHECK ('
+        '(leida = FALSE AND fecha_lectura IS NULL) '
+        'OR (leida = TRUE AND fecha_lectura IS NOT NULL)), '
+        'CONSTRAINT notificacion_fecha_lectura_ck CHECK ('
+        'fecha_lectura IS NULL OR fecha_lectura >= fecha_creacion))',
+
+        'CREATE INDEX notificacion_usuario_leida_fecha_idx '
+        'ON %1$I.notificacion (usuario_id, leida, fecha_creacion DESC, notificacion_id DESC)',
+
+        'CREATE INDEX notificacion_usuario_fecha_idx '
+        'ON %1$I.notificacion (usuario_id, fecha_creacion DESC, notificacion_id DESC)',
+
+        'CREATE INDEX notificacion_institucion_ticket_idx '
+        'ON %1$I.notificacion (institucion_id, ticket_id)',
+
         'CREATE TABLE %1$I.version_esquema ('
         'version_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, '
         'version VARCHAR(20) NOT NULL, '
@@ -1395,17 +1492,17 @@ BEGIN
             EXECUTE format(v_plantilla, v_esquema);
         END LOOP;
 
-        -- Fail-closed: el tenant debe tener exactamente las 22 tablas de negocio.
+        -- Fail-closed: el tenant debe tener exactamente las 23 tablas de negocio.
         SELECT count(*) INTO v_conteo
         FROM information_schema.tables
         WHERE table_schema = v_esquema
           AND table_type = 'BASE TABLE';
-        IF v_conteo <> 22 THEN
+        IF v_conteo <> 23 THEN
             RAISE EXCEPTION
-                '01: el tenant % tiene % tabla(s) (esperadas 22).',
+                '01: el tenant % tiene % tabla(s) (esperadas 23).',
                 v_esquema, v_conteo;
         END IF;
-        RAISE NOTICE '01: tenant % creado con 22 tablas.', v_esquema;
+        RAISE NOTICE '01: tenant % creado con 23 tablas.', v_esquema;
     END LOOP;
 END;
 $tenants$;

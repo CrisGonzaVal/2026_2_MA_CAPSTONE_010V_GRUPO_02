@@ -99,12 +99,34 @@
         <a
           routerLink="/tickets"
           routerLinkActive="bg-blue-600 text-white"
-          class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+          class="flex min-w-0 items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+          [attr.aria-label]="etiquetaEnlacePedidos()"
         >
-          <span class="text-xl" aria-hidden="true">🎫</span>
+          <span data-testid="icono-pedidos" class="relative inline-flex shrink-0">
+            <span class="text-xl" aria-hidden="true">🎫</span>
+            <!-- AC-27: con la barra colapsada el contador se ancla al icono y,
+                 por ser absoluto, no altera el ancho del aside ni la altura del ítem. -->
+            @if (!sidebarAbierto() && mostrarBadgeAcciones()) {
+              <span
+                data-testid="badge-acciones"
+                class="absolute -right-2 -top-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400 px-1 text-[11px] font-bold leading-5 whitespace-nowrap text-slate-900 shadow"
+                aria-hidden="true"
+              >{{ etiquetaBadgeAcciones() }}</span>
+            }
+          </span>
           @if (sidebarAbierto()) {
-            <span class="ml-3 font-medium">Pedidos</span>
+            <span class="ml-3 font-medium truncate">Pedidos</span>
+            <!-- AC-27: con la barra expandida el contador va después del texto. -->
+            @if (mostrarBadgeAcciones()) {
+              <span
+                data-testid="badge-acciones"
+                class="ml-auto inline-flex min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold leading-5 whitespace-nowrap text-slate-900"
+                aria-hidden="true"
+              >{{ etiquetaBadgeAcciones() }}</span>
+            }
           }
+          <!-- Región viva: anuncia el contador sin depender del color ni del badge. -->
+          <span class="sr-only" aria-live="polite">{{ anuncioBadgeAcciones() }}</span>
         </a>
       }
       @if (puedeAdministrar()) {
@@ -211,6 +233,11 @@
           >
             Departamento: {{ departamento }}
           </span>
+        }
+        <!-- Feature 016, T6: campana al extremo derecho, después de los badges.
+             Su panel es un <dialog> modal (top layer), no un desplegable. -->
+        @if (mostrarCampana()) {
+          <app-campana-notificaciones />
         }
       </div>
     </header>

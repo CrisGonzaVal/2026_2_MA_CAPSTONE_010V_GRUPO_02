@@ -14,6 +14,7 @@ from app.models import (
     Producto,
     Sede,
     StockSede,
+    Ticket,
     Usuario,
 )
 from app.schemas.inventario_schema import (
@@ -35,7 +36,7 @@ from app.schemas.producto_schema import (
     ProductoGestionRespuesta,
     TransicionCatalogo,
 )
-from app.services import ambito_service, evento_service
+from app.services import ambito_service, evento_service, notificacion_service
 from app.services.auth_service import IdentidadAutenticada
 
 TIPO_ENTRADA = "ENTRADA"
@@ -1178,6 +1179,62 @@ def registrar_movimiento(
     )
 
 
+def _cobertura_de_la_sede(db: Session, sede_id: int) -> dict[int, bool]:
+    """Simulacion unica de cobertura de los pedidos de una sede (020/021).
+
+    Import **diferido** (Feature 016, TD-11): `compra_service` importa este
+    modulo en su recepcion de OC, asi que un import en cabecera cerraria el
+    ciclo `inventario_service -> compra_service -> recepcion ->
+    inventario_service` y romperia la coleccion de `pytest`.
+    """
+    from app.services import compra_service
+
+    return compra_service.calcular_cobertura_tickets(db, sede_id)
+
+
+def _notificar_desbloqueos_por_entrada(
+    db: Session,
+    fila: StockSede,
+    cobertura_antes: dict[int, bool],
+    actor_id: int,
+) -> None:
+    """Crea `pedido_desbloqueado` para los dueños que la ENTRADA deja cubiertos.
+
+    Feature 016 (T9, AC-9/AC-10): reutiliza la simulacion de la 020/021 antes y
+    despues del saldo ya `flush`eado; solo los pedidos que **pasan** a cubiertos
+    generan una fila por `(pedido, dueño)`. El Bodeguero actor y los demas
+    Bodegueros no reciben (§5 regla 6). Sin actor no se crean filas (TD-3) y una
+    `SALIDA` nunca llega aqui. La insercion ocurre antes del `commit` de la
+    mutacion: un fallo revierte el saldo y la auditoria completa (AC-8).
+    """
+    db.flush()
+    cobertura_despues = _cobertura_de_la_sede(db, fila.sede_id)
+    desbloqueados_ids = [
+        ticket_id
+        for ticket_id, cubierto in cobertura_despues.items()
+        if cubierto and not cobertura_antes.get(ticket_id, False)
+    ]
+    if not desbloqueados_ids:
+        return
+    tickets = {
+        ticket.ticket_id: ticket
+        for ticket in db.execute(
+            select(Ticket).where(Ticket.ticket_id.in_(desbloqueados_ids))
+        )
+        .scalars()
+        .all()
+    }
+    notificacion_service.crear_desbloqueos(
+        db,
+        [
+            tickets[ticket_id]
+            for ticket_id in desbloqueados_ids
+            if ticket_id in tickets
+        ],
+        actor_id,
+    )
+
+
 def _registrar_movimiento_por_sede(
     db: Session,
     movimiento: MovimientoCrear,
@@ -1205,6 +1262,11 @@ def _registrar_movimiento_por_sede(
     `commit()` y antes de proyectar la respuesta: un 404/409 o un fallo de
     escritura lanza antes y nunca llega aqui. El fail-open es del servicio de
     eventos; esta funcion no cambia el status ni el cuerpo por un bus caido.
+
+    Feature 016 (T9, AC-9/AC-10): una `ENTRADA` que cubre pedidos `EnCurso` de la
+    sede crea `pedido_desbloqueado` para sus dueños en la **misma transaccion**
+    (antes del `commit`), reutilizando la simulacion de la 020/021. Una `SALIDA`
+    no calcula cobertura ni crea filas.
     """
     referencia = db.get(StockSede, movimiento.stock_sede_id)
     detalle = "Stock por sede no encontrado"
@@ -1247,6 +1309,18 @@ def _registrar_movimiento_por_sede(
     )
 
     tipo = movimiento.tipo_movimiento.upper()
+    usuario_actor = (
+        getattr(identidad, "usuario", None) if identidad is not None else None
+    )
+    actor_id = usuario_actor.usuario_id if usuario_actor is not None else None
+    # Feature 016 (T9): la cobertura "antes" de una ENTRADA se simula antes de
+    # mutar el saldo (import diferido, TD-11). Sin actor no hay aviso posible
+    # (TD-3); una SALIDA o un tipo invalido no calculan nada.
+    cobertura_antes = (
+        _cobertura_de_la_sede(db, fila.sede_id)
+        if tipo == TIPO_ENTRADA and actor_id is not None
+        else None
+    )
     if tipo == TIPO_ENTRADA:
         fila.stock_actual += movimiento.cantidad
     elif tipo == TIPO_SALIDA:
@@ -1270,6 +1344,10 @@ def _registrar_movimiento_por_sede(
             stock_sede_id=fila.stock_sede_id,
         )
     )
+    if cobertura_antes is not None and actor_id is not None:
+        # Feature 016 (T9): el aviso se inserta antes del commit; un fallo
+        # revierte el saldo y la auditoria del movimiento (AC-8).
+        _notificar_desbloqueos_por_entrada(db, fila, cobertura_antes, actor_id)
     db.commit()
     db.refresh(fila)
     # Feature 028 (T10): la mutacion ya confirmo; el aviso es best-effort y no

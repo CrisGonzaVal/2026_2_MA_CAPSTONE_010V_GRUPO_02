@@ -16,6 +16,8 @@
 --   Los dos historiales del catalogo (Feature 014) tambien quedan VACIOS en
 --   control y en cada tenant: registrar una transicion ficticia inventaria
 --   trazabilidad. La semilla solo siembra producto/categoria en estado activo.
+--   La tabla `notificacion` (Feature 016) queda VACIA en control y en cada
+--   tenant: no hay backfill ni avisos de ejemplo.
 --   La Feature 020 siembra TRES PROVEEDORES en el catalogo global
 --   `control.proveedor` y los replica en cada tenant con el mismo id; las
 --   ordenes, detalles y facturas de compra quedan VACIAS en control y en los
@@ -65,7 +67,7 @@
 --   `Pendiente` deja de existir como nombre canonico (enmienda 26/Nov/2026).
 --
 -- VERSION OBJETIVO DEL DDL
---   026.1 (`VERSION_ESQUEMA_OBJETIVO` en backend/app/core/config.py).
+--   016.1 (`VERSION_ESQUEMA_OBJETIVO` en backend/app/core/config.py).
 -- =====================================================
 
 BEGIN;
@@ -131,7 +133,7 @@ BEGIN
         'ticket', 'detalle_ticket', 'historial_transicion_ticket',
         'historial_transicion_producto', 'historial_transicion_categoria',
         'proveedor', 'orden_compra', 'detalle_orden_compra', 'factura_compra',
-        'orden_compra_ticket',
+        'orden_compra_ticket', 'notificacion',
         'mapa_usuario_esquema', 'version_esquema', 'registro_motivo_constancia'
     ] LOOP
         EXECUTE format('SELECT count(*) FROM control.%I', v_tabla) INTO v_conteo;
@@ -151,7 +153,7 @@ BEGIN
             'ticket', 'detalle_ticket', 'historial_transicion_ticket',
             'historial_transicion_producto', 'historial_transicion_categoria',
             'proveedor', 'orden_compra', 'detalle_orden_compra', 'factura_compra',
-            'orden_compra_ticket',
+            'orden_compra_ticket', 'notificacion',
             'version_esquema'
         ] LOOP
             IF to_regclass(format('%I.%I', v_esquema, v_tabla)) IS NULL THEN
@@ -566,7 +568,7 @@ $reset$;
 
 DO $construccion$
 DECLARE
-    v_version_objetivo constant text := '026.1';
+    v_version_objetivo constant text := '016.1';
     v_institucion_id text;
     v_esquema text;
     v_plantilla text;
@@ -908,6 +910,9 @@ BEGIN
     -- conserva (es global y lo usan todas las instituciones).
     -- Feature 021: el plan de cobertura tampoco se siembra y se borra antes de
     -- `detalle_orden_compra`, `ticket` y `producto` por sus FKs compuestas.
+    -- Feature 016: la tabla nace vacia y se borra antes de `ticket`/`usuario`
+    -- por sus FKs; no hay backfill ni filas de ejemplo.
+    DELETE FROM control.notificacion;
     DELETE FROM control.orden_compra_ticket;
     DELETE FROM control.factura_compra;
     DELETE FROM control.detalle_orden_compra;

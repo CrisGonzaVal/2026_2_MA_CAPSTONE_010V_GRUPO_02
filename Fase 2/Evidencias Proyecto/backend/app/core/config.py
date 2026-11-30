@@ -33,7 +33,10 @@ VERSION_APLICACION = "1.0.0"
 #: que el objetivo sube a `026.0` (spec 026, AC-13/AC-14). La enmienda
 #: 27/Nov/2026 de la 012 retira la tabla puente auxiliar del modelo
 #: organizacional, de modo que el objetivo sube a `026.1` (spec 012, AC-33/AC-34).
-VERSION_ESQUEMA_OBJETIVO = "026.1"
+#: La Feature 016 agrega la tabla `notificacion` en control y en cada tenant
+#: (aviso personal persistente, 22.ª entidad de dominio), de modo que el objetivo
+#: sube de `026.1` a `016.1` (spec 016, AC-1/AC-2).
+VERSION_ESQUEMA_OBJETIVO = "016.1"
 
 
 #: Raiz de `backend/`. Localiza los `.env` sin depender del directorio desde el

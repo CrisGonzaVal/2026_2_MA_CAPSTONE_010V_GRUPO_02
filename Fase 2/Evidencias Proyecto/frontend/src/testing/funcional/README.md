@@ -2,8 +2,8 @@
 
 Clasificación de los specs de Angular por **tipo de prueba**.
 
-Son **46 archivos** de spec bajo `src/app/` que ejecutan **758 casos** en la
-última corrida verificada (29/Nov/2026). El índice los cubre todos; al final hay
+Son **50 archivos** de spec bajo `src/app/` que ejecutan **864 casos** en la
+última corrida verificada (30/Nov/2026). El índice los cubre todos; al final hay
 un comando para detectar si alguno queda fuera.
 
 ## Por qué hay un índice y no una mudanza
@@ -30,6 +30,7 @@ rápidos).
 | [`app/shared/utils/etiqueta-estado.spec.ts`](../../app/shared/utils/etiqueta-estado.spec.ts) | Etiquetado de estados |
 | [`app/shared/utils/errores-http.spec.ts`](../../app/shared/utils/errores-http.spec.ts) | Mapeo de errores HTTP |
 | [`app/shared/utils/refresco-agrupado.spec.ts`](../../app/shared/utils/refresco-agrupado.spec.ts) | Agrupador de refrescos: ventana de 250 ms, tope de 1 s, sin solapes, cancelación y errores |
+| [`app/shared/utils/fecha-relativa.spec.ts`](../../app/shared/utils/fecha-relativa.spec.ts) | Fecha relativa de la campana («hace N min», «ayer») |
 | [`app/shared/utils/rut.spec.ts`](../../app/shared/utils/rut.spec.ts) | RUT: módulo 11 y forma visible |
 | [`app/shared/utils/validacion-http.spec.ts`](../../app/shared/utils/validacion-http.spec.ts) | Parser de `loc`/`type` del 422 |
 
@@ -39,6 +40,8 @@ rápidos).
 |---|---|
 | [`app/core/services/auth.service.spec.ts`](../../app/core/services/auth.service.spec.ts) | Sesión Clerk, token y sesión Angular |
 | [`app/core/services/tiempo-real.service.spec.ts`](../../app/core/services/tiempo-real.service.spec.ts) | Hub SSE: parser, retroceso/Retry-After, conexión con Bearer, estados, visibilidad y cierre/logout |
+| [`app/core/services/notificacion.service.spec.ts`](../../app/core/services/notificacion.service.spec.ts) | Campana: GET/PATCH, cinco estados (`inactivo`/`cargando`/`conectado`/`degradado`/`oculta`), dos pestañas, agrupador, `detener` y una sola conexión |
+| [`app/core/services/acciones-pendientes.service.spec.ts`](../../app/core/services/acciones-pendientes.service.spec.ts) | Contador de «Pedidos» (AC-27): GET `{total}`, 401/403 oculto, agrupador 250 ms/1 s, `detener` y sin segunda conexión |
 | [`app/core/interceptors/token.interceptor.spec.ts`](../../app/core/interceptors/token.interceptor.spec.ts) | Inyección del Bearer y `X-Request-ID` |
 | [`app/core/guards/auth.guard.spec.ts`](../../app/core/guards/auth.guard.spec.ts) | Guard de autenticación |
 | [`app/core/guards/role.guard.spec.ts`](../../app/core/guards/role.guard.spec.ts) | Guard de rol |
@@ -61,7 +64,8 @@ rápidos).
 
 | Spec | Qué prueba |
 |---|---|
-| [`app/app.component.spec.ts`](../../app/app.component.spec.ts) | Shell: cabecera, menú lateral, contexto institucional y badges por rol |
+| [`app/app.component.spec.ts`](../../app/app.component.spec.ts) | Shell: cabecera, menú lateral, contexto institucional, badges por rol, estados de la campana y badge de acciones de «Pedidos» (AC-27) |
+| [`app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts`](../../app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts) | Campana y panel `<dialog>`: badge, dos pestañas, marcar una/todas, foco/teclado, estados y móvil |
 | [`app/features/dashboard/dashboard.component.spec.ts`](../../app/features/dashboard/dashboard.component.spec.ts) | Métricas y alertas del dashboard |
 | [`app/features/inventario/inventario.component.spec.ts`](../../app/features/inventario/inventario.component.spec.ts) | Existencias y acciones del inventario |
 | [`app/features/inventario/producto-detalle.component.spec.ts`](../../app/features/inventario/producto-detalle.component.spec.ts) | Detalle de producto por alcance |

@@ -360,6 +360,22 @@
               [attr.aria-label]="tarjeta.descripcionAccesible"
               class="block bg-white p-4 rounded-lg shadow-sm border border-slate-200 space-y-2 hover:border-blue-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition"
             >
+              <!-- Ajuste visual 29/Nov/2026 (AC-13): las acciones que esperan
+                   al usuario se presentan como franja de color a todo el ancho
+                   en la parte superior de la tarjeta, separadas de la etapa.
+                   El icono es decorativo (`aria-hidden`) y el color no es el
+                   único portador: la frase visible y el `aria-label` la
+                   incluyen. -->
+              @if (tarjeta.esAccion) {
+                <p
+                  data-testid="insignia-accion"
+                  class="text-[11px] font-semibold -mx-4 -mt-4 w-[calc(100%+2rem)] rounded-t-lg border-b px-4 py-1.5 flex items-center gap-1.5"
+                  [class]="tarjeta.claseAccion"
+                >
+                  <span aria-hidden="true">{{ tarjeta.iconoAccion }}</span>
+                  {{ tarjeta.textoAccion }}
+                </p>
+              }
               <div class="flex justify-between items-start gap-2">
                 <span
                   class="text-xs font-semibold px-2 py-0.5 rounded"
@@ -377,6 +393,18 @@
               >
                 <span class="sr-only">Etapa del proceso: </span>{{ tarjeta.etiquetaProceso }}
               </p>
+              <!-- `esperar_stock` no es una acción: queda como insignia neutra
+                   pequeña después de la etapa, sin tratamiento de franja. -->
+              @if (tarjeta.textoAccion && !tarjeta.esAccion) {
+                <p
+                  data-testid="insignia-estado-stock"
+                  class="text-[11px] font-medium rounded px-2 py-0.5 inline-flex items-center gap-1 border"
+                  [class]="tarjeta.claseAccion"
+                >
+                  <span aria-hidden="true">{{ tarjeta.iconoAccion }}</span>
+                  {{ tarjeta.textoAccion }}
+                </p>
+              }
               <!-- Frase corta derivada por el servidor (AC-37). -->
               @if (tarjeta.explicacionProceso) {
                 <p class="text-[11px] text-slate-500">{{ tarjeta.explicacionProceso }}</p>

@@ -19,6 +19,8 @@ modelo canonico de control para no mantener dos listas.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from app.models.control_canonico import CAPACIDADES
 
 #: Asociacion explicita (metodo HTTP, ruta completa con `{param}`) -> capacidad.
@@ -120,8 +122,18 @@ MAPA_OPERACION_CAPACIDAD: dict[tuple[str, str], str] = {
     ("PUT", "/api/v1/compras/ordenes/{orden_id}/factura"): "compras",
     ("POST", "/api/v1/compras/ordenes/{orden_id}/recepcion"): "compras",
     ("POST", "/api/v1/compras/ordenes/{orden_id}/cancelar"): "compras",
+    # --- Feature 016 (T3, spec §8.4): notificaciones in-app. Las tres
+    # operaciones personales se gatean con la capacidad existente `tickets`
+    # (el flujo del pedido del que nacen los avisos); el conjunto cerrado de
+    # capacidades de la 012 no se amplia. ---
+    ("GET", "/api/v1/notificaciones/"): "tickets",
+    ("PATCH", "/api/v1/notificaciones/{notificacion_id}"): "tickets",
+    ("PATCH", "/api/v1/notificaciones/leidas"): "tickets",
+    # Enmienda AC-27 (T16): el contador de acciones pendientes del menu
+    # «Pedidos» es una lectura del flujo del pedido, la misma capacidad
+    # existente `tickets`. El conjunto cerrado de la 012 no se amplia.
+    ("GET", "/api/v1/tickets/acciones-pendientes"): "tickets",
 }
-
 
 
 def capacidad_de_operacion(metodo: str, ruta: str) -> str | None:
@@ -133,3 +145,25 @@ def capacidad_de_operacion(metodo: str, ruta: str) -> str | None:
     gating de capacidad.
     """
     return MAPA_OPERACION_CAPACIDAD.get((metodo.upper(), ruta))
+
+
+@dataclass(frozen=True)
+class CapacidadesAccion:
+    """Capacidades de las mutaciones que gobiernan `accion_pendiente` (016, D-6).
+
+    El read model del pedido es agnostico de la institucion y no puede consultar
+    `control.funcion_institucion` desde la sesion tenant (TD-4). Los endpoints
+    inyectan este valor ya resuelto una sola vez por peticion
+    (`app.api.dependencies.get_capacidades_accion`) y los servicios lo aplican
+    como una bandera pura.
+
+    * `kanban`: aprobar, retirar, esperar stock, anular, rechazar y `PATCH`.
+    * `tickets`: confirmar la entrega.
+
+    Por defecto ambas estan encendidas: la ausencia de fila de capacidad en
+    `control` se trata como habilitada (012, D-6) y las pruebas de servicio
+    conservan el comportamiento previo (plan 016, TD-14).
+    """
+
+    kanban: bool = True
+    tickets: bool = True

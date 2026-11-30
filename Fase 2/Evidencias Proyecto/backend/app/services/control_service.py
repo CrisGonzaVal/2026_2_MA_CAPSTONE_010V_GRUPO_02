@@ -544,7 +544,7 @@ def _provisionar_tenant_postgres(
 ) -> None:
     """Aprovisiona el esquema tenant real (PostgreSQL) y el registro de control.
 
-    Crea el esquema, su DDL canonical (las 22 tablas del tenant, incluida
+    Crea el esquema, su DDL canonical (las 23 tablas del tenant, incluida
     `version_esquema`; el mapa y el registro de motivos/constancias son solo de
     control), la institucion espejo, los catalogos replicados y el usuario
     Administrador inicial, y deja el tenant en la version objetivo al final. El

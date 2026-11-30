@@ -19,6 +19,7 @@ import { puedeCrearTicket } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
 import {
+  AccionPendiente,
   CatalogosTicket,
   DetalleTicketCrear,
   GestorProceso,
@@ -91,6 +92,24 @@ interface TarjetaKanban {
   /** Último Administrador («Apellido, Nombre») o «Sin gestión registrada». */
   gestorAdministrador: string;
   tieneGestorAdministrador: boolean;
+  /**
+   * Acción vigente del rol sobre el pedido, calculada por el servidor
+   * (Feature 016, D-6/AC-13); `null` cuando no corresponde insignia.
+   */
+  accionPendiente: AccionPendiente | null;
+  /** Frase visible de la insignia; vacía cuando no hay acción ni espera. */
+  textoAccion: string;
+  /** Clases Tailwind de color de la insignia; el color nunca va solo. */
+  claseAccion: string;
+  /** Glifo de la insignia; se pinta con `aria-hidden` junto al texto. */
+  iconoAccion: string;
+  /**
+   * `true` si la insignia es una acción que espera al usuario (`aprobar`,
+   * `retirar`, `confirmar_entrega`); `false` para el estado neutro
+   * `esperar_stock`. El template decide con esto franja superior vs. insignia
+   * pequeña después de la etapa.
+   */
+  esAccion: boolean;
   /** Nombre accesible del enlace: estado, etapa y responsables (AC-41). */
   descripcionAccesible: string;
 }
@@ -102,6 +121,66 @@ const CLASES_PRIO: Record<string, string> = {
 };
 
 const CLASE_PRIORIDAD_NEUTRA = 'text-slate-600 bg-slate-100';
+
+/**
+ * Presentación de una acción pendiente en la tarjeta (Feature 016, spec §6,
+ * AC-13). El color es un refuerzo: la insignia siempre lleva texto y un icono
+ * `aria-hidden`, y la descripción accesible incluye la frase. `esAccion`
+ * distingue la señal neutra de stock de una acción que espera al usuario.
+ */
+interface PresentacionAccion {
+  texto: string;
+  clase: string;
+  icono: string;
+  esAccion: boolean;
+}
+
+/**
+ * Mapa cerrado de `accion_pendiente` a su insignia. Los valores los calcula el
+ * servidor (D-6); el cliente no los deduce del estado ni del stock.
+ * `esperar_stock` es un estado neutro, no una acción pendiente.
+ */
+const PRESENTACION_ACCION: Record<AccionPendiente, PresentacionAccion> = {
+  aprobar: {
+    texto: 'Pendiente de tu aprobación',
+    clase: 'border-amber-300 bg-amber-50 text-amber-900',
+    icono: '⏳',
+    esAccion: true,
+  },
+  retirar: {
+    texto: 'Pendiente de retiro',
+    clase: 'border-emerald-300 bg-emerald-50 text-emerald-900',
+    icono: '📦',
+    esAccion: true,
+  },
+  confirmar_entrega: {
+    texto: 'Pendiente de confirmar entrega',
+    clase: 'border-blue-300 bg-blue-50 text-blue-900',
+    icono: '✅',
+    esAccion: true,
+  },
+  esperar_stock: {
+    texto: 'Esperando stock',
+    clase: 'border-slate-300 bg-slate-100 text-slate-700',
+    icono: '⏱',
+    esAccion: false,
+  },
+};
+
+/**
+ * Presentación de una acción; `null` si no hay o si llegara un valor fuera del
+ * contrato cerrado (fail-safe: se omite la insignia, no se inventa una acción).
+ */
+function presentacionDeAccion(
+  accion: AccionPendiente | null | undefined
+): PresentacionAccion | null {
+  if (accion === null || accion === undefined) {
+    return null;
+  }
+  return Object.hasOwn(PRESENTACION_ACCION, accion)
+    ? PRESENTACION_ACCION[accion]
+    : null;
+}
 
 /**
  * Nombre canonico del estado terminal que un ticket nuevo no puede elegir
@@ -335,7 +414,9 @@ export class TicketsComponent implements OnDestroy {
    * El read model de proceso (§9.8) llega ya derivado del backend; aquí solo se
    * resuelve el nombre del estado canónico para el `aria-label` y se aplican
    * los fallbacks de presentación: etiqueta vacía → nombre canónico; gestor
-   * ausente → «Sin gestión registrada».
+   * ausente → «Sin gestión registrada». La acción pendiente (Feature 016,
+   * AC-13) también llega calculada; aquí solo se elige su insignia y se añade
+   * su frase a la descripción accesible.
    */
   private resolverTarjeta(ticket: Ticket): TarjetaKanban {
     const prioridad = this.prioridades().find((p) => p.prioridad_id === ticket.prioridad_id);
@@ -349,6 +430,14 @@ export class TicketsComponent implements OnDestroy {
     const administrador = this.resolverGestor(
       ticket.gestionado_por_administrador ?? null
     );
+    const accion = ticket.accion_pendiente ?? null;
+    const presentacionAccion = presentacionDeAccion(accion);
+    const sufijoAccion =
+      presentacionAccion === null
+        ? ''
+        : presentacionAccion.esAccion
+          ? ` Acción pendiente: ${presentacionAccion.texto}.`
+          : ` Estado de stock: ${presentacionAccion.texto}.`;
 
     return {
       ticket,
@@ -367,7 +456,12 @@ export class TicketsComponent implements OnDestroy {
       tieneGestorBodeguero: bodeguero.registrado,
       gestorAdministrador: administrador.nombre,
       tieneGestorAdministrador: administrador.registrado,
-      descripcionAccesible: `Pedido #${ticket.ticket_id}: ${ticket.asunto}. Estado: ${estadoCanonico}. Etapa del proceso: ${etiquetaProceso}. Último Bodeguero: ${bodeguero.nombre}. Último Administrador: ${administrador.nombre}.`,
+      accionPendiente: presentacionAccion === null ? null : accion,
+      textoAccion: presentacionAccion?.texto ?? '',
+      claseAccion: presentacionAccion?.clase ?? '',
+      iconoAccion: presentacionAccion?.icono ?? '',
+      esAccion: presentacionAccion?.esAccion ?? false,
+      descripcionAccesible: `Pedido #${ticket.ticket_id}: ${ticket.asunto}. Estado: ${estadoCanonico}. Etapa del proceso: ${etiquetaProceso}. Último Bodeguero: ${bodeguero.nombre}. Último Administrador: ${administrador.nombre}.${sufijoAccion}`,
     };
   }
 

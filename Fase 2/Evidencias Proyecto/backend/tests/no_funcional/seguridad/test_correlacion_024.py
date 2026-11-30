@@ -2,9 +2,11 @@
 
 Las pruebas usan la interfaz HTTP real (`TestClient`) y, para el 500, una ruta
 temporal fuera de OpenAPI que se retira en `finally` para no alterar el conteo
-de 75 entradas del contrato (73 v1 + `GET /` + `/health`; la ampliacion
+de 79 entradas del contrato (77 v1 + `GET /` + `/health`; la ampliacion
 25/Nov/2026 de la 013 llevo el total a 77, la enmienda 27/Nov/2026 de la 012
-retiro tres operaciones y la Feature 028 (T5) sumo el canal de tiempo real).
+retiro tres operaciones, la Feature 028 (T5) sumo el canal de tiempo real, la
+Feature 016 (T3) las tres notificaciones in-app y T16 la de acciones
+pendientes).
 """
 
 import json

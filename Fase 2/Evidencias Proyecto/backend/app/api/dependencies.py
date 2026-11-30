@@ -457,6 +457,35 @@ def requiere_capacidad(metodo: str, ruta: str) -> Callable[..., None]:
     return dependencia
 
 
+def get_capacidades_accion(
+    contexto: ContextoSolicitud | None = Depends(get_contexto_capacidad),
+    db: Session = Depends(get_db),
+) -> capacidades.CapacidadesAccion:
+    """Capacidades de las mutaciones que gobiernan `accion_pendiente` (016, TD-5).
+
+    Se leen de `control.funcion_institucion` una sola vez por peticion (FastAPI
+    cachea `get_db`/`get_contexto_capacidad`, que tambien usa
+    `requiere_capacidad`) y se pasan a los servicios como un valor inmutable.
+    El esquema tenant no contiene esas filas, de modo que el read model del
+    pedido no puede consultarlas por su cuenta (TD-4).
+
+    Una institucion no resoluble o la identidad global del Superadmin devuelven
+    ambas capacidades encendidas: la denegacion de routing y de matriz ya se
+    aplico antes y aqui solo se decide que accion mostrar. Una capacidad
+    apagada deja el campo en `None`; el aviso persistido no se oculta.
+    """
+    if contexto is None or contexto.institucion_id is None:
+        return capacidades.CapacidadesAccion()
+    return capacidades.CapacidadesAccion(
+        kanban=capacidad_service.capacidad_habilitada(
+            db, contexto.institucion_id, "kanban"
+        ),
+        tickets=capacidad_service.capacidad_habilitada(
+            db, contexto.institucion_id, "tickets"
+        ),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Contexto del flujo de tiempo real (Feature 028, T2/T5)
 # ---------------------------------------------------------------------------

@@ -5,8 +5,9 @@ institucionales), el 401 sin credencial, que la credencial solo cuenta en
 `Authorization` (URL y cookie no autentican), el 403 del Superadmin por matriz,
 el 503 del interruptor sin abrir el flujo ni suscribirse, la publicacion en
 `/openapi.json` (media type, respuestas y excepcion de `response_model`), los
-conteos absolutos de la 028 (matriz **73**, contrato **75/73**) y que ningun
-parametro de ambito del cliente amplia el contexto de la conexion.
+conteos absolutos de la 028 (matriz **77** tras la enmienda AC-27, contrato
+**79/77**) y que ningun parametro de ambito del cliente amplia el contexto de la
+conexion.
 
 `TestClient` bufferiza el `StreamingResponse` (nota de T0): el unico caso que
 abre un flujo usa vida maxima y latido de 1 s y lee el cuerpo completo.
@@ -55,13 +56,13 @@ def _dominios_del_listo(cuerpo: str) -> list[str]:
 
 
 def test_la_matriz_declara_el_canal_para_los_tres_roles_institucionales():
-    """AC-2/AC-24: una fila nueva, solo roles institucionales; matriz 73."""
+    """AC-2/AC-24: una fila nueva, solo roles institucionales; matriz 77."""
     assert CLAVE in permisos.MATRIZ_PERMISOS
     assert permisos.MATRIZ_PERMISOS[CLAVE] == frozenset(
         {"Administrador", "Bodeguero", "Solicitante"}
     )
     assert "Superadmin" not in permisos.MATRIZ_PERMISOS[CLAVE]
-    assert len(permisos.MATRIZ_PERMISOS) == 73
+    assert len(permisos.MATRIZ_PERMISOS) == 77
 
 
 # ---------------------------------------------------------------------------
@@ -144,17 +145,17 @@ def test_openapi_publica_la_operacion_sin_response_model_y_con_sus_respuestas(
 
 
 def test_openapi_y_matriz_suman_una_operacion(cliente):
-    """AC-24: matriz 72 -> 73; `/openapi.json` 74 -> 75 (73 v1 + dos tecnicas)."""
+    """AC-24/AC-27: matriz 76 -> 77 con T16; `/openapi.json` 79 (77 v1 + dos tecnicas)."""
     esquema = cliente.get("/openapi.json").json()
     operaciones = list(_operaciones(esquema))
 
-    assert len(operaciones) == 75
+    assert len(operaciones) == 79
     v1 = [ruta for ruta, _ in operaciones if ruta.startswith("/api/v1")]
-    assert len(v1) == 73
+    assert len(v1) == 77
     assert sorted(
         ruta for ruta, _ in operaciones if not ruta.startswith("/api/v1")
     ) == ["/", "/health"]
-    assert len(permisos.MATRIZ_PERMISOS) == 73
+    assert len(permisos.MATRIZ_PERMISOS) == 77
 
 
 # ---------------------------------------------------------------------------

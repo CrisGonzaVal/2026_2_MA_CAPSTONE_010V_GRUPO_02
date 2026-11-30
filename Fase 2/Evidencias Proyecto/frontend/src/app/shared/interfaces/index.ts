@@ -302,6 +302,15 @@ export interface Ticket {
   entrega_confirmada?: boolean;
   gestionado_por_bodeguero?: GestorProceso | null;
   gestionado_por_administrador?: GestorProceso | null;
+  /**
+   * Acción vigente del rol sobre el pedido (Feature 016, D-6/AC-12). La calcula
+   * el servidor con la misma matriz para listado, detalle, `201` y campana; el
+   * cliente solo la presenta. `esperar_stock` es una señal de estado neutra, no
+   * una acción. Opcional para no romper fixtures anteriores a la feature; el
+   * backend siempre lo envía (`null` cuando no hay acción o la capacidad de la
+   * mutación está apagada).
+   */
+  accion_pendiente?: AccionPendiente | null;
 }
 
 export interface DetalleTicketCrear {
@@ -516,6 +525,94 @@ export interface TicketEditar {
   descripcion: string | null;
   prioridad_id: number;
   detalles: DetalleTicketCrear[];
+}
+
+// --- Notificaciones in-app (Feature 016, T5) ---
+
+/**
+ * Acción pendiente que el servidor calcula por usuario y pedido (spec 016 §6,
+ * D-6) y que la tarjeta y el panel presentan con color **más** texto e icono.
+ *
+ * Es un conjunto cerrado: `esperar_stock` es una señal neutra de estado y no
+ * una acción. La regla vive en el backend; el frontend no la deduce.
+ */
+export type AccionPendiente =
+  | 'aprobar'
+  | 'retirar'
+  | 'esperar_stock'
+  | 'confirmar_entrega';
+
+/**
+ * Elemento de la campana. Refleja 1:1 el `NotificacionRespuesta` del backend
+ * (spec 016 §8.1).
+ *
+ * `titulo` y `mensaje` los compone el servidor al leer (D-3): no son columnas y
+ * el cliente no los reconstruye. `tipo` es el valor técnico del catálogo cerrado
+ * (los nueve de §5) y sirve para el icono y el filtro visual. `fecha_creacion` y
+ * `fecha_lectura` llegan como cadena ISO; la segunda es `null` mientras la
+ * notificación no se haya leído.
+ */
+export interface Notificacion {
+  notificacion_id: number;
+  tipo: string;
+  titulo: string;
+  mensaje: string;
+  ticket_id: number;
+  leida: boolean;
+  fecha_creacion: string;
+  fecha_lectura: string | null;
+  accion_pendiente: AccionPendiente | null;
+}
+
+/**
+ * Respuesta de `GET /api/v1/notificaciones/` (spec 016 §8.1).
+ *
+ * `no_leidas` y `total` son del **usuario**, no de la página: el panel usa
+ * `total` para decidir «Cargar más». El servidor es la única fuente del
+ * contador; el cliente nunca lo decrementa a mano.
+ */
+export interface NotificacionesRespuesta {
+  no_leidas: number;
+  total: number;
+  notificaciones: Notificacion[];
+}
+
+/**
+ * Respuesta de `PATCH /api/v1/notificaciones/{notificacion_id}` (spec 016 §8.2).
+ *
+ * `no_leidas` es el contador real posterior a la operación: puede ser mayor que
+ * 0 si llegó una notificación concurrente, de modo que el badge se fija a este
+ * valor y nunca a un 0 fijo.
+ */
+export interface MarcarLeidaRespuesta {
+  notificacion: Notificacion;
+  no_leidas: number;
+}
+
+/**
+ * Respuesta de `PATCH /api/v1/notificaciones/leidas` (spec 016 §8.3).
+ *
+ * `actualizadas` son las filas que cambiaron a leídas; `no_leidas` es el
+ * contador real posterior (normalmente 0, pero no se fija).
+ */
+export interface MarcarTodasRespuesta {
+  actualizadas: number;
+  no_leidas: number;
+}
+
+// --- Contador de acciones (Feature 016, AC-27) ---
+
+/**
+ * Respuesta de `GET /api/v1/tickets/acciones-pendientes` (spec 016 §8.5).
+ *
+ * `total` es el número de **tickets** con `accion_pendiente` en `aprobar`,
+ * `retirar` o `confirmar_entrega` para el usuario actual: no incluye
+ * `esperar_stock` ni `null`, no cuenta notificaciones y no expone ids ni
+ * asuntos. Es el valor que pinta el badge de «Pedidos»; el servidor es su única
+ * fuente.
+ */
+export interface AccionesPendientesRespuesta {
+  total: number;
 }
 
 // --- Autenticación ---

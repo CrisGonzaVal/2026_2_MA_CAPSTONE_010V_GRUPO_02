@@ -12,7 +12,12 @@ import type {
   MotivoTiempoReal,
 } from '../../core/services/tiempo-real.service';
 import { URL_API } from '../../shared/config/url-api';
-import { CatalogosTicket, IdentidadAutenticada, Ticket } from '../../shared/interfaces';
+import {
+  AccionPendiente,
+  CatalogosTicket,
+  IdentidadAutenticada,
+  Ticket,
+} from '../../shared/interfaces';
 import {
   inicioDePeriodo,
   TicketsComponent,
@@ -395,6 +400,22 @@ function ticketRetiro(
     ...ticketRespuesta(ticket_id, estado_id),
     etiqueta_proceso: etiquetaProceso,
     explicacion_proceso: `${etiquetaProceso}: detalle del proceso.`,
+  };
+}
+
+/**
+ * Feature 016, T11 (AC-13): ticket con la acción vigente que calcula el
+ * servidor. El cliente solo la presenta; `esperar_stock` viaja como señal
+ * neutra de estado y `null` no pinta insignia.
+ */
+function ticketConAccion(
+  ticket_id: number,
+  accion: AccionPendiente | null,
+  estado_id = 1,
+): Ticket {
+  return {
+    ...ticketRespuesta(ticket_id, estado_id),
+    accion_pendiente: accion,
   };
 }
 
@@ -2677,6 +2698,242 @@ describe('TicketsComponent', () => {
       tiempoReal.emitirResincronizacion();
       tick(1_000);
       httpMock.expectNone(RUTA_TICKETS);
+    }));
+  });
+
+  /**
+   * Feature 016, T11 (AC-13): la tarjeta presenta `accion_pendiente` con color
+   * **más** texto e icono. El color es refuerzo, nunca el único portador del
+   * significado; `esperar_stock` es una señal neutra de estado y no una acción
+   * pendiente. Ajuste visual 29/Nov/2026: las acciones van en una franja de
+   * color a todo el ancho en la parte superior de la tarjeta y `esperar_stock`
+   * queda como insignia neutra después de la etapa. La insignia se actualiza
+   * con el refresco de la 028 sin recargar y sin alterar la estructura de tres
+   * columnas.
+   */
+  describe('insignia de acción pendiente en la tarjeta (Feature 016, T11, AC-13)', () => {
+    /** Busca una tarjeta por el id de su ticket, aplanando las columnas. */
+    function tarjetaDe(ticketId: number) {
+      return componente
+        .columnas()
+        .flatMap((columna) => columna.tarjetas)
+        .find((tarjeta) => tarjeta.ticket.ticket_id === ticketId)!;
+    }
+
+    /** Franja de acción renderizada al principio de la tarjeta, si existe. */
+    function insigniaDe(ticketId: number): HTMLElement | null {
+      return fixture.nativeElement.querySelector(
+        `a[href="/tickets/${ticketId}"] [data-testid="insignia-accion"]`,
+      );
+    }
+
+    /** Insignia neutra de stock (`esperar_stock`), si existe. */
+    function insigniaStockDe(ticketId: number): HTMLElement | null {
+      return fixture.nativeElement.querySelector(
+        `a[href="/tickets/${ticketId}"] [data-testid="insignia-estado-stock"]`,
+      );
+    }
+
+    /** Etiqueta de proceso dentro del enlace de la tarjeta. */
+    function etapaDe(enlace: HTMLElement): HTMLElement {
+      return Array.from(enlace.querySelectorAll('p')).find((parrafo) =>
+        (parrafo.textContent ?? '').includes('Etapa del proceso'),
+      ) as HTMLElement;
+    }
+
+    function enlaceDe(ticketId: number): HTMLAnchorElement {
+      return fixture.nativeElement.querySelector(`a[href="/tickets/${ticketId}"]`);
+    }
+
+    it('aprobar: insignia ámbar con frase e icono accesible', () => {
+      responderArranque(CATALOGOS_RETIRO, [ticketConAccion(601, 'aprobar', 1)]);
+
+      const tarjeta = tarjetaDe(601);
+      expect(tarjeta.accionPendiente).toBe('aprobar');
+      expect(tarjeta.textoAccion).toBe('Pendiente de tu aprobación');
+      expect(tarjeta.claseAccion).toContain('amber');
+      expect(tarjeta.iconoAccion).toBe('⏳');
+      expect(tarjeta.esAccion).toBe(true);
+
+      const insignia = insigniaDe(601);
+      expect(insignia).not.toBeNull();
+      // Texto visible: el color no es el único indicador.
+      expect(insignia!.textContent).toContain('Pendiente de tu aprobación');
+      // El icono no compite con el texto para el lector de pantalla.
+      const icono = insignia!.querySelector('[aria-hidden="true"]');
+      expect(icono?.textContent).toContain('⏳');
+    });
+
+    it('retirar: insignia verde con «Pendiente de retiro»', () => {
+      responderArranque(CATALOGOS_RETIRO, [ticketConAccion(602, 'retirar', 2)]);
+
+      const tarjeta = tarjetaDe(602);
+      expect(tarjeta.accionPendiente).toBe('retirar');
+      expect(tarjeta.textoAccion).toBe('Pendiente de retiro');
+      expect(tarjeta.claseAccion).toContain('emerald');
+      expect(tarjeta.iconoAccion).toBe('📦');
+
+      expect(insigniaDe(602)?.textContent).toContain('Pendiente de retiro');
+    });
+
+    it('confirmar_entrega: insignia azul con «Pendiente de confirmar entrega»', () => {
+      responderArranque(CATALOGOS_RETIRO, [
+        ticketConAccion(603, 'confirmar_entrega', 3),
+      ]);
+
+      const tarjeta = tarjetaDe(603);
+      expect(tarjeta.accionPendiente).toBe('confirmar_entrega');
+      expect(tarjeta.textoAccion).toBe('Pendiente de confirmar entrega');
+      expect(tarjeta.claseAccion).toContain('blue');
+      expect(tarjeta.iconoAccion).toBe('✅');
+
+      expect(insigniaDe(603)?.textContent).toContain(
+        'Pendiente de confirmar entrega',
+      );
+    });
+
+    it('esperar_stock: insignia neutra después de la etapa, no una acción', () => {
+      responderArranque(CATALOGOS_RETIRO, [
+        ticketConAccion(604, 'esperar_stock', 2),
+      ]);
+
+      const tarjeta = tarjetaDe(604);
+      expect(tarjeta.accionPendiente).toBe('esperar_stock');
+      expect(tarjeta.textoAccion).toBe('Esperando stock');
+      expect(tarjeta.claseAccion).toContain('slate');
+      expect(tarjeta.esAccion).toBe(false);
+      expect(tarjeta.textoAccion).not.toContain('Pendiente');
+      // La descripción accesible incluye la frase como estado, no como acción.
+      expect(tarjeta.descripcionAccesible).toContain('Esperando stock');
+      expect(tarjeta.descripcionAccesible).not.toContain('Acción pendiente');
+
+      // No se pinta franja de acción en la parte superior.
+      expect(insigniaDe(604)).toBeNull();
+
+      const enlace = enlaceDe(604);
+      const neutra = insigniaStockDe(604)!;
+      expect(neutra).not.toBeNull();
+      expect(neutra.textContent).toContain('Esperando stock');
+      // Sin el tratamiento de franja a todo el ancho.
+      expect(neutra.classList).not.toContain('-mx-4');
+      expect(neutra.classList).not.toContain('-mt-4');
+      expect(neutra.classList).not.toContain('rounded-t-lg');
+      // Queda después de la etiqueta de proceso, no al principio.
+      const etapa = etapaDe(enlace);
+      expect(
+        etapa.compareDocumentPosition(neutra) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(enlace.firstElementChild).not.toBe(neutra);
+      // El icono sigue siendo decorativo.
+      expect(
+        neutra.querySelector('[aria-hidden="true"]')?.textContent,
+      ).toContain('⏱');
+    });
+
+    it('sin acción: no pinta insignia ni añade frase a la descripción', () => {
+      responderArranque(CATALOGOS_RETIRO, [ticketConAccion(605, null, 2)]);
+
+      const tarjeta = tarjetaDe(605);
+      expect(tarjeta.accionPendiente).toBeNull();
+      expect(tarjeta.textoAccion).toBe('');
+      expect(tarjeta.claseAccion).toBe('');
+      expect(tarjeta.iconoAccion).toBe('');
+      expect(tarjeta.esAccion).toBe(false);
+      expect(insigniaDe(605)).toBeNull();
+      expect(insigniaStockDe(605)).toBeNull();
+      expect(tarjeta.descripcionAccesible).not.toContain('Acción pendiente');
+      expect(tarjeta.descripcionAccesible).not.toContain('Esperando stock');
+
+      const etiqueta = enlaceDe(605).getAttribute('aria-label') ?? '';
+      expect(etiqueta).not.toContain('Acción pendiente');
+    });
+
+    it('la descripción accesible de la tarjeta incluye la frase de la insignia', () => {
+      responderArranque(CATALOGOS_RETIRO, [
+        ticketConAccion(606, 'confirmar_entrega', 3),
+      ]);
+
+      const tarjeta = tarjetaDe(606);
+      expect(tarjeta.descripcionAccesible).toContain('Pendiente de confirmar entrega');
+      expect(tarjeta.descripcionAccesible).toContain('Acción pendiente');
+
+      const etiqueta = enlaceDe(606).getAttribute('aria-label') ?? '';
+      expect(etiqueta).toContain('Pendiente de confirmar entrega');
+    });
+
+    it('la franja de acción encabeza la tarjeta, antes de prioridad y asunto', () => {
+      responderArranque(CATALOGOS_RETIRO, [ticketConAccion(607, 'retirar', 2)]);
+
+      const tablero = fixture.nativeElement.querySelector(
+        '[data-testid="tablero-pedidos"]',
+      ) as HTMLElement;
+      expect(tablero.children.length).toBe(3);
+
+      const enlace = enlaceDe(607);
+      const franja = insigniaDe(607)!;
+      // Primera hija del enlace: encabeza la tarjeta y se extiende a los bordes.
+      expect(enlace.firstElementChild).toBe(franja);
+      expect(franja.classList).toContain('-mx-4');
+      expect(franja.classList).toContain('-mt-4');
+      expect(franja.classList).toContain('rounded-t-lg');
+      expect(franja.classList).toContain('border-b');
+      expect(franja.textContent).toContain('Pendiente de retiro');
+      expect(
+        franja.querySelector('[aria-hidden="true"]')?.textContent,
+      ).toContain('📦');
+
+      // Antes de la fila de prioridad/#id y del asunto.
+      const filaPrioridad = enlace.querySelector(
+        'div.flex.justify-between.items-start',
+      ) as HTMLElement;
+      const asunto = enlace.querySelector('h4') as HTMLElement;
+      expect(filaPrioridad).not.toBeNull();
+      expect(asunto).not.toBeNull();
+      expect(
+        franja.compareDocumentPosition(filaPrioridad) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        franja.compareDocumentPosition(asunto) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      // La etapa de proceso queda separada, después de la franja.
+      const etapa = etapaDe(enlace);
+      expect(etapa).not.toBeNull();
+      expect(
+        franja.compareDocumentPosition(etapa) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      // Sigue siendo un enlace de solo lectura, sin controles de mutación.
+      expect(enlace.tagName).toBe('A');
+      expect(enlace.querySelector('button, select, input, textarea')).toBeNull();
+    });
+
+    it('un refresco de la 028 actualiza la insignia del mismo ticket sin recargar', fakeAsync(() => {
+      responderArranque(CATALOGOS_RETIRO, [ticketConAccion(608, null, 2)]);
+      expect(insigniaDe(608)).toBeNull();
+      const columnasAntes = componente.columnas().length;
+      expect(columnasAntes).toBe(3);
+
+      tiempoReal.emitirCambio(['inventario'], 'movimiento');
+      tick(250);
+
+      // El refresco relee solo la lista: los catálogos no se vuelven a pedir.
+      httpMock.expectNone(RUTA_CATALOGOS);
+      const peticion = httpMock.expectOne(RUTA_TICKETS);
+      expect(componente.cargandoTablero()).toBe(false);
+      peticion.flush([ticketConAccion(608, 'retirar', 2)]);
+      tick();
+      fixture.detectChanges();
+
+      expect(insigniaDe(608)?.textContent).toContain('Pendiente de retiro');
+      // La misma tarjeta se actualiza, sin duplicarse ni recargar la vista.
+      expect(
+        fixture.nativeElement.querySelectorAll('a[href="/tickets/608"]').length
+      ).toBe(1);
+      expect(componente.tickets().length).toBe(1);
+      expect(componente.columnas().length).toBe(columnasAntes);
     }));
   });
 });

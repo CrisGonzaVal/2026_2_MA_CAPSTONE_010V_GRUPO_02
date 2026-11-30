@@ -1,15 +1,21 @@
 import { WritableSignal, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from './app.component';
 import { routes } from './app.routes';
+import { AccionesPendientesService } from './core/services/acciones-pendientes.service';
 import { AutenticacionService, EstadoIdentidad } from './core/services/auth.service';
+import {
+  EstadoNotificaciones,
+  NotificacionService,
+} from './core/services/notificacion.service';
 import { TiempoRealService } from './core/services/tiempo-real.service';
 import {
   DepartamentoEfectivo,
   IdentidadAutenticada,
   InstitucionEfectiva,
+  Notificacion,
   SedeEfectiva,
 } from './shared/interfaces';
 
@@ -71,6 +77,42 @@ describe('AppComponent', () => {
     detener: jasmine.Spy;
   };
 
+  /**
+   * Doble de `NotificacionService` (016, T6). La shell solo lo arranca/para y
+   * lee su `estado`; el componente de la campana consume las señales. Con el
+   * doble no queda ninguna petición HTTP pendiente (el servicio real hace
+   * `GET /notificaciones/` al arrancar).
+   */
+  let notificacionesFalso: {
+    noLeidas: WritableSignal<number>;
+    notificaciones: WritableSignal<Notificacion[]>;
+    total: WritableSignal<number>;
+    cargando: WritableSignal<boolean>;
+    error: WritableSignal<string | null>;
+    estado: WritableSignal<EstadoNotificaciones>;
+    iniciar: jasmine.Spy;
+    detener: jasmine.Spy;
+    obtener: jasmine.Spy;
+    marcarLeida: jasmine.Spy;
+    marcarTodas: jasmine.Spy;
+    cargarMas: jasmine.Spy;
+  };
+
+  /**
+   * Doble de `AccionesPendientesService` (016, AC-27). La shell lo arranca y
+   * lo para y lee sus cuatro señales; con el doble no queda ningún
+   * `GET /tickets/acciones-pendientes` pendiente.
+   */
+  let accionesPendientesFalso: {
+    total: WritableSignal<number>;
+    cargando: WritableSignal<boolean>;
+    error: WritableSignal<string | null>;
+    oculto: WritableSignal<boolean>;
+    iniciar: jasmine.Spy;
+    detener: jasmine.Spy;
+    obtener: jasmine.Spy;
+  };
+
   beforeEach(async () => {
     autenticacionFalsa = {
       cerrarSesion: jasmine.createSpy('cerrarSesion').and.resolveTo(undefined),
@@ -82,6 +124,31 @@ describe('AppComponent', () => {
     tiempoRealFalso = {
       iniciar: jasmine.createSpy('iniciar'),
       detener: jasmine.createSpy('detener'),
+    };
+
+    notificacionesFalso = {
+      noLeidas: signal(0),
+      notificaciones: signal<Notificacion[]>([]),
+      total: signal(0),
+      cargando: signal(false),
+      error: signal<string | null>(null),
+      estado: signal<EstadoNotificaciones>('conectado'),
+      iniciar: jasmine.createSpy('iniciar'),
+      detener: jasmine.createSpy('detener'),
+      obtener: jasmine.createSpy('obtener'),
+      marcarLeida: jasmine.createSpy('marcarLeida'),
+      marcarTodas: jasmine.createSpy('marcarTodas'),
+      cargarMas: jasmine.createSpy('cargarMas'),
+    };
+
+    accionesPendientesFalso = {
+      total: signal(0),
+      cargando: signal(false),
+      error: signal<string | null>(null),
+      oculto: signal(false),
+      iniciar: jasmine.createSpy('iniciar'),
+      detener: jasmine.createSpy('detener'),
+      obtener: jasmine.createSpy('obtener'),
     };
 
     await TestBed.configureTestingModule({
@@ -96,6 +163,12 @@ describe('AppComponent', () => {
         // Feature 028: la shell arranca el hub raíz; el doble evita una
         // conexión real y permite contar los arranques.
         { provide: TiempoRealService, useValue: tiempoRealFalso },
+        // Feature 016: la campana se arranca desde la shell; el doble evita el
+        // `GET /notificaciones/` y deja el test sin peticiones pendientes.
+        { provide: NotificacionService, useValue: notificacionesFalso },
+        // Feature 016, AC-27: el contador de «Pedidos» también se arranca desde
+        // la shell; el doble evita su GET y permite contar arranques y paradas.
+        { provide: AccionesPendientesService, useValue: accionesPendientesFalso },
       ],
     }).compileComponents();
   });
@@ -621,6 +694,356 @@ describe('AppComponent', () => {
       // Red de seguridad: al desaparecer la shell no quedan timers ni reintentos.
       fixture.destroy();
       expect(tiempoRealFalso.detener).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  /**
+   * Feature 016, T6/AC-14: la campana vive en la cabecera institucional al
+   * extremo derecho, para los tres roles de negocio; el Superadmin y el portal
+   * `/control` quedan fuera. La shell es quien arranca y para el servicio (no
+   * el componente), para no caer en un ciclo cuando `oculta` la desmonta.
+   */
+  describe('campana de notificaciones (016, T6)', () => {
+    function montar(): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+    } {
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      // El arranque de la campana vive en un `effect`; `detectChanges` no
+      // siempre lo vacía en Angular 18 y la prueba lo fuerza explícitamente.
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      return { fixture, compilado: fixture.nativeElement as HTMLElement };
+    }
+
+    it('muestra la campana a Administrador, Bodeguero y Solicitante', () => {
+      for (const rol of ['Administrador', 'Bodeguero', 'Solicitante']) {
+        autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol });
+        const { fixture, compilado } = montar();
+
+        expect(compilado.querySelector('app-campana-notificaciones'))
+          .withContext(rol)
+          .not.toBeNull();
+        expect(compilado.querySelector('[aria-label^="Notificaciones"]'))
+          .withContext(rol)
+          .not.toBeNull();
+
+        fixture.destroy();
+      }
+    });
+
+    it('no muestra la campana ni arranca el servicio al Superadmin', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      const { compilado } = montar();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).toBeNull();
+      expect(notificacionesFalso.iniciar).not.toHaveBeenCalled();
+    });
+
+    it('no muestra la campana en el portal /control', () => {
+      const router = TestBed.inject(Router);
+      spyOnProperty(router, 'url', 'get').and.returnValue('/control/dashboard');
+      autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol: 'Administrador' });
+      const { compilado } = montar();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).toBeNull();
+      expect(notificacionesFalso.iniciar).not.toHaveBeenCalled();
+    });
+
+    it('la coloca en el extremo derecho, después de los badges', () => {
+      const { compilado } = montar();
+      const contenedor = compilado.querySelector<HTMLElement>(
+        'header div.justify-end',
+      );
+
+      expect(contenedor).not.toBeNull();
+      expect(contenedor!.lastElementChild?.tagName).toBe(
+        'APP-CAMPANA-NOTIFICACIONES',
+      );
+    });
+
+    it('oculta la campana cuando el servicio queda en estado oculta', () => {
+      notificacionesFalso.estado.set('oculta');
+      const { compilado } = montar();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).toBeNull();
+    });
+
+    it('arranca el servicio una sola vez y lo detiene al destruir la shell', () => {
+      const { fixture } = montar();
+
+      expect(notificacionesFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(notificacionesFalso.detener).not.toHaveBeenCalled();
+      // El doble no dispara el GET: no hay peticiones de la campana pendientes.
+      expect(notificacionesFalso.obtener).not.toHaveBeenCalled();
+
+      fixture.destroy();
+      expect(notificacionesFalso.detener).toHaveBeenCalledTimes(1);
+    });
+
+    it('detiene la campana al cerrar la sesión sin reabrir el hub', () => {
+      const { fixture } = montar();
+      expect(notificacionesFalso.iniciar).toHaveBeenCalledTimes(1);
+
+      autenticacionFalsa.estaAutenticado.set(false);
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(notificacionesFalso.detener).toHaveBeenCalledTimes(1);
+      expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * Feature 016, T12/AC-17: el estado del hub no bloquea el shell. En
+     * `degradado` la campana sigue montada; al recuperarse también; y un 403 de
+     * `tickets` (`oculta`) la retira sin error visible en la cabecera.
+     */
+    it('mantiene la campana en degradado sin bloquear el shell', () => {
+      notificacionesFalso.estado.set('degradado');
+      const { compilado } = montar();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).not.toBeNull();
+      expect(compilado.querySelector('h1')?.textContent).toContain(
+        'Sistema de Gestión de Insumos',
+      );
+      expect(compilado.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('recupera la campana al volver a conectado', () => {
+      notificacionesFalso.estado.set('degradado');
+      const { fixture, compilado } = montar();
+
+      notificacionesFalso.estado.set('conectado');
+      fixture.detectChanges();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).not.toBeNull();
+      expect(
+        compilado.querySelector('[aria-label^="Notificaciones"]'),
+      ).not.toBeNull();
+    });
+
+    it('oculta la campana con 403 de tickets sin error en la cabecera', () => {
+      notificacionesFalso.estado.set('oculta');
+      const { compilado } = montar();
+
+      expect(compilado.querySelector('app-campana-notificaciones')).toBeNull();
+      expect(compilado.querySelector('[role="alert"]')).toBeNull();
+      // El 403 no se traduce en peticiones de la campana desde el shell.
+      expect(notificacionesFalso.obtener).not.toHaveBeenCalled();
+    });
+  });
+
+  /**
+   * Feature 016, AC-27 (spec §8.5/§10.4): el badge del ítem «Pedidos» cuenta
+   * **tickets accionables**, no avisos. Vive en la navegación de los tres roles
+   * de negocio, nunca en el Superadmin ni en `/control`; `0` se oculta, desde
+   * 100 muestra `99+`, el número real va en el `aria-label` del enlace y una
+   * región `aria-live` anuncia el cambio. El shell arranca y para el servicio
+   * una sola vez, sin duplicar la campana ni el hub.
+   */
+  describe('contador de acciones en «Pedidos» (016, AC-27)', () => {
+    function montar(): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+    } {
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      return { fixture, compilado: fixture.nativeElement as HTMLElement };
+    }
+
+    function enlacePedidos(compilado: HTMLElement): HTMLAnchorElement {
+      return compilado.querySelector('a[href="/tickets"]') as HTMLAnchorElement;
+    }
+
+    function badge(compilado: HTMLElement): HTMLElement | null {
+      return compilado.querySelector('[data-testid="badge-acciones"]');
+    }
+
+    function regionViva(compilado: HTMLElement): HTMLElement | null {
+      return enlacePedidos(compilado).querySelector('[aria-live="polite"]');
+    }
+
+    it('muestra el badge a Administrador, Bodeguero y Solicitante', () => {
+      for (const rol of ['Administrador', 'Bodeguero', 'Solicitante']) {
+        autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol });
+        accionesPendientesFalso.total.set(3);
+        const { fixture, compilado } = montar();
+
+        expect(badge(compilado)).withContext(rol).not.toBeNull();
+        expect(badge(compilado)?.textContent?.trim()).withContext(rol).toBe('3');
+        expect(enlacePedidos(compilado).getAttribute('aria-label'))
+          .withContext(rol)
+          .toContain('3 acciones pendientes');
+
+        fixture.destroy();
+      }
+    });
+
+    it('no muestra el badge al Superadmin ni arranca el servicio', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      accionesPendientesFalso.total.set(5);
+      const { compilado } = montar();
+
+      expect(enlacePedidos(compilado)).toBeNull();
+      expect(badge(compilado)).toBeNull();
+      expect(accionesPendientesFalso.iniciar).not.toHaveBeenCalled();
+    });
+
+    it('no muestra el badge en el portal /control', () => {
+      const router = TestBed.inject(Router);
+      spyOnProperty(router, 'url', 'get').and.returnValue('/control/dashboard');
+      accionesPendientesFalso.total.set(5);
+      const { compilado } = montar();
+
+      expect(badge(compilado)).toBeNull();
+      expect(accionesPendientesFalso.iniciar).not.toHaveBeenCalled();
+    });
+
+    it('con 0 no pinta el badge ni anuncia acciones', () => {
+      accionesPendientesFalso.total.set(0);
+      const { compilado } = montar();
+
+      expect(badge(compilado)).toBeNull();
+      expect(enlacePedidos(compilado).getAttribute('aria-label')).toBe('Pedidos');
+      expect(regionViva(compilado)?.textContent?.trim()).toBe('');
+    });
+
+    it('desde 100 muestra 99+ y conserva el número real en el nombre accesible', () => {
+      accionesPendientesFalso.total.set(137);
+      const { compilado } = montar();
+
+      expect(badge(compilado)?.textContent?.trim()).toBe('99+');
+      expect(enlacePedidos(compilado).getAttribute('aria-label')).toBe(
+        'Pedidos: 137 acciones pendientes',
+      );
+      expect(regionViva(compilado)?.textContent).toContain('137 acciones pendientes');
+    });
+
+    it('usa el singular con 1 acción y el plural con más', () => {
+      accionesPendientesFalso.total.set(1);
+      const { fixture, compilado } = montar();
+
+      expect(enlacePedidos(compilado).getAttribute('aria-label')).toBe(
+        'Pedidos: 1 acción pendiente',
+      );
+      expect(regionViva(compilado)?.textContent).toContain('Tienes 1 acción pendiente');
+
+      accionesPendientesFalso.total.set(4);
+      fixture.detectChanges();
+
+      expect(enlacePedidos(compilado).getAttribute('aria-label')).toBe(
+        'Pedidos: 4 acciones pendientes',
+      );
+      expect(badge(compilado)?.textContent?.trim()).toBe('4');
+    });
+
+    it('un 403 de tickets oculta el badge sin error visible', () => {
+      accionesPendientesFalso.total.set(2);
+      accionesPendientesFalso.oculto.set(true);
+      const { compilado } = montar();
+
+      expect(badge(compilado)).toBeNull();
+      expect(regionViva(compilado)?.textContent?.trim()).toBe('');
+      expect(enlacePedidos(compilado).getAttribute('aria-label')).toBe('Pedidos');
+      expect(compilado.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('con la barra expandida coloca el badge después de «Pedidos»', () => {
+      accionesPendientesFalso.total.set(2);
+      const { compilado } = montar();
+      const enlace = enlacePedidos(compilado);
+      const etiqueta = badge(compilado);
+
+      expect(compilado.querySelector('aside')?.classList.contains('w-64')).toBeTrue();
+      expect(enlace.classList.contains('min-w-0')).toBeTrue();
+      expect(etiqueta?.parentElement).toBe(enlace);
+      expect(etiqueta?.previousElementSibling?.textContent?.trim()).toBe('Pedidos');
+      expect(etiqueta?.classList.contains('shrink-0')).toBeTrue();
+      expect(etiqueta?.classList.contains('whitespace-nowrap')).toBeTrue();
+    });
+
+    it('con la barra colapsada ancla el badge al icono sin añadir texto ni altura', () => {
+      accionesPendientesFalso.total.set(12);
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.componentInstance.alternarSidebar();
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      const compilado = fixture.nativeElement as HTMLElement;
+      const aside = compilado.querySelector('aside') as HTMLElement;
+      const enlace = enlacePedidos(compilado);
+      const etiqueta = badge(compilado);
+
+      expect(aside.classList.contains('w-20')).toBeTrue();
+      // El texto no se pinta; el nombre accesible conserva «Pedidos» y el número.
+      expect(enlace.textContent).not.toContain('Pedidos');
+      expect(enlace.getAttribute('aria-label')).toBe('Pedidos: 12 acciones pendientes');
+      // El badge es absoluto y va dentro del icono: no altera el ancho ni la altura.
+      expect(enlace.classList.contains('min-w-0')).toBeTrue();
+      expect(enlace.classList.contains('py-3')).toBeTrue();
+      expect(etiqueta?.parentElement?.getAttribute('data-testid')).toBe('icono-pedidos');
+      expect(etiqueta?.classList.contains('absolute')).toBeTrue();
+      expect(etiqueta?.textContent?.trim()).toBe('12');
+    });
+
+    it('actualiza el badge cuando el servidor cambia el total sin recargar', () => {
+      accionesPendientesFalso.total.set(2);
+      const { fixture, compilado } = montar();
+      expect(badge(compilado)?.textContent?.trim()).toBe('2');
+
+      accionesPendientesFalso.total.set(105);
+      fixture.detectChanges();
+      expect(badge(compilado)?.textContent?.trim()).toBe('99+');
+
+      accionesPendientesFalso.total.set(0);
+      fixture.detectChanges();
+      expect(badge(compilado)).toBeNull();
+    });
+
+    it('inicia el contador una sola vez y lo detiene al destruir la shell', () => {
+      const { fixture } = montar();
+
+      expect(accionesPendientesFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(accionesPendientesFalso.detener).not.toHaveBeenCalled();
+      // El doble no dispara el GET: no hay peticiones del contador pendientes.
+      expect(accionesPendientesFalso.obtener).not.toHaveBeenCalled();
+
+      fixture.destroy();
+      expect(accionesPendientesFalso.detener).toHaveBeenCalledTimes(1);
+    });
+
+    it('detiene el contador al cerrar la sesión sin reabrir el hub', () => {
+      const { fixture } = montar();
+      expect(accionesPendientesFalso.iniciar).toHaveBeenCalledTimes(1);
+
+      autenticacionFalsa.estaAutenticado.set(false);
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(accionesPendientesFalso.detener).toHaveBeenCalledTimes(1);
+      expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
+    });
+
+    it('convive con la campana y el hub sin duplicar arranques', () => {
+      const { compilado } = montar();
+
+      expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(notificacionesFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(accionesPendientesFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(compilado.querySelector('app-campana-notificaciones')).not.toBeNull();
     });
   });
 });

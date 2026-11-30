@@ -23,9 +23,9 @@ Contrato vigente tras la enmienda 28/Nov/2026 (spec §12, plan §8, D-17/D-19):
     filtra: un valor residual responde **200** con exactamente la misma lectura
     que sin el (D-19), acotada solo por rol y, si corresponde, por `sede_id`.
   * **Matriz, capacidad y OpenAPI** -> la operacion de ambito conserva
-    `{Administrador, Bodeguero}`; la matriz vigente es **73** operaciones v1 y el
-    contrato **75** en total (73 v1 + `GET /` + `/health`), sin delta por la
-    enmienda. El **61** es el corte historico de la 018.
+    `{Administrador, Bodeguero}`; la matriz vigente es **77** operaciones v1 y el
+    contrato **79** en total (77 v1 + `GET /` + `/health`), sin delta por la
+    enmienda AC-27 de la 016. El **61** es el corte historico de la 018.
 """
 
 from __future__ import annotations
@@ -83,12 +83,14 @@ CAPACIDADES_018: dict[tuple[str, str], str] = {
 
 #: Total de operaciones de la matriz vigente. El **61** era el corte historico de
 #: la 018; la 019, la 020, la 021, la ampliacion 25/Nov/2026 de la 013, la
-#: enmienda 27/Nov/2026 de la 012 y la Feature 028 dejan el total en **73**, y la
-#: enmienda 28/Nov/2026 de la 018 (spec §12) no gana ni pierde operaciones.
-TOTAL_OPERACIONES_018 = 73
-#: Cardinalidad total del contrato OpenAPI: 73 operaciones v1 + `GET /` y
-#: `/health`. La enmienda de la §12 tampoco la altera (AC-18).
-TOTAL_OPENAPI_018 = 75
+#: enmienda 27/Nov/2026 de la 012, la Feature 028, las tres notificaciones de la
+#: 016 y la de acciones pendientes de T16 (enmienda AC-27) dejan el total en
+#: **77**, y la enmienda 28/Nov/2026 de la 018 (spec §12) no gana ni pierde
+#: operaciones.
+TOTAL_OPERACIONES_018 = 77
+#: Cardinalidad total del contrato OpenAPI: 77 operaciones v1 + `GET /` y
+#: `/health` (79). La enmienda de la §12 tampoco la altera (AC-18).
+TOTAL_OPENAPI_018 = 79
 
 _METODOS_OPENAPI = {"get", "put", "post", "delete", "patch"}
 _PREFIJO_CONTRATO = "/api/v1/"
@@ -799,25 +801,28 @@ def test_matriz_tiene_exactamente_61_operaciones_tras_018():
     previa. La Feature 020 suma despues diez rutas de compras (62 -> 72), la 021
     el preview de cobertura (72 -> 73) y la ampliacion 25/Nov/2026 de la 013 la
     aprobacion del pedido y la confirmacion de entrega (73 -> 75), y la enmienda
-    27/Nov/2026 de la 012 retira las tres operaciones auxiliares (75 -> 72) y la
-    Feature 028 (T5) suma el canal de tiempo real (72 -> 73). Por eso `previas`
-    pasa de 60 a 72: las operaciones de la 019, la 020, la 021, la aprobacion,
-    la confirmacion y el canal de tiempo real son, desde este modulo, anteriores
+    27/Nov/2026 de la 012 retira las tres operaciones auxiliares (75 -> 72), la
+    Feature 028 (T5) suma el canal de tiempo real (72 -> 73), la 016 (T3) sus
+    tres notificaciones (73 -> 76) y T16 la de acciones pendientes (76 -> 77).
+    Por eso `previas` pasa de 60 a 76: las operaciones de la 019, la 020, la
+    021, la aprobacion, la confirmacion, el canal de tiempo real, las
+    notificaciones y las acciones pendientes son, desde este modulo, anteriores
     a la comprobacion de cardinalidad de la 018. Ampliacion documentada, no
     reescritura silenciosa. La enmienda 28/Nov/2026 de la 018 (spec §12) cambia
     el contrato de existencias y ambito pero **no** gana ni pierde operaciones:
-    el total sigue en 73.
+    el total sigue en 77.
     """
     total = len(permisos.MATRIZ_PERMISOS)
     previas = set(permisos.MATRIZ_PERMISOS) - set(OPERACIONES_018)
     assert total == TOTAL_OPERACIONES_018, (
-        "la matriz debe tener 73 operaciones (60 previas + la de ambito de la 018 "
+        "la matriz debe tener 77 operaciones (60 previas + la de ambito de la 018 "
         f"+ el detalle de producto de la 019 + las 10 de compras de la 020 + el "
         f"preview de la 021 + la aprobacion y la confirmacion de la ampliacion de "
-        f"la 013 + el canal de la 028, menos las tres de la enmienda 27/Nov/2026 "
-        f"de la 012); tiene {total}"
+        f"la 013 + el canal de la 028 + las tres de notificaciones de la 016 + la "
+        f"de acciones pendientes de T16, menos las tres de la enmienda "
+        f"27/Nov/2026 de la 012); tiene {total}"
     )
-    assert len(previas) == 72, (
+    assert len(previas) == 76, (
         "la operacion nueva no puede sustituir a ninguna previa; "
         f"quedan {len(previas)} operaciones anteriores"
     )
@@ -918,10 +923,11 @@ def test_openapi_publica_61_operaciones_tras_018(cliente):
     """AC-8/AC-9/AC-18: el contrato v1 publica la misma cardinalidad que la matriz.
 
     El nombre conserva el baseline historico de la 018. La matriz vigente es
-    **73** operaciones v1 y el contrato **75** en total (73 v1 + `GET /` +
+    **77** operaciones v1 y el contrato **79** en total (77 v1 + `GET /` +
     `/health`); el **61** era el corte historico de la 018. La enmienda
     28/Nov/2026 (§12) cambia el contrato de existencias y ambito pero no gana ni
-    pierde operaciones.
+    pierde operaciones; la enmienda AC-27 de la 016 suma la de acciones
+    pendientes en T16.
     """
     contrato = cliente.get("/openapi.json").json()
     total = sum(
@@ -943,5 +949,5 @@ def test_openapi_publica_61_operaciones_tras_018(cliente):
     )
     assert total_contrato == TOTAL_OPENAPI_018, (
         f"/openapi.json debe publicar {TOTAL_OPENAPI_018} operaciones en total "
-        f"(73 v1 + GET / + /health); publica {total_contrato}"
+        f"(77 v1 + GET / + /health); publica {total_contrato}"
     )

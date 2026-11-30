@@ -153,7 +153,7 @@ def test_el_flujo_se_cierra_en_exp_menos_el_margen(
     """AC-3: el limite es `exp - 10 s`, no la vida maxima (aqui 300 s)."""
     monkeypatch.setattr(settings, "VIDA_MAXIMA_CONEXION_SEGUNDOS", 300)
     identidad_actual["actual"] = _identidad(
-        datos_base, expira_en=int(time.time()) + 11
+        datos_base, expira_en=int(time.time()) + 12
     )
 
     with instalar_bus():
@@ -164,7 +164,7 @@ def test_el_flujo_se_cierra_en_exp_menos_el_margen(
     assert respuesta.status_code == 200
     assert _eventos(cuerpo)[0][0] == "listo"
     assert transcurrido < 5, (
-        "el flujo debe cerrarse por `exp - 10 s` (~1 s), no esperar la vida "
+        "el flujo debe cerrarse por `exp - 10 s` (~2 s), no esperar la vida "
         f"maxima de 300 s; tardo {transcurrido:.2f} s"
     )
 

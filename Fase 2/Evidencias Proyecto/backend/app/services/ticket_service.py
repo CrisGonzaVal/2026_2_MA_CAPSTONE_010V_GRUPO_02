@@ -24,6 +24,7 @@ from app.models import (
     Usuario,
 )
 from app.core import permisos
+from app.core.capacidades import CapacidadesAccion
 from app.schemas.ticket_schema import (
     AsignacionTicketRespuesta,
     CadenaProductoTicketRespuesta,
@@ -40,7 +41,12 @@ from app.schemas.ticket_schema import (
     TicketEditar,
     TicketRespuesta,
 )
-from app.services import ambito_service, compra_service, evento_service
+from app.services import (
+    ambito_service,
+    compra_service,
+    evento_service,
+    notificacion_service,
+)
 from app.services.auth_service import IdentidadAutenticada
 from app.services.inventario_service import (
     TIPO_ENTRADA,
@@ -106,6 +112,22 @@ PLANTILLA_OBSERVACION_DEVOLUCION = (
 
 #: Rol cuya propiedad se resuelve por `ticket.usuario_id` y no por institucion.
 _SOLICITANTE = permisos.RolConocido.SOLICITANTE.value
+_ROL_BODEGUERO = permisos.RolConocido.BODEGUERO.value
+
+#: Feature 016 (D-6/§6): valores cerrados de `accion_pendiente`. `esperar_stock`
+#: es un estado neutro, no una accion que mute el pedido.
+ACCION_APROBAR = "aprobar"
+ACCION_RETIRAR = "retirar"
+ACCION_ESPERAR_STOCK = "esperar_stock"
+ACCION_CONFIRMAR_ENTREGA = "confirmar_entrega"
+ACCIONES_VALIDAS = frozenset(
+    {
+        ACCION_APROBAR,
+        ACCION_RETIRAR,
+        ACCION_ESPERAR_STOCK,
+        ACCION_CONFIRMAR_ENTREGA,
+    }
+)
 
 #: Feature 021 (D-7): estados terminales del pedido. Su cadena queda con
 #: `faltante = 0`; el resto se calcula con la simulacion parcial de stock.
@@ -184,7 +206,11 @@ def _institucion_efectiva(
 
 
 def _acotar_consulta_tickets(
-    db: Session, consulta, identidad: IdentidadAutenticada | None
+    db: Session,
+    consulta,
+    identidad: IdentidadAutenticada | None,
+    *,
+    institucion_id: str | None = None,
 ):
     """Aplica el alcance de lectura a la consulta de tickets (D-3, AC-6, AC-8).
 
@@ -192,12 +218,17 @@ def _acotar_consulta_tickets(
     `usuario_id`; Administrador y Bodeguero, solo los tickets de solicitantes de
     su institucion (via join a `usuario -> departamento`). Una institucion no
     resoluble responde 403 (`ambito_service.alcance_institucional`).
+
+    `institucion_id` permite reutilizar la resolucion que el listado ya hizo una
+    sola vez para la matriz de `accion_pendiente` (Feature 016, T10), sin una
+    segunda consulta fija.
     """
     if identidad is None or ambito_service.es_alcance_global(identidad):
         return consulta
     if _es_solicitante(identidad):
         return consulta.where(Ticket.usuario_id == identidad.usuario.usuario_id)
-    institucion_id = ambito_service.alcance_institucional(db, identidad)
+    if institucion_id is None:
+        institucion_id = ambito_service.alcance_institucional(db, identidad)
     return (
         consulta.join(Usuario, Ticket.usuario_id == Usuario.usuario_id)
         .join(Departamento, Usuario.departamento_id == Departamento.departamento_id)
@@ -655,7 +686,201 @@ def _cargar_proceso_tickets(
     return proceso
 
 
-def _aplicar_proceso(respuesta, proceso: _ProcesoTicket):
+def _institucion_para_acciones(
+    db: Session, identidad: IdentidadAutenticada | None
+) -> str | None:
+    """Institucion efectiva del actor para la matriz, resuelta **una** vez.
+
+    `None` con identidad ausente o alcance global (Superadmin): la matriz no
+    ofrece acciones fuera de una institucion operativa. Un rol limitado sin
+    institucion resoluble responde 403 por `alcance_institucional`, igual que el
+    resto del servicio (007 D-4).
+    """
+    if identidad is None or ambito_service.es_alcance_global(identidad):
+        return None
+    return ambito_service.alcance_institucional(db, identidad)
+
+
+def _calcular_accion_pendiente(
+    ticket: Ticket,
+    proceso: _ProcesoTicket | None,
+    identidad: IdentidadAutenticada | None,
+    capacidades: CapacidadesAccion | None,
+    institucion_id: str | None,
+) -> str | None:
+    """Accion vigente del usuario sobre un pedido, segun la matriz de §6.
+
+    Funcion **pura**: solo lee el ticket, el read model ya calculado, la
+    identidad y las capacidades inyectadas. No consulta la base, no muta el
+    pedido y no cambia `stock_disponible`, `entrega_confirmada` ni la etiqueta.
+
+    Matriz exacta (D-6):
+
+    * Administrador + `EnRevision` + su institucion + `kanban` -> `aprobar`.
+    * Bodeguero + `EnCurso` + la sede del pedido + su institucion + `kanban` ->
+      `retirar` con stock o `esperar_stock` sin el.
+    * Solicitante dueño + `Cerrado` sin confirmar + su institucion + `tickets` ->
+      `confirmar_entrega`.
+    * Cualquier otro caso o la capacidad de la mutacion apagada -> `None`.
+    """
+    if identidad is None or ticket is None:
+        return None
+    capacidades = capacidades or CapacidadesAccion()
+    rol = permisos.nombre_rol_de(identidad)
+    estado = (_nombre_estado_de_ticket(ticket) or "").strip().casefold()
+    institucion_ticket = getattr(ticket, "institucion_id", None)
+    misma_institucion = (
+        institucion_id is not None and institucion_ticket == institucion_id
+    )
+
+    if rol == _ROL_ADMINISTRADOR:
+        if (
+            estado == NOMBRE_ESTADO_EN_REVISION
+            and capacidades.kanban
+            and misma_institucion
+        ):
+            return ACCION_APROBAR
+        return None
+
+    if rol == _ROL_BODEGUERO:
+        sede_usuario = getattr(identidad.usuario, "sede_id", None)
+        misma_sede = (
+            ticket.sede_id is not None and sede_usuario == ticket.sede_id
+        )
+        if (
+            estado == NOMBRE_ESTADO_EN_CURSO
+            and capacidades.kanban
+            and misma_sede
+            and misma_institucion
+        ):
+            disponible = bool(proceso.stock_disponible) if proceso else False
+            return ACCION_RETIRAR if disponible else ACCION_ESPERAR_STOCK
+        return None
+
+    if rol == _SOLICITANTE:
+        es_dueno = ticket.usuario_id == identidad.usuario.usuario_id
+        confirmada = bool(proceso.entrega_confirmada) if proceso else False
+        if (
+            estado == NOMBRE_ESTADO_CERRADO
+            and capacidades.tickets
+            and es_dueno
+            and misma_institucion
+            and not confirmada
+        ):
+            return ACCION_CONFIRMAR_ENTREGA
+        return None
+
+    return None
+
+
+def calcular_acciones_para_tickets(
+    db: Session,
+    tickets: List[Ticket],
+    identidad: IdentidadAutenticada | None,
+    capacidades: CapacidadesAccion | None = None,
+) -> dict[int, str | None]:
+    """`accion_pendiente` de un lote de pedidos con **una** carga de proceso.
+
+    Usable por la campana: resuelve la institucion del actor una sola vez y
+    carga en bloque el stock, la cobertura, las confirmaciones y los gestores
+    (`_cargar_proceso_tickets`), de modo que el numero de consultas no crece con
+    el numero de avisos ni de pedidos. Despues aplica la funcion pura de la
+    matriz. Un ticket repetido comparte clave en el diccionario resultante.
+    """
+    lista = list(tickets or [])
+    if not lista:
+        return {}
+    acciones: dict[int, str | None] = {
+        ticket.ticket_id: None for ticket in lista
+    }
+    if identidad is None:
+        return acciones
+    institucion_id = _institucion_para_acciones(db, identidad)
+    proceso = _cargar_proceso_tickets(db, lista)
+    for ticket in lista:
+        acciones[ticket.ticket_id] = _calcular_accion_pendiente(
+            ticket,
+            proceso.get(ticket.ticket_id),
+            identidad,
+            capacidades,
+            institucion_id,
+        )
+    return acciones
+
+
+#: Acciones que suman al contador de «Pedidos» (enmienda AC-27). `esperar_stock`
+#: es un estado neutro y `None` no es una accion, asi que ninguno cuenta.
+ACCIONES_CONTADAS = frozenset(
+    {ACCION_APROBAR, ACCION_RETIRAR, ACCION_CONFIRMAR_ENTREGA}
+)
+
+
+def contar_acciones_pendientes(
+    db: Session,
+    identidad: IdentidadAutenticada | None,
+    capacidades: CapacidadesAccion | None = None,
+) -> int:
+    """Numero de tickets que requieren una accion del usuario (AC-27).
+
+    Reutiliza la misma matriz de D-6 y el mismo calculo en lote que exponen el
+    listado y la campana:
+
+    1. resuelve la institucion del actor **una** vez y acota la consulta con el
+       alcance de `GET /tickets/` (Solicitante: sus pedidos; Administrador y
+       Bodeguero: su institucion);
+    2. filtra candidatos por el estado que puede accionar cada rol —
+       `EnRevision` para el Administrador, `EnCurso` para el Bodeguero y
+       `Cerrado` para el Solicitante— con un filtro sobre la relacion al
+       catalogo de estados;
+    3. llama **una** vez a `calcular_acciones_para_tickets`, que carga el read
+       model de proceso en bloque, y cuenta solo `aprobar`, `retirar` y
+       `confirmar_entrega`.
+
+    La sede del Bodeguero no se filtra en SQL: la resuelve la matriz pura en el
+    lote y los pedidos de otra sede quedan en `None`, de modo que el numero de
+    consultas no depende del numero de tickets (sin N+1). `kanban` apagada deja
+    fuera las acciones de Administrador/Bodeguero y `tickets` apagada las del
+    Solicitante; el endpoint sigue siendo el que responde 403 por capacidad.
+    """
+    if identidad is None:
+        return 0
+    rol = permisos.nombre_rol_de(identidad)
+    if rol == _ROL_ADMINISTRADOR:
+        estado = NOMBRE_ESTADO_EN_REVISION
+    elif rol == _ROL_BODEGUERO:
+        estado = NOMBRE_ESTADO_EN_CURSO
+    elif rol == _SOLICITANTE:
+        estado = NOMBRE_ESTADO_CERRADO
+    else:
+        # Sin rol de la matriz (Superadmin o desconocido) no hay acciones que
+        # contar. La autorizacion HTTP ya responde 403 antes de llegar aqui.
+        return 0
+
+    institucion_id = _institucion_para_acciones(db, identidad)
+    consulta = (
+        select(Ticket)
+        .options(selectinload(Ticket.estado))
+        # `has` evita duplicar el ticket si el catalogo tuviera dos estados con
+        # el mismo nombre; el join devolveria una fila por coincidencia.
+        .where(Ticket.estado.has(func.lower(EstadoTicket.nombre) == estado))
+    )
+    consulta = _acotar_consulta_tickets(
+        db, consulta, identidad, institucion_id=institucion_id
+    )
+    tickets = db.execute(consulta).scalars().all()
+    if not tickets:
+        return 0
+    acciones = calcular_acciones_para_tickets(
+        db, tickets, identidad, capacidades
+    )
+    return sum(1 for accion in acciones.values() if accion in ACCIONES_CONTADAS)
+
+
+def _aplicar_proceso(
+    respuesta,
+    proceso: _ProcesoTicket,
+    accion_pendiente: str | None = None,
+):
     """Copia los campos derivados del read model en el DTO de respuesta."""
     respuesta.etiqueta_proceso = proceso.etiqueta_proceso
     respuesta.explicacion_proceso = proceso.explicacion_proceso
@@ -664,6 +889,7 @@ def _aplicar_proceso(respuesta, proceso: _ProcesoTicket):
     respuesta.entrega_confirmada = proceso.entrega_confirmada
     respuesta.gestionado_por_bodeguero = proceso.gestionado_por_bodeguero
     respuesta.gestionado_por_administrador = proceso.gestionado_por_administrador
+    respuesta.accion_pendiente = accion_pendiente
     return respuesta
 
 
@@ -672,19 +898,31 @@ def _respuesta_ticket_con_proceso(
     ticket: Ticket,
     *,
     coberturas_orden: Optional[dict[int, Optional[str]]] = None,
+    identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> TicketRespuesta:
     """`TicketRespuesta` de un pedido con su read model de proceso (D-21).
 
     Lo usan las mutaciones que prometen la etiqueta en el 200 (aprobacion y
-    confirmacion de entrega, spec §9.4/§9.9) y cualquier lectura de un pedido
-    unico que necesite el mismo read model. El DTO se construye dentro de la
-    sesion vigente para no depender de relaciones ya desasociadas.
+    confirmacion de entrega, spec §9.4/§9.9), el `201` del alta y cualquier
+    lectura de un pedido unico que necesite el mismo read model. El DTO se
+    construye dentro de la sesion vigente para no depender de relaciones ya
+    desasociadas.
+
+    Feature 016 (T10): con `identidad` y `capacidades` tambien calcula
+    `accion_pendiente` con la matriz pura; sin ellas el campo queda en `None`
+    (invocaciones historicas del servicio sin actor).
     """
     proceso = _cargar_proceso_tickets(
         db, [ticket], coberturas_orden=coberturas_orden
-    )
+    )[ticket.ticket_id]
+    institucion_id = _institucion_para_acciones(db, identidad)
     return _aplicar_proceso(
-        TicketRespuesta.model_validate(ticket), proceso[ticket.ticket_id]
+        TicketRespuesta.model_validate(ticket),
+        proceso,
+        _calcular_accion_pendiente(
+            ticket, proceso, identidad, capacidades, institucion_id
+        ),
     )
 
 
@@ -692,6 +930,7 @@ def listar_tickets(
     db: Session,
     estado_id: Optional[int] = None,
     identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> List[TicketRespuesta]:
     """Lista los tickets con el read model de proceso ya poblado.
 
@@ -733,13 +972,30 @@ def listar_tickets(
         )
         .order_by(Ticket.fecha_creacion.desc(), Ticket.ticket_id.desc())
     )
-    consulta = _acotar_consulta_tickets(db, consulta, identidad)
+    # Feature 016 (T10): la institucion se resuelve **una vez** y se comparte
+    # con el acotamiento por institucion y con la matriz de `accion_pendiente`.
+    institucion_id = _institucion_para_acciones(db, identidad)
+    consulta = _acotar_consulta_tickets(
+        db, consulta, identidad, institucion_id=institucion_id
+    )
     if estado_id is not None:
         consulta = consulta.where(Ticket.estado_id == estado_id)
     tickets = db.execute(consulta).scalars().all()
+    if not tickets:
+        return []
     proceso = _cargar_proceso_tickets(db, tickets)
     return [
-        _aplicar_proceso(TicketRespuesta.model_validate(ticket), proceso[ticket.ticket_id])
+        _aplicar_proceso(
+            TicketRespuesta.model_validate(ticket),
+            proceso[ticket.ticket_id],
+            _calcular_accion_pendiente(
+                ticket,
+                proceso[ticket.ticket_id],
+                identidad,
+                capacidades,
+                institucion_id,
+            ),
+        )
         for ticket in tickets
     ]
 
@@ -916,7 +1172,10 @@ def _publicar_pedido_e_inventario(ticket: Ticket, motivo: str) -> None:
 
 
 def crear_ticket(
-    db: Session, datos: TicketCrear, identidad: IdentidadAutenticada | None = None
+    db: Session,
+    datos: TicketCrear,
+    identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> TicketRespuesta:
     """Persiste el ticket y sus detalles en una sola transaccion ACID.
 
@@ -988,6 +1247,13 @@ def crear_ticket(
     reconsultar el listado, de modo que la tarjeta del pedido nuevo necesita la
     misma `etiqueta_proceso` que el listado. El alta sigue naciendo en
     `EnRevision`; lo unico que cambia es la respuesta.
+
+    Feature 016 (D-4/AC-8, T4): el alta crea `pedido_creado` para los
+    Administradores de la institucion **antes** del `commit` y con el ticket ya
+    provisto de `ticket_id` (primer `flush`). Es el primer evento del catalogo
+    que se cablea; el Solicitante actor queda excluido y el Bodeguero no forma
+    parte de la audiencia. El `201` y la publicacion 028 posterior al commit no
+    cambian.
     """
     # Enmienda D-33/D-7: autoatribucion **incondicional y primera**. La autoria es
     # siempre la identidad autenticada, cualquiera sea el rol y el valor enviado
@@ -1077,6 +1343,26 @@ def crear_ticket(
             motivo=None,
         )
 
+        # Feature 016 (D-4/D-5, AC-8/AC-9/AC-10, T4): el alta deja su aviso
+        # personal para los Administradores de la institucion en la MISMA
+        # transaccion, antes del commit. El actor es la identidad autenticada y,
+        # en la invocacion directa sin identidad, el solicitante del ticket
+        # (mismo criterio que la fila de historial); el servicio excluye al
+        # actor, deduplica y deja `detalle` nulo porque `pedido_creado` no
+        # guarda motivo. Si la insercion falla, la excepcion propaga y el
+        # `rollback` de abajo revierte ticket, historial y aviso juntos: la
+        # mutacion no se confirma con un aviso huerfano ni al reves.
+        notificacion_service.crear_evento(
+            db,
+            notificacion_service.TIPO_CREADO,
+            ticket=nuevo_ticket,
+            actor_id=(
+                identidad.usuario.usuario_id
+                if identidad is not None
+                else nuevo_ticket.usuario_id
+            ),
+        )
+
         db.commit()
         db.refresh(nuevo_ticket)
     except Exception:
@@ -1089,8 +1375,15 @@ def crear_ticket(
 
     # T31: el `201` publica el mismo read model que el listado. La sesion sigue
     # abierta (el `commit` no la cierra), asi que la etiqueta, el stock, la
-    # cobertura y los gestores se derivan sin objetos desasociados.
-    return _respuesta_ticket_con_proceso(db, nuevo_ticket)
+    # cobertura y los gestores se derivan sin objetos desasociados. Feature 016
+    # (T10): tambien calcula `accion_pendiente` con la matriz y las capacidades
+    # inyectadas por el endpoint.
+    return _respuesta_ticket_con_proceso(
+        db,
+        nuevo_ticket,
+        identidad=identidad,
+        capacidades=capacidades,
+    )
 
 
 def actualizar_estado_ticket(
@@ -1154,6 +1447,12 @@ def actualizar_estado_ticket(
     Feature 013 (AC-9/AC-11): toda transicion aceptada inserta su fila de
     historial en la MISMA transaccion que el cambio de estado, via
     `_registrar_transicion`, con la identidad autenticada como actor.
+
+    Feature 016 (D-4/§9, T7): el cambio confirmado tambien crea
+    `pedido_cambio_estado` antes del `commit`, para el dueño, el Bodeguero de
+    la sede y los Administradores no actores. En el flujo vigente el
+    Administrador es el actor y queda excluido, de modo que el aviso efectivo
+    va al dueño y al Bodeguero. Un 409 o un rollback no deja filas.
     """
     ticket = db.get(Ticket, ticket_id)
     if not ticket:
@@ -1286,6 +1585,19 @@ def actualizar_estado_ticket(
             motivo=None,
         )
 
+        # Feature 016 (D-4/§9, T7): el cambio confirmado deja su aviso en la
+        # MISMA transaccion, antes del commit: dueño, Bodeguero(s) de la sede y
+        # Administrador(es) no actores. El actor se excluye en el servicio; una
+        # invocacion directa sin identidad no crea filas porque el actor es
+        # obligatorio (TD-3).
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_CAMBIO_ESTADO,
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -1357,6 +1669,11 @@ def registrar_retiro_ticket(
     `ticket.sede_id`, nunca la asignacion vigente del departamento; rebaja solo
     el `StockSede` de esa sede y enlaza el movimiento nuevo por `stock_sede_id`,
     que desde la Feature 026 es el unico destino posible.
+
+    Feature 016 (D-4/§9, T7): el retiro confirmado crea `pedido_retirado` antes
+    del `commit` para el dueño y los Administradores de la institucion. El
+    Bodeguero actor no forma parte de la audiencia y ademas se excluye en el
+    servicio; un 409 o un rollback no deja filas.
     """
     # D-30: la sede del Bodeguero acota el retiro. El helper responde 409 si el
     # actor no tiene sede, antes de revelar nada del ticket.
@@ -1540,6 +1857,18 @@ def registrar_retiro_ticket(
             motivo=None,
         )
 
+        # Feature 016 (D-4/§9, T7): el retiro confirmado deja su aviso para el
+        # dueño y los Administradores en la MISMA transaccion, antes del
+        # commit. El Bodeguero actor no forma parte de la audiencia y ademas se
+        # excluye en el servicio.
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_RETIRADO,
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -1559,6 +1888,7 @@ def aprobar_ticket(
     db: Session,
     ticket_id: int,
     identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> TicketRespuesta:
     """Aprueba un pedido y lo deja **siempre** en `EnCurso` (spec D-15/D-16).
 
@@ -1593,6 +1923,11 @@ def aprobar_ticket(
 
     Devuelve `TicketRespuesta` con el read model de proceso ya poblado (§9.8):
     el 200 promete la etiqueta derivada del stock y de las OC.
+
+    Feature 016 (D-4/§9, T7): la aprobacion confirmada crea `pedido_aprobado`
+    antes del `commit` para el dueño y los Bodegueros de la sede del pedido; el
+    Administrador actor se excluye y sin Bodeguero en la sede no hay fila
+    operativa. Un 409 o un rollback no deja filas.
     """
     ticket = db.execute(
         select(Ticket).where(Ticket.ticket_id == ticket_id).with_for_update()
@@ -1646,6 +1981,17 @@ def aprobar_ticket(
             motivo=MOTIVO_APROBACION,
         )
 
+        # Feature 016 (D-4/§9, T7): la aprobacion confirmada deja su aviso para
+        # el dueño y el Bodeguero de la sede en la MISMA transaccion, antes del
+        # commit. El Administrador actor se excluye en el servicio.
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_APROBADO,
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -1656,13 +2002,16 @@ def aprobar_ticket(
     # proyectar la etiqueta de proceso.
     _publicar_pedido(ticket, MOTIVO_EVENTO_APROBACION)
 
-    return _respuesta_ticket_con_proceso(db, ticket)
+    return _respuesta_ticket_con_proceso(
+        db, ticket, identidad=identidad, capacidades=capacidades
+    )
 
 
 def confirmar_entrega_ticket(
     db: Session,
     ticket_id: int,
     identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> TicketRespuesta:
     """Confirma la entrega de un pedido despachado (spec §9.9, AC-42/AC-43).
 
@@ -1698,6 +2047,11 @@ def confirmar_entrega_ticket(
     Devuelve `TicketRespuesta` con `entrega_confirmada = True` y la etiqueta
     «Entregado» (el read model se relee despues del `commit`, por lo que ve la
     fila recien insertada).
+
+    Feature 016 (D-4/§9, T7): la confirmacion confirmada crea
+    `pedido_confirmado` antes del `commit` para los Administradores y el
+    Bodeguero de la sede; el Solicitante actor no forma parte de la audiencia.
+    Un 409 o un rollback no deja filas.
     """
     ticket = db.execute(
         select(Ticket).where(Ticket.ticket_id == ticket_id).with_for_update()
@@ -1770,6 +2124,18 @@ def confirmar_entrega_ticket(
             motivo=MOTIVO_CONFIRMACION_ENTREGA,
         )
 
+        # Feature 016 (D-4/§9, T7): la confirmacion confirmada deja su aviso
+        # para los Administradores y el Bodeguero de la sede en la MISMA
+        # transaccion, antes del commit. El Solicitante actor no forma parte de
+        # la audiencia.
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_CONFIRMADO,
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -1780,7 +2146,9 @@ def confirmar_entrega_ticket(
     # proyectar la etiqueta «Entregado».
     _publicar_pedido(ticket, MOTIVO_EVENTO_CONFIRMACION_ENTREGA)
 
-    return _respuesta_ticket_con_proceso(db, ticket)
+    return _respuesta_ticket_con_proceso(
+        db, ticket, identidad=identidad, capacidades=capacidades
+    )
 
 
 def _validar_motivo_operacion(motivo: str | None) -> None:
@@ -1817,7 +2185,10 @@ def _es_choque_de_unicidad_de_stock(error: IntegrityError) -> bool:
 
 
 def _devolver_stock_de_anulacion(
-    db: Session, ticket: Ticket, detalles: List[DetalleTicket]
+    db: Session,
+    ticket: Ticket,
+    detalles: List[DetalleTicket],
+    actor_id: int | None = None,
 ) -> None:
     """Devuelve una `ENTRADA` por detalle entregado y resetea las cantidades.
 
@@ -1827,8 +2198,23 @@ def _devolver_stock_de_anulacion(
     la 020, para luego incrementarla. La devolucion **no** exige
     `producto.activo` ni `sede.activo`: la mercaderia ya salio y la auditoria
     debe reflejarla (excepcion acotada de la 020).
+
+    Feature 016 (T8, AC-26): antes de devolver se simula la cobertura de la sede
+    y, despues del `flush()` que deja el saldo devuelto en la sesion, se simula
+    otra vez. Los **otros** pedidos `EnCurso` que pasan a cubiertos reciben
+    `pedido_desbloqueado` para su dueño en esta MISMA transaccion. La logica de
+    devolucion, cantidades y auditoria no cambia: solo se agrega el aviso. Sin
+    actor (invocacion directa sin identidad) no se crean filas (TD-3) y el
+    pedido anulado nunca es destinatario de su propia devolucion.
     """
     institucion_ticket = _institucion_de_ticket(db, ticket)
+    # La cobertura "antes" se lee con el saldo previo a las entradas; sin
+    # detalles, sin sede o sin actor no hay desbloqueo posible que anunciar.
+    cobertura_antes = (
+        compra_service.calcular_cobertura_tickets(db, ticket.sede_id)
+        if actor_id is not None and detalles and ticket.sede_id is not None
+        else None
+    )
     for detalle in detalles:
         fila = db.execute(
             select(StockSede)
@@ -1862,6 +2248,42 @@ def _devolver_stock_de_anulacion(
             )
         )
         detalle.cantidad_entregada = 0
+
+    if cobertura_antes is None:
+        return
+
+    # El saldo devuelto ya esta pendiente en la sesion: `flush()` lo deja visible
+    # a la simulacion y, si la cobertura no desbloquea a nadie, no se escribe
+    # ninguna fila. El pedido anulado queda fuera por estado (`Cerrado`) y, como
+    # refuerzo, por id: la devolucion solo puede anunciar a OTROS pedidos.
+    db.flush()
+    cobertura_despues = compra_service.calcular_cobertura_tickets(
+        db, ticket.sede_id
+    )
+    otros_ids = [
+        otro_id
+        for otro_id, cubierto in cobertura_despues.items()
+        if cubierto
+        and not cobertura_antes.get(otro_id, False)
+        and otro_id != ticket.ticket_id
+    ]
+    if not otros_ids:
+        return
+    tickets = {
+        otro.ticket_id: otro
+        for otro in db.execute(
+            select(Ticket).where(Ticket.ticket_id.in_(otros_ids))
+        )
+        .scalars()
+        .all()
+    }
+    # Una fila por `(pedido, dueño)`; `crear_desbloqueos` deduplica y nunca
+    # avisa al Bodeguero actor ni a otros Bodegueros (AC-10/§5 regla 6).
+    notificacion_service.crear_desbloqueos(
+        db,
+        [tickets[otro_id] for otro_id in otros_ids if otro_id in tickets],
+        actor_id,
+    )
 
 
 def _anular_retiro_administrativo(
@@ -1932,8 +2354,16 @@ def _anular_retiro_administrativo(
         .order_by(DetalleTicket.detalle_ticket_id)
     ).scalars().all()
 
+    actor_id = (
+        identidad.usuario.usuario_id if identidad is not None else None
+    )
+
     try:
-        _devolver_stock_de_anulacion(db, ticket, detalles)
+        # La devolucion crea, en esta misma transaccion, el
+        # `pedido_desbloqueado` de los OTROS `EnCurso` que cubre (T8/AC-26).
+        _devolver_stock_de_anulacion(
+            db, ticket, detalles, actor_id=actor_id
+        )
 
         ticket.estado_id = estado_anulado.estado_id
         # D-32: un `Anulado` no conserva `fecha_cierre`; la fecha del retiro
@@ -1948,6 +2378,20 @@ def _anular_retiro_administrativo(
             identidad=identidad,
             motivo=motivo,
         )
+
+        # Feature 016 (T8, AC-25): la anulacion administrativa del retiro deja
+        # su aviso con el motivo en `detalle` para el dueño, el Administrador(es)
+        # y el Bodeguero(s) de la sede, excluidos los actores, antes del commit
+        # unico. Una invocacion directa sin identidad no crea filas (TD-3).
+        if actor_id is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_ANULADO,
+                ticket=ticket,
+                actor_id=actor_id,
+                estado_origen_id=estado_cerrado.estado_id,
+                detalle=motivo,
+            )
 
         db.commit()
         db.refresh(ticket)
@@ -2096,6 +2540,26 @@ def _cambiar_a_anulado(
             motivo=motivo,
         )
 
+        # Feature 016 (T8, AC-25): la anulacion/rechazo en `EnRevision` deja su
+        # aviso para el dueño y el Administrador(es) —nunca el Bodeguero— con
+        # el motivo en `detalle`, en la MISMA transaccion y antes del commit.
+        # El actor se excluye en el servicio; una invocacion directa sin
+        # identidad no crea filas (TD-3). Los 409 de `EnCurso` y del rechazo
+        # sobre `Cerrado` lanzan arriba y nunca llegan aqui (AC-8).
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                (
+                    notificacion_service.TIPO_ANULADO
+                    if tipo_operacion == "anulacion"
+                    else notificacion_service.TIPO_RECHAZADO
+                ),
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+                estado_origen_id=estado_origen_id,
+                detalle=motivo,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -2187,6 +2651,13 @@ def editar_ticket(
     (AC-13), el solicitante no se reatribuye (el payload no lleva
     `usuario_id`) y **no** se registra fila de historial: editar no es una
     mutacion de estado (D-10).
+
+    Feature 016 (D-4/§9, AC-24, T7): la edicion confirmada crea
+    `pedido_editado` antes del `commit`. Si edita el Solicitante, el aviso va
+    al Administrador(es); si edita el Administrador, va al Solicitante dueño.
+    El actor se excluye en ambos casos y el Bodeguero no recibe aviso de
+    edicion. La regla es por mutacion: dos ediciones legitimas del mismo actor
+    dejan dos filas, porque no hay unicidad global `(tipo, ticket, usuario)`.
     """
     ticket = db.get(Ticket, ticket_id)
     if not ticket:
@@ -2255,6 +2726,19 @@ def editar_ticket(
                 )
             )
 
+        # Feature 016 (D-4/§9, AC-24, T7): la edicion confirmada deja su aviso en
+        # la MISMA transaccion, antes del commit. El servicio resuelve la
+        # audiencia cruzada: edita el Solicitante -> Admin(es); edita el
+        # Administrador -> dueño. El actor se excluye y el Bodeguero no recibe
+        # aviso de edicion.
+        if identidad is not None:
+            notificacion_service.crear_evento(
+                db,
+                notificacion_service.TIPO_EDITADO,
+                ticket=ticket,
+                actor_id=identidad.usuario.usuario_id,
+            )
+
         db.commit()
         db.refresh(ticket)
     except Exception:
@@ -2300,7 +2784,10 @@ def _cargar_ticket_para_detalle(db: Session, ticket_id: int) -> Ticket:
 
 
 def obtener_ticket_detalle(
-    db: Session, ticket_id: int, identidad: IdentidadAutenticada | None = None
+    db: Session,
+    ticket_id: int,
+    identidad: IdentidadAutenticada | None = None,
+    capacidades: CapacidadesAccion | None = None,
 ) -> TicketDetalleRespuesta:
     """Detalle del ticket con cabecera, items y campos resueltos (spec §6, D-13).
 
@@ -2393,7 +2880,19 @@ def obtener_ticket_detalle(
             )
         },
     )[ticket.ticket_id]
-    _aplicar_proceso(respuesta, proceso)
+    # Feature 016 (T10): el detalle hereda el campo aditivo y lo calcula con la
+    # misma matriz que el listado, el `201` y la campana.
+    _aplicar_proceso(
+        respuesta,
+        proceso,
+        _calcular_accion_pendiente(
+            ticket,
+            proceso,
+            identidad,
+            capacidades,
+            _institucion_para_acciones(db, identidad),
+        ),
+    )
     respuesta.entrega_confirmada_en = proceso.entrega_confirmada_en
     respuesta.entrega_confirmada_por_nombre = (
         proceso.entrega_confirmada_por_nombre

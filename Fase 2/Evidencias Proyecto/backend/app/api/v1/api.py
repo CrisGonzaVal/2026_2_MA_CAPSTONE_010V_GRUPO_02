@@ -18,6 +18,7 @@ from app.api.v1.endpoints import (
     dashboard,
     eventos,
     inventario,
+    notificaciones,
     organizacion,
     tickets,
     usuarios,
@@ -40,3 +41,5 @@ api_router.include_router(organizacion.router)
 api_router.include_router(compras.router)
 # Feature 028: canal de actualizacion en tiempo real (SSE) por institucion.
 api_router.include_router(eventos.router)
+# Feature 016: notificaciones in-app personales (listado y marcado de lectura).
+api_router.include_router(notificaciones.router)

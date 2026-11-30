@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.api import dependencies
+from app.core.capacidades import CapacidadesAccion
 from app.schemas.ticket_schema import (
+    AccionesPendientesRespuesta,
     CatalogosTicketRespuesta,
     HistorialTransicionRespuesta,
     TicketActualizarEstado,
@@ -61,6 +63,58 @@ def obtener_catalogos(
 
 
 @router.get(
+    "/acciones-pendientes",
+    response_model=AccionesPendientesRespuesta,
+    status_code=status.HTTP_200_OK,
+    summary="Contar los tickets que requieren una accion del usuario",
+    description=(
+        "Devuelve `{total}`: el numero de **tickets** con `accion_pendiente` en "
+        "`aprobar`, `retirar` o `confirmar_entrega` para la identidad "
+        "autenticada (enmienda AC-27). No cuenta `esperar_stock` (estado "
+        "neutro) ni notificaciones, y no expone ids, asuntos ni avisos no "
+        "leidos.\n\n"
+        "La semantica es la de la matriz de accion del pedido: el "
+        "**Administrador** cuenta los `EnRevision` de su institucion con la "
+        "capacidad `kanban`; el **Bodeguero**, los `EnCurso` con "
+        "`stock_disponible` de su sede y su institucion con `kanban`; el "
+        "**Solicitante dueño**, los `Cerrado` sin confirmar con la capacidad "
+        "`tickets`. El alcance es el de `GET /tickets/`: aislamiento por "
+        "institucion, sede (Bodeguero) y propiedad (Solicitante).\n\n"
+        "La ruta es **estatica** y se declara antes de `/{ticket_id}`; no tiene "
+        "query ni cuerpo, por lo que no produce **404** ni **422**. Sin sesion "
+        "responde **401**; el **Superadmin** recibe **403** por matriz y la "
+        "capacidad `tickets` apagada responde **403**. Con `kanban` apagada el "
+        "endpoint sigue en **200** y solo desaparecen las acciones de "
+        "Administrador y Bodeguero. La consulta se resuelve en lote, sin N+1."
+    ),
+    responses=dependencies.respuestas_de_autorizacion(),
+    dependencies=[
+        Depends(
+            dependencies.requiere_capacidad(
+                "GET", "/api/v1/tickets/acciones-pendientes"
+            )
+        )
+    ],
+)
+def contar_acciones_pendientes(
+    identidad: IdentidadAutenticada = Depends(
+        dependencies.requiere_operacion(
+            "GET", "/api/v1/tickets/acciones-pendientes"
+        )
+    ),
+    db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
+):
+    return AccionesPendientesRespuesta(
+        total=ticket_service.contar_acciones_pendientes(
+            db, identidad, capacidades
+        )
+    )
+
+
+@router.get(
     "/",
     response_model=List[TicketRespuesta],
     status_code=status.HTTP_200_OK,
@@ -85,11 +139,16 @@ def listar_tickets(
         dependencies.requiere_operacion("GET", "/api/v1/tickets/")
     ),
     db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
 ):
     return global_service.agregar_lista_global(
         db,
         identidad,
-        lambda sesion: ticket_service.listar_tickets(sesion, estado_id, identidad),
+        lambda sesion: ticket_service.listar_tickets(
+            sesion, estado_id, identidad, capacidades
+        ),
     )
 
 
@@ -147,8 +206,11 @@ def crear_ticket(
         dependencies.requiere_operacion("POST", "/api/v1/tickets/")
     ),
     db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
 ):
-    return ticket_service.crear_ticket(db, datos, identidad)
+    return ticket_service.crear_ticket(db, datos, identidad, capacidades)
 
 
 @router.post(
@@ -252,8 +314,13 @@ def aprobar_ticket(
         )
     ),
     db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
 ):
-    return ticket_service.aprobar_ticket(db, ticket_id, identidad)
+    return ticket_service.aprobar_ticket(
+        db, ticket_id, identidad, capacidades
+    )
 
 
 @router.post(
@@ -304,8 +371,13 @@ def confirmar_entrega_ticket(
         )
     ),
     db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
 ):
-    return ticket_service.confirmar_entrega_ticket(db, ticket_id, identidad)
+    return ticket_service.confirmar_entrega_ticket(
+        db, ticket_id, identidad, capacidades
+    )
 
 
 @router.patch(
@@ -553,12 +625,15 @@ def obtener_ticket_detalle(
         dependencies.requiere_operacion("GET", "/api/v1/tickets/{ticket_id}")
     ),
     db: Session = Depends(dependencies.get_db_negocio),
+    capacidades: CapacidadesAccion = Depends(
+        dependencies.get_capacidades_accion
+    ),
 ):
     return global_service.leer_global_unico(
         db,
         identidad,
         lambda sesion: ticket_service.obtener_ticket_detalle(
-            sesion, ticket_id, identidad
+            sesion, ticket_id, identidad, capacidades
         ),
         no_encontrado=ticket_service.DETALLE_TICKET_NO_ENCONTRADO,
     )

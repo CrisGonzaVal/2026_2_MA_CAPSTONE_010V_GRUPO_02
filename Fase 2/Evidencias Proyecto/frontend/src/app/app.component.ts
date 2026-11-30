@@ -3,10 +3,20 @@ import {
   Component,
   OnDestroy,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import {
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import {
   puedeAdministrar as rolPuedeAdministrar,
@@ -18,19 +28,32 @@ import {
   puedeVerSede as rolPuedeVerSede,
   puedeVerTickets as rolPuedeVerTickets,
 } from './core/auth/roles';
-import { AutenticacionService } from './core/services/auth.service';
+import {
+  AutenticacionService,
+  EstadoIdentidad,
+} from './core/services/auth.service';
+import { AccionesPendientesService } from './core/services/acciones-pendientes.service';
+import { NotificacionService } from './core/services/notificacion.service';
 import { TiempoRealService } from './core/services/tiempo-real.service';
+import { CampanaNotificacionesComponent } from './shared/components/campana-notificaciones/campana-notificaciones.component';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    CampanaNotificacionesComponent,
+  ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent implements OnDestroy {
   readonly autenticacion = inject(AutenticacionService);
   private readonly tiempoReal = inject(TiempoRealService);
+  private readonly notificaciones = inject(NotificacionService);
+  private readonly accionesPendientes = inject(AccionesPendientesService);
   private readonly router = inject(Router);
 
   constructor() {
@@ -38,12 +61,50 @@ export class AppComponent implements OnDestroy {
     // idempotente, así que navegar entre rutas no abre otra conexión; él mismo
     // sigue la sesión (arranca al autenticarse y se cierra al cerrar sesión).
     this.tiempoReal.iniciar();
+
+    // Feature 016, T6: la campana arranca y para con la sesión desde la shell,
+    // que es el único componente persistente. Si lo hiciera la campana, al
+    // quedar `oculta` el shell la desmontaría y su `detener()` devolvería el
+    // estado a `inactivo`, remontándola en un ciclo de peticiones.
+    effect(
+      () => {
+        const autenticado = this.autenticacion.estaAutenticado();
+        const estadoIdentidad = this.autenticacion.estadoIdentidad();
+        const debeIniciar = this.debeIniciarCampana();
+        untracked(() =>
+          this.sincronizarCampana(autenticado, estadoIdentidad, debeIniciar),
+        );
+      },
+      { allowSignalWrites: true },
+    );
+
+    // Feature 016, AC-27: el contador de acciones de «Pedidos» arranca y para
+    // con la sesión desde la shell, que es el único componente persistente.
+    // Comparte el hub y el agrupador con la campana, pero mantiene su propio
+    // GET y su propio estado: no abre una conexión nueva.
+    effect(
+      () => {
+        const autenticado = this.autenticacion.estaAutenticado();
+        const estadoIdentidad = this.autenticacion.estadoIdentidad();
+        const debeIniciar = this.debeIniciarAccionesPendientes();
+        untracked(() =>
+          this.sincronizarAccionesPendientes(
+            autenticado,
+            estadoIdentidad,
+            debeIniciar,
+          ),
+        );
+      },
+      { allowSignalWrites: true },
+    );
   }
 
   ngOnDestroy(): void {
     // Red de seguridad: si la shell se destruye con la sesión abierta, no
     // quedan conexión, temporizadores ni reintentos pendientes.
     this.tiempoReal.detener();
+    this.notificaciones.detener();
+    this.accionesPendientes.detener();
   }
 
   readonly titulo = 'CompuStock';
@@ -177,6 +238,92 @@ export class AppComponent implements OnDestroy {
     () => this.autenticacion.identidad()?.rol === 'Superadmin',
   );
 
+  /**
+   * URL actual como señal para el shell (Feature 016, T6). `Router.url` no es
+   * señal y la campana no se muestra en el portal `/control`; se sigue
+   * `NavigationEnd` y se parte de la URL vigente para el primer render.
+   */
+  private readonly urlActual = toSignal(
+    this.router.events.pipe(
+      filter((evento): evento is NavigationEnd => evento instanceof NavigationEnd),
+      map((evento) => evento.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** `true` si el portal de control está activo: la campana es del tenant. */
+  private readonly portalControl = computed(() =>
+    this.urlActual().startsWith('/control'),
+  );
+
+  /**
+   * `true` si la campana corresponde a este usuario y superficie (Feature 016,
+   * §10.1): los tres roles de negocio, nunca el Superadmin ni `/control`.
+   */
+  private readonly debeIniciarCampana = computed(
+    () =>
+      !this.portalControl() &&
+      rolPuedeVerTickets(this.autenticacion.identidad()?.rol ?? null),
+  );
+
+  /**
+   * `true` si la campana se pinta. Un 403 de capacidad `tickets` deja el
+   * servicio en `oculta` y la campana desaparece sin error visible (spec §10.3).
+   */
+  readonly mostrarCampana = computed(
+    () =>
+      this.debeIniciarCampana() && this.notificaciones.estado() !== 'oculta',
+  );
+
+  /**
+   * `true` si el contador de acciones corresponde a este usuario y superficie
+   * (Feature 016, AC-27): los tres roles de negocio, nunca el Superadmin ni
+   * `/control`. El servicio no consulta para el Superadmin.
+   */
+  private readonly debeIniciarAccionesPendientes = computed(
+    () => !this.portalControl() && this.puedeVerTickets(),
+  );
+
+  /**
+   * `true` si el badge de «Pedidos» se pinta: hay acciones y el `GET` no quedó
+   * oculto por un 401/403 de `tickets`. `0` no pinta badge (spec §10.4).
+   */
+  readonly mostrarBadgeAcciones = computed(
+    () =>
+      this.debeIniciarAccionesPendientes() &&
+      !this.accionesPendientes.oculto() &&
+      this.accionesPendientes.total() > 0,
+  );
+
+  /** Badge: `0` se oculta y desde 100 muestra `99+` (spec §10.4). */
+  readonly etiquetaBadgeAcciones = computed(() => {
+    const total = this.accionesPendientes.total();
+    return total > 99 ? '99+' : `${total}`;
+  });
+
+  /** «1 acción pendiente» / «N acciones pendientes» con el número real. */
+  readonly descripcionAccionesPendientes = computed(() => {
+    const total = this.accionesPendientes.total();
+    return total === 1 ? '1 acción pendiente' : `${total} acciones pendientes`;
+  });
+
+  /**
+   * Nombre accesible del enlace «Pedidos»: incluye el número real aunque el
+   * badge muestre `99+`; sin acciones queda solo el texto visible.
+   */
+  readonly etiquetaEnlacePedidos = computed(() =>
+    this.mostrarBadgeAcciones()
+      ? `Pedidos: ${this.descripcionAccionesPendientes()}`
+      : 'Pedidos',
+  );
+
+  /** Región `aria-live` que anuncia el cambio del contador (spec §10.4). */
+  readonly anuncioBadgeAcciones = computed(() =>
+    this.mostrarBadgeAcciones()
+      ? `Tienes ${this.descripcionAccionesPendientes()}`
+      : '',
+  );
+
   /** Inicial del nombre normalizada a mayúscula; `null` sin identidad resuelta. */
   readonly inicialNombre = computed(() => {
     const nombre = this.autenticacion.identidad()?.nombre?.trim();
@@ -197,6 +344,40 @@ export class AppComponent implements OnDestroy {
         return null;
     }
   });
+
+  /**
+   * Arranca la campana solo con sesión, identidad resuelta y superficie de
+   * negocio; la detiene al cerrar la sesión. `iniciar()` es idempotente y no
+   * abre una conexión propia: se engancha al hub de la 028 (spec §10.3).
+   */
+  private sincronizarCampana(
+    autenticado: boolean,
+    estadoIdentidad: EstadoIdentidad,
+    debeIniciar: boolean,
+  ): void {
+    if (autenticado && estadoIdentidad === 'disponible' && debeIniciar) {
+      this.notificaciones.iniciar();
+    } else if (!autenticado) {
+      this.notificaciones.detener();
+    }
+  }
+
+  /**
+   * Arranca el contador solo con sesión, identidad resuelta y superficie de
+   * negocio; lo detiene al cerrar la sesión. `iniciar()` es idempotente y no
+   * abre una conexión propia: se engancha al hub de la 028 (AC-27).
+   */
+  private sincronizarAccionesPendientes(
+    autenticado: boolean,
+    estadoIdentidad: EstadoIdentidad,
+    debeIniciar: boolean,
+  ): void {
+    if (autenticado && estadoIdentidad === 'disponible' && debeIniciar) {
+      this.accionesPendientes.iniciar();
+    } else if (!autenticado) {
+      this.accionesPendientes.detener();
+    }
+  }
 
   alternarSidebar(): void {
     this.sidebarAbierto.update((abierto) => !abierto);

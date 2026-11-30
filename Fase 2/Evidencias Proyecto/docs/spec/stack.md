@@ -164,26 +164,81 @@ quedó obsoleto y el cliente relee por los GET existentes. Norma desde la Featur
 - **Sin DDL ni dependencias.** No hay tablas, columnas, entidades ni migraciones: token
   **`026.1`**, **25** tablas en `control`, **22** por tenant y **21** entidades de dominio. Se
   reutilizan `redis==8.1.0` (cliente) y `redis:7.2-alpine` (servidor) de la 025; el frontend usa
-  APIs nativas.
+  APIs nativas. **Es el estado en el cierre de la 028**; la Feature 016 (§1.4) añade
+  `notificacion` y deja las cifras vigentes en **26/23**, **22** entidades y **`016.1`**. La
+  narrativa de esta sección no cambia.
+
+### 1.4 Notificaciones in-app (Feature 016)
+
+La campana de avisos personales es el registro persistente de los cambios de pedido que involucran
+a cada usuario; el SSE de la 028 sigue siendo la señal de invalidación. Norma desde la Feature 016:
+
+- **Entidad y tabla.** `Notificacion` es la **22.ª entidad de dominio**. La tabla `notificacion` se
+  crea en cada esquema tenant y, por paridad estructural del DDL canónico, en `control` (vacía,
+  sin datos operativos). Una fila por destinatario y mutación; no es una lista derivada.
+- **Columnas.** `notificacion_id` (PK identity), `institucion_id` (`VARCHAR(20)`, FK a
+  `institucion`; ancla de la FK compuesta), `usuario_id` (FK a `usuario`; destinatario),
+  `ticket_id`, `tipo` (`VARCHAR(40)` con `CHECK` de los nueve tipos del catálogo),
+  `actor_usuario_id` (FK a `usuario`, **NOT NULL**: toda acción tiene actor), `detalle`
+  (`VARCHAR(500)` nullable; motivo obligatorio en anulación/rechazo), `leida`
+  (`BOOLEAN NOT NULL DEFAULT FALSE`), `fecha_creacion` (`TIMESTAMP NOT NULL DEFAULT
+  CURRENT_TIMESTAMP`) y `fecha_lectura` (`TIMESTAMP` nullable).
+- **Restricciones.** FK compuesta `(institucion_id, ticket_id) → ticket (institucion_id,
+  ticket_id)` (destino ya único por la 008): un aviso no apunta a un pedido de otra institución.
+  `CHECK` del `tipo`; `CHECK` de `detalle` en anulación/rechazo; coherencia
+  `leida`/`fecha_lectura`; `fecha_lectura >= fecha_creacion`.
+- **Índices.** `(usuario_id, leida, fecha_creacion DESC, notificacion_id DESC)` para el contador
+  y la lista no leída; `(usuario_id, fecha_creacion DESC, notificacion_id DESC)` para la lista
+  paginada; `(institucion_id, ticket_id)` para el lado referenciante de la FK compuesta y las
+  lecturas por pedido.
+- **Aislamiento.** La tabla vive en el tenant; `institucion_id` se deriva del ticket; el listado y
+  el marcado filtran por `usuario_id` de la identidad. Un id de otro tenant no existe en el
+  esquema; no hay FK cross-schema. El Superadmin no tiene notificaciones.
+- **Versión y conteos.** El DDL pasa a **26 tablas en `control` / 23 por tenant**; el modelo a
+  **22 entidades de dominio**; el token objetivo a **`016.1`** (`VERSION_ESQUEMA_OBJETIVO`,
+  `01_esquema.sql`, `02_datos_semilla.sql`, `database/README.md` y los tests de instalación
+  limpia). La semilla deja la tabla vacía; no hay backfill de eventos anteriores.
+- **Sin migración.** La base se reconstruye con `down -v` + `up -d`; no hay script incremental ni
+  migración de datos.
+- **Sin dependencias nuevas.** Se usan los modelos, servicios y endpoints existentes; el frontend
+  usa `HttpClient` y el hub de la 028.
+- **Por qué una tabla propia y no derivar del historial.** El estado de lectura es por usuario, el
+  contador es una consulta y el aviso debe sobrevivir a la desconexión. `historial_transicion_ticket`
+  no registra «leída por este usuario», no cubre el desbloqueo por entrada manual (no escribe una
+  transición de estado) y sus destinatarios se reconstruirían a posteriori. Una tabla de leídas +
+  derivación seguiría necesitando tabla y añadiría dos fuentes que se desincronizan. La tabla es la
+  fuente única del aviso personal y la base de la campana.
+- **Contador de acciones y badge del menú (AC-27).** `GET /api/v1/tickets/acciones-pendientes`
+  devuelve `{total}` con los **tickets** que requieren una acción del usuario según la matriz de
+  `accion_pendiente`: Administrador `EnRevision` con `kanban`; Bodeguero `EnCurso` con stock, su sede
+  y `kanban`; Solicitante dueño `Cerrado` sin confirmar con `tickets`. Excluye `esperar_stock` y
+  `None`, no cuenta avisos ni no leídas y responde 200/401/403. El shell muestra el badge en
+  «Pedidos» (0 oculto, `99+`, `aria-label`/`aria-live`, expandida/colapsada) y lo refresca con el hub
+  y el agrupador de la 028, sin segunda conexión ni polling. La matriz queda en **77** y
+  `/openapi.json` en **79**.
+- **Narrativa de la 028.** No se reescribe: el SSE sigue siendo una señal de invalidación sin
+  persistencia; la 016 agrega el registro personal, el contador y la campana.
 
 ## 2. Estructura de Directorios (Definitiva)
 
 > **Nota de migración**: el código actual está en fase de migración a esta estructura, que es la normativa desde hoy (AGENTS.md describe la nueva estructura).
 
-> **Nota de vigencia — base consolidada (27/Nov/2026, enmienda 012 implementada):** `database/`
-> se mantiene en dos scripts puros. El estado **actual** del repo es `control` con **25
-> tablas** y **22 tablas de negocio** por tenant, token **`026.1`**, y `departamento_encargado`
-> ya **no existe**: la **enmienda funcional de la Feature 012** la retiró de `control` y de la
-> plantilla tenant, junto con sus 5 filas de semilla, su modelo, sus 3 operaciones y su vista.
-> La capacidad `gestion_organizacional` se conserva para sedes, departamentos y usuarios, y el
-> modelo sigue en **21 entidades de dominio**, ahora **sin tabla auxiliar**. **No hay
-> migraciones**: los cambios de esquema se resuelven recreando el volumen (`docker compose
-> down -v` + `up -d`), nunca actualizando in situ. La tabla `inventario` se retiró en la 026
-> (el saldo vigente es `stock_sede` y la auditoría es `movimiento_inventario`, cuyo destino es
-> `stock_sede_id` obligatorio). Las menciones a migraciones, constructores de tenants, a los
-> conteos anteriores (27/24, 26/23, 22/19 tablas), al «modelo de 12 entidades» y a
-> `departamento_encargado` como «única tabla auxiliar» que aparecen más abajo son
-> **históricas** de las features 008–026 y quedan superadas por esta nota.
+> **Nota de vigencia — base consolidada (actualizada 29/Nov/2026, Feature 016):** `database/`
+> se mantiene en dos scripts puros. El estado **vigente tras la Feature 016** es `control` con
+> **26 tablas** y **23 tablas de negocio** por tenant, token **`016.1`**, y
+> `departamento_encargado` ya **no existe**: la **enmienda funcional de la Feature 012** la retiró
+> de `control` y de la plantilla tenant, junto con sus 5 filas de semilla, su modelo, sus 3
+> operaciones y su vista. La capacidad `gestion_organizacional` se conserva para sedes,
+> departamentos y usuarios, y el modelo pasa a **22 entidades de dominio** (incluye
+> `Notificacion`), sin tabla auxiliar. En el cierre de la 028 eran 25/22, `026.1` y 21; la
+> diferencia es la tabla `notificacion` de la 016 (§1.4). **No hay migraciones**: los cambios de
+> esquema se resuelven recreando el volumen (`docker compose down -v` + `up -d`), nunca
+> actualizando in situ. La tabla `inventario` se retiró en la 026 (el saldo vigente es `stock_sede`
+> y la auditoría es `movimiento_inventario`, cuyo destino es `stock_sede_id` obligatorio). Las
+> menciones a migraciones, constructores de tenants, a los conteos anteriores (27/24, 22/19 y los
+> previos a la 016), al «modelo de 12 entidades» y a `departamento_encargado` como «única tabla
+> auxiliar» que aparecen más abajo son **históricas** de las features 008–028 y quedan superadas
+> por esta nota.
 
 Para lograr un proyecto verdaderamente modular, escalable y mantenible, la estructura de carpetas debe seguir principios de arquitectura limpia (Clean Architecture) en el backend y diseño guiado por el dominio (Domain-Driven Design - DDD) en el frontend.
 
@@ -992,7 +1047,7 @@ Frontend     obtenerTickets()     listaStock       AutenticacionService
 - APIs de terceros y de framework.
 - Sufijos estructurales de Angular (`Component`, `Service`, `Guard`, `Interceptor`, `Pipe`, `Routes`): se traduce el dominio, no el sufijo. Por eso `auth.service.ts` exporta `AutenticacionService`.
 
-**Los modelos de dominio (21 entidades) ya cumplen** la regla; por ejemplo: `Institucion`, `Departamento`, `Rol`, `Usuario`, `Categoria`, `Producto`, `Prioridad`, `EstadoTicket`, `Ticket`, `DetalleTicket`, `HistorialTransicionTicket`, `HistorialProducto`, `HistorialCategoria`, `Sede`, `StockSede`, `MovimientoInventario`, `Proveedor`, `OrdenCompra`, `DetalleOrdenCompra`, `FacturaCompra`, `OrdenCompraTicket`. `VersionEsquema` es la marca de versión, no una entidad. La tabla auxiliar `DepartamentoEncargado` se retiró con la enmienda 012 (implementada el 27/Nov/2026); el modelo queda sin tabla auxiliar.
+**Los modelos de dominio (22 entidades) ya cumplen** la regla; por ejemplo: `Institucion`, `Departamento`, `Rol`, `Usuario`, `Categoria`, `Producto`, `Prioridad`, `EstadoTicket`, `Ticket`, `DetalleTicket`, `HistorialTransicionTicket`, `HistorialProducto`, `HistorialCategoria`, `Sede`, `StockSede`, `MovimientoInventario`, `Proveedor`, `OrdenCompra`, `DetalleOrdenCompra`, `FacturaCompra`, `OrdenCompraTicket`, `Notificacion`. `VersionEsquema` es la marca de versión, no una entidad. La tabla auxiliar `DepartamentoEncargado` se retiró con la enmienda 012 (implementada el 27/Nov/2026); el modelo queda sin tabla auxiliar.
   *Nota: `MovimientoInventario` persiste como tipo de dato de auditoria (no como tabla operativa de entidad de dominio), referenciado por `stock_sede_id` y con la versión esquema `version_esquema` como catálogo global. La tabla `inventario` se retiró en la Feature 026.*
 
 **Los DTO de lectura también, y en las dos capas.** La Feature 002 agregó un par de

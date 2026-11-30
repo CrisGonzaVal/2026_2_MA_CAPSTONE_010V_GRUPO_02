@@ -1,0 +1,208 @@
+<div class="relative">
+  <button
+    #botonCampana
+    type="button"
+    (click)="alternar()"
+    class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+    [attr.aria-label]="etiquetaBoton()"
+    [attr.aria-expanded]="abierto()"
+    aria-controls="panel-notificaciones"
+    aria-haspopup="dialog"
+  >
+    <span aria-hidden="true" class="text-xl">🔔</span>
+    @if (noLeidas() > 0) {
+      <span
+        data-badge-no-leidas
+        class="absolute -right-1 -top-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-5 text-white shadow"
+        aria-hidden="true"
+      >{{ etiquetaBadge() }}</span>
+    }
+  </button>
+  <!-- Región viva: anuncia el contador sin que el badge (aria-hidden) lo repita. -->
+  <span class="sr-only" aria-live="polite">{{ anuncioContador() }}</span>
+</div>
+
+<!--
+  Panel en top layer con `showModal()` (D-9). El shell tiene
+  `overflow-hidden` + `contain:paint`: un desplegable hijo quedaría recortado; el
+  `<dialog>` modal escapa del recorte y aporta `Esc`, backdrop y foco atrapado.
+-->
+<dialog
+  #dialogo
+  id="panel-notificaciones"
+  aria-labelledby="panel-notificaciones-titulo"
+  (cancel)="alCancelar($event)"
+  (close)="alCerrarNativo()"
+  (click)="alClicFondo($event)"
+  (keydown)="alPresionarTecla($event)"
+  class="fixed inset-0 m-auto max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-md bg-transparent p-0 backdrop:bg-slate-900/40 sm:mb-auto sm:ml-auto sm:mr-6 sm:mt-20"
+>
+  <div class="flex max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3">
+      <div class="min-w-0">
+        <h2
+          id="panel-notificaciones-titulo"
+          class="truncate text-base font-bold text-slate-800"
+        >
+          Notificaciones
+        </h2>
+        <p class="text-xs text-slate-500">
+          {{ noLeidas() === 0 ? 'Sin novedades' : noLeidas() + ' sin leer' }}
+        </p>
+      </div>
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          data-marcar-todas
+          [disabled]="!puedeMarcarTodas()"
+          (click)="marcarTodas()"
+          class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent"
+        >
+          Marcar todas
+        </button>
+        <button
+          type="button"
+          data-cerrar
+          (click)="cerrar()"
+          aria-label="Cerrar notificaciones"
+          class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Pestañas (AC-16): conteos del servidor y filtrado local de la página. -->
+    <div
+      role="tablist"
+      aria-label="Filtros de notificaciones"
+      class="flex items-center gap-1 overflow-x-auto border-b border-slate-200 px-2"
+      (keydown)="alNavegarPestanas($event)"
+    >
+      @for (opcion of pestanas(); track opcion.id) {
+        <button
+          type="button"
+          role="tab"
+          [id]="'pestana-' + opcion.id"
+          [attr.aria-selected]="pestana() === opcion.id"
+          aria-controls="panel-notificaciones-lista"
+          [attr.tabindex]="pestana() === opcion.id ? 0 : -1"
+          (click)="seleccionarPestana(opcion.id)"
+          class="shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          [class.border-blue-600]="pestana() === opcion.id"
+          [class.text-blue-700]="pestana() === opcion.id"
+          [class.border-transparent]="pestana() !== opcion.id"
+          [class.text-slate-500]="pestana() !== opcion.id"
+        >
+          {{ opcion.etiqueta }}
+          <span
+            class="ml-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700"
+          >{{ opcion.conteo }}</span>
+        </button>
+      }
+    </div>
+
+    @if (enPausa()) {
+      <p class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-800">
+        Actualizaciones en pausa. Los avisos se pondrán al día al reconectar.
+      </p>
+    }
+
+    <div
+      #zonaLista
+      id="panel-notificaciones-lista"
+      role="tabpanel"
+      [attr.aria-labelledby]="etiquetaPanel()"
+      class="min-h-0 flex-1 overflow-y-auto"
+      [attr.aria-busy]="cargando()"
+    >
+      @if (error(); as mensajeError) {
+        <div
+          role="alert"
+          class="m-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-3 text-sm text-rose-800"
+        >
+          <p>{{ mensajeError }}</p>
+          <button
+            type="button"
+            (click)="reintentar()"
+            class="mt-2 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+          >
+            Reintentar
+          </button>
+        </div>
+      } @else if (cargando() && lista().length === 0) {
+        <p class="px-4 py-8 text-center text-sm text-slate-500">
+          Cargando notificaciones…
+        </p>
+      } @else {
+        @if (vacio()) {
+          <p class="px-4 py-10 text-center text-sm text-slate-500">
+            {{ mensajeVacio() }}
+          </p>
+        } @else {
+          <ul class="divide-y divide-slate-100">
+            @for (
+              notificacion of listaVisible();
+              track notificacion.notificacion_id;
+              let primero = $first
+            ) {
+              <li class="px-2 py-1">
+                <button
+                  type="button"
+                  (click)="alElegir(notificacion)"
+                  [attr.data-primer-item]="primero ? '' : null"
+                  [attr.aria-label]="etiquetaItem(notificacion)"
+                  class="flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  <span class="text-lg leading-6" aria-hidden="true">{{
+                    iconoTipo(notificacion.tipo)
+                  }}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="flex items-center gap-2">
+                      <span
+                        class="truncate text-sm text-slate-800"
+                        [class.font-semibold]="!notificacion.leida"
+                      >{{ notificacion.titulo }}</span>
+                      @if (!notificacion.leida) {
+                        <span
+                          class="h-2 w-2 shrink-0 rounded-full bg-blue-600"
+                          aria-hidden="true"
+                        ></span>
+                      }
+                    </span>
+                    <span class="mt-0.5 block text-xs leading-5 text-slate-600">{{
+                      notificacion.mensaje
+                    }}</span>
+                    <span class="mt-1 flex flex-wrap items-center gap-2">
+                      <span class="text-[11px] text-slate-500">{{
+                        fecha(notificacion.fecha_creacion)
+                      }}</span>
+                      @if (textoAccion(notificacion.accion_pendiente); as accion) {
+                        <span
+                          class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700"
+                        >{{ accion }}</span>
+                      }
+                    </span>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (hayMas()) {
+          <div class="px-4 py-3">
+            <button
+              type="button"
+              data-cargar-mas
+              (click)="cargarMas()"
+              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              Cargar más
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</dialog>

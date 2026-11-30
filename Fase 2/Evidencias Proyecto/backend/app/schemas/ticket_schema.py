@@ -219,6 +219,16 @@ class TicketRespuesta(BaseModel):
             "pasa a «Entregado» sin cambiar el estado canónico."
         ),
     )
+    #: Feature 016 (D-6/AC-12): acción vigente del usuario sobre el pedido.
+    #: Es derivada y aditiva: no cambia el estado, el stock ni la confirmación.
+    accion_pendiente: Optional[str] = Field(
+        default=None,
+        description=(
+            "Acción vigente del usuario sobre el pedido: `aprobar`, `retirar`, "
+            "`esperar_stock` o `confirmar_entrega`; `None` si no hay o si la "
+            "capacidad de la mutación (`kanban`/`tickets`) está apagada."
+        ),
+    )
     gestionado_por_bodeguero: Optional[GestorProcesoRespuesta] = Field(
         default=None,
         description=(
@@ -234,6 +244,25 @@ class TicketRespuesta(BaseModel):
         ),
     )
     detalles: List[DetalleTicketRespuesta] = []
+
+
+class AccionesPendientesRespuesta(BaseModel):
+    """Conteo de tickets accionables del usuario (Feature 016, enmienda AC-27).
+
+    Respuesta de `GET /api/v1/tickets/acciones-pendientes`. Es un contador de
+    **tickets**, no de notificaciones ni de avisos no leidos: reutiliza el
+    `accion_pendiente` del pedido (D-6/D-16) y no expone ids ni asuntos. No
+    incluye `esperar_stock` (estado neutro) ni `None`.
+    """
+
+    total: int = Field(
+        ge=0,
+        description=(
+            "Numero de tickets con `accion_pendiente` en `aprobar`, `retirar` o "
+            "`confirmar_entrega` para el usuario actual; excluye "
+            "`esperar_stock` y las notificaciones."
+        ),
+    )
 
 
 class AsignacionTicketRespuesta(BaseModel):

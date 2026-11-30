@@ -14,8 +14,8 @@ D-36 solo se acredita contra PostgreSQL 16 real:
   * `control.estado_ticket` conserva solo la fila `Anulado` tras la limpieza;
   * el aprovisionamiento de un tenant nuevo replica las cuatro filas, `Anulado`
     incluido (el catalogo de `control_service._ESTADOS_TICKET_TENANT`);
-  * la instalacion conserva 25 tablas en `control`, 22 por tenant y el token
-    `026.1` desde la enmienda 27/Nov/2026 de la 012.
+  * la instalacion conserva 26 tablas en `control`, 23 por tenant y el token
+    `016.1` desde la Feature 016.
 
 COMO ACTIVARLAS
     docker compose -f docker-compose.yml up -d db
@@ -262,19 +262,19 @@ def test_la_semilla_reenumera_los_tickets_y_conserva_los_cerrados_ac_50():
             assert _un_escalar(conexion, f'SELECT count(*) FROM "{esquema}".ticket') == 0
 
 
-def test_la_instalacion_conserva_25_y_22_tablas_y_el_token_026_1_ac_50():
-    """AC-50/AC-33: el retiro deja 25 tablas en control, 22 por tenant y `026.1`."""
+def test_la_instalacion_conserva_26_y_23_tablas_y_el_token_016_1_ac_50():
+    """AC-50/AC-33: la instalacion deja 26 tablas en control, 23 por tenant y `016.1`."""
     with _base_temporal() as conexion:
         _instalar(conexion)
 
-        assert len(_tablas_del_esquema(conexion, "control")) == 25
+        assert len(_tablas_del_esquema(conexion, "control")) == 26
         assert (
             _un_escalar(conexion, "SELECT version FROM control.version_esquema")
             == VERSION_ESQUEMA_OBJETIVO
         )
         for institucion_id in _instituciones(conexion):
             esquema = _esquema_de_institucion(institucion_id)
-            assert len(_tablas_del_esquema(conexion, esquema)) == 22, esquema
+            assert len(_tablas_del_esquema(conexion, esquema)) == 23, esquema
             assert (
                 _un_escalar(conexion, f'SELECT version FROM "{esquema}".version_esquema')
                 == VERSION_ESQUEMA_OBJETIVO

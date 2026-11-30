@@ -32,6 +32,7 @@ from app.models.control_canonico import (
 )
 from app.models.institucion import Departamento, Institucion
 from app.models.inventario import MovimientoInventario
+from app.models.notificacion import TIPOS_NOTIFICACION, Notificacion
 from app.models.producto import (
     Categoria,
     HistorialTransicionCategoria,
@@ -68,6 +69,7 @@ __all__ = [
     "InstitucionControl",
     "MapaUsuarioEsquema",
     "MovimientoInventario",
+    "Notificacion",
     "OrdenCompra",
     "OrdenCompraTicket",
     "Prioridad",
@@ -78,6 +80,7 @@ __all__ = [
     "Rol",
     "Sede",
     "StockSede",
+    "TIPOS_NOTIFICACION",
     "TIPOS_REGISTRO_MOTIVO",
     "Ticket",
     "Usuario",

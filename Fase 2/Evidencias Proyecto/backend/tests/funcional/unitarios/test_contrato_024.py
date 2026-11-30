@@ -5,8 +5,11 @@ de entrega del Solicitante (T22) sumaron **dos** operaciones v1 (73 -> 75; 75 ->
 entradas con `GET /` y `/health`), y el `PATCH /estado` de legado pasa a ser
 **solo** del Administrador. La enmienda 27/Nov/2026 de la 012 retira las tres
 operaciones de la tabla puente auxiliar y la Feature 028 (T5) suma el canal de
-tiempo real, de modo que el recuento vigente es: la matriz tiene **73**
-operaciones y `/openapi.json` publica **73** v1 y **75** entradas.
+tiempo real. La Feature 016 (T3) suma las tres operaciones de notificaciones in
+app (73 -> 76; 75 -> 78 entradas con `GET /` y `/health`) y la enmienda AC-27
+(T16) la de acciones pendientes (76 -> 77; 78 -> **79** entradas), de modo que el
+recuento vigente es: la matriz tiene **77** operaciones y `/openapi.json`
+publica **77** v1 y **79** entradas.
 """
 
 from app.core import capacidades, permisos
@@ -32,13 +35,13 @@ def _operaciones(esquema: dict):
                 yield ruta, metodo.lower(), operacion
 
 
-def test_openapi_publica_75_operaciones(cliente):
+def test_openapi_publica_79_operaciones(cliente):
     esquema = cliente.get("/openapi.json").json()
 
     rutas = list(_operaciones(esquema))
-    assert len(rutas) == 75
+    assert len(rutas) == 79
     negocio = [ruta for ruta, _, _ in rutas if ruta.startswith("/api/v1")]
-    assert len(negocio) == 73
+    assert len(negocio) == 77
     assert sorted(ruta for ruta, _, _ in rutas if not ruta.startswith("/api/v1")) == [
         "/",
         "/health",
@@ -60,8 +63,8 @@ def test_health_sigue_documentado_sin_security(cliente):
     assert "responses" in operacion
 
 
-def test_matriz_conserva_73_operaciones_y_ninguna_ruta_operativa():
-    assert len(permisos.MATRIZ_PERMISOS) == 73
+def test_matriz_conserva_77_operaciones_y_ninguna_ruta_operativa():
+    assert len(permisos.MATRIZ_PERMISOS) == 77
     assert not any(
         ruta in ("/metrics", "/ready")
         for _, ruta in permisos.MATRIZ_PERMISOS

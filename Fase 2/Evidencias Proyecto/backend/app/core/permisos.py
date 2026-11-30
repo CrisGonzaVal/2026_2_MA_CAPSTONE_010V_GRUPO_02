@@ -347,6 +347,19 @@ MATRIZ_PERMISOS: dict[tuple[str, str], frozenset[str]] = {
     # conexion con las capacidades del contexto y la marca `dashboard` usa la
     # capacidad ya existente.
     ("GET", "/api/v1/eventos/"): _LECTURA_NEGOCIO,
+    # Feature 016 (T3, spec §8.4): notificaciones in-app personales. Tres
+    # operaciones **aditivas** (matriz 73 -> 76): la campana personal y el
+    # marcado de lectura se conceden a los tres roles institucionales; el
+    # Superadmin no tiene campana y recibe 403 por esta matriz. El gating de la
+    # capacidad `tickets` se evalua despues.
+    ("GET", "/api/v1/notificaciones/"): _LECTURA_NEGOCIO,
+    ("PATCH", "/api/v1/notificaciones/{notificacion_id}"): _LECTURA_NEGOCIO,
+    ("PATCH", "/api/v1/notificaciones/leidas"): _LECTURA_NEGOCIO,
+    # Enmienda AC-27 (T16): contador de acciones pendientes del menu «Pedidos».
+    # Es una operacion **aditiva** (matriz 76 -> 77) para los tres roles
+    # institucionales; el Superadmin queda fuera (403). La capacidad asociada es
+    # `tickets` y el conjunto cerrado de la 012 no se amplia.
+    ("GET", "/api/v1/tickets/acciones-pendientes"): _LECTURA_NEGOCIO,
 }
 
 

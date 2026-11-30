@@ -24,7 +24,7 @@ from app.schemas.compra_schema import (
     RecepcionRespuesta,
     TicketDesbloqueadoRespuesta,
 )
-from app.services import evento_service, inventario_service
+from app.services import evento_service, inventario_service, notificacion_service
 from app.services.auth_service import IdentidadAutenticada
 
 from ._comun import (
@@ -72,6 +72,12 @@ def recepcionar_orden_compra(
     El producto **no** se exige activo: si se desactivo despues de la emision,
     la mercaderia ya fue despachada y debe auditarse (DT-11). La excepcion no se
     extiende al endpoint generico de movimientos, que conserva su 409.
+
+    Feature 016 (T9, AC-9/AC-10): los pedidos que pasan a cubiertos generan
+    `pedido_desbloqueado` para sus dueños Solicitantes en esta **misma
+    transaccion**, antes de `_confirmar`; el Bodeguero actor y los demas
+    Bodegueros no reciben (§5 regla 6). La publicacion de la 028 sigue despues
+    del `commit`.
     """
     if permisos.nombre_rol_de(identidad) != permisos.RolConocido.BODEGUERO.value:
         raise HTTPException(
@@ -214,6 +220,19 @@ def recepcionar_orden_compra(
                 TicketDesbloqueadoRespuesta(
                     ticket_id=ticket_id, asunto=ticket.asunto
                 )
+            )
+        # Feature 016 (T9, AC-9/AC-10): una fila por `(pedido, dueño)` para los
+        # pedidos desbloqueados, en la misma transaccion y antes de `_confirmar`.
+        # Sin actor (invocacion directa sin identidad) no se crean filas (TD-3).
+        if actor_id is not None:
+            notificacion_service.crear_desbloqueos(
+                db_tenant,
+                [
+                    tickets[ticket_id]
+                    for ticket_id in desbloqueados_ids
+                    if ticket_id in tickets
+                ],
+                actor_id,
             )
         db_tenant.flush()
 

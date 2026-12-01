@@ -150,7 +150,7 @@ export class ListaOrdenesComponent implements OnInit {
       case 'Borrador':
         return `${base} bg-slate-100 text-slate-700`;
       case 'Emitida':
-        return `${base} bg-blue-100 text-blue-800`;
+        return `${base} bg-[#1a5296]/10 text-[#1a5296]`;
       case 'Facturada':
         return `${base} bg-amber-100 text-amber-800`;
       case 'Recibida':

@@ -449,6 +449,42 @@ describe('TicketDetalleComponent', () => {
       expect(textoRaiz()).toContain('Stock disponible — Listo para el retiro');
     });
 
+    it('pinta stock disponible y entrega con claves semánticas (029, T8)', () => {
+      const detalle = crearDetalle();
+      detalle.stock_disponible = true;
+      detalle.entrega_confirmada = true;
+      detalle.entrega_confirmada_en = '2026-11-25T12:00:00';
+      responderCarga(detalle);
+
+      const exito = raiz.querySelector('app-icono[data-icono="exito"]');
+      const entregado = raiz.querySelector('app-icono[data-icono="entregado"]');
+      expect(exito).not.toBeNull();
+      expect(entregado).not.toBeNull();
+      expect(
+        (exito!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+          '--ng-icon__size',
+        ),
+      ).toBe('16px');
+      expect(
+        (entregado!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+          '--ng-icon__size',
+        ),
+      ).toBe('16px');
+      expect(textoPagina()).toContain('Stock disponible — Listo para el retiro');
+      expect(textoPagina()).toContain('Entregado el');
+    });
+
+    it('conserva «Volver al tablero» con la clave volver (029, T8)', () => {
+      responderCarga();
+
+      const volver = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('a')).find(
+        (enlace) => (enlace.textContent ?? '').includes('Volver al tablero'),
+      );
+      expect(volver).toBeDefined();
+      expect(volver!.getAttribute('href')).toBe('/tickets');
+      expect(volver!.querySelector('app-icono[data-icono="volver"]')).not.toBeNull();
+    });
+
     it('AC-11: sin stock disponible no muestra el aviso', () => {
       responderCarga(crearDetalle());
 
@@ -1214,6 +1250,37 @@ describe('TicketDetalleComponent', () => {
   // ---------------------------------------------------------------------------
 
   describe('edición en EnRevision', () => {
+    it('pinta Cerrar y Quitar ítem con la clave cerrar en la edición (029, T8)', () => {
+      responderCarga(crearDetalle(1));
+      boton('Editar')!.click();
+      fixture.detectChanges();
+
+      const dialogo = dialogoEdicion();
+      const cerrar = dialogo.querySelector<HTMLButtonElement>(
+        'button[aria-label="Cerrar"]',
+      );
+      const quitar = dialogo.querySelector<HTMLButtonElement>(
+        'button[aria-label="Quitar ítem"]',
+      );
+
+      expect(cerrar).not.toBeNull();
+      expect(quitar).not.toBeNull();
+      for (const control of [cerrar!, quitar!]) {
+        expect(control.textContent?.trim()).toBe('');
+        expect(control.classList.contains('inline-flex')).toBeTrue();
+        expect(control.classList.contains('items-center')).toBeTrue();
+        expect(control.classList.contains('justify-center')).toBeTrue();
+        expect(control.classList.contains('text-xl')).toBeFalse();
+        expect(control.classList.contains('leading-none')).toBeFalse();
+        expect(control.querySelector('app-icono[data-icono="cerrar"]')).not.toBeNull();
+        expect(
+          (control.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+            '--ng-icon__size',
+          ),
+        ).toBe('20px');
+      }
+    });
+
     it('abre el formulario precargado y envía PUT con la cabecera y los ítems completos', () => {
       responderCarga(crearDetalle(1));
 

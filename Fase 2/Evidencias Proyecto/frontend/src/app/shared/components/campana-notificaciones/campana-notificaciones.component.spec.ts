@@ -216,6 +216,9 @@ describe('CampanaNotificacionesComponent (016, T6)', () => {
       expect(botonCampana().getAttribute('aria-label')).toContain('2');
       expect(botonCampana().getAttribute('aria-expanded')).toBe('false');
       expect(botonCampana().getAttribute('aria-controls')).toBe('panel-notificaciones');
+      expect(
+        botonCampana().querySelector('app-icono[data-icono="campana"]'),
+      ).not.toBeNull();
 
       const region = compilado.querySelector('[aria-live="polite"]');
       expect(region).not.toBeNull();
@@ -302,7 +305,14 @@ describe('CampanaNotificacionesComponent (016, T6)', () => {
       await montar();
       abrirPanel();
 
-      (dialogo().querySelector('[data-cerrar]') as HTMLButtonElement).click();
+      const cerrar = dialogo().querySelector('[data-cerrar]') as HTMLButtonElement;
+      expect(cerrar.querySelector('app-icono[data-icono="cerrar"]')).not.toBeNull();
+      expect(cerrar.textContent?.trim()).toBe('');
+      expect(cerrar.classList.contains('inline-flex')).toBeTrue();
+      expect(cerrar.classList.contains('items-center')).toBeTrue();
+      expect(cerrar.classList.contains('justify-center')).toBeTrue();
+
+      cerrar.click();
       fixture!.detectChanges();
 
       expect(dialogo().open).toBeFalse();
@@ -323,12 +333,12 @@ describe('CampanaNotificacionesComponent (016, T6)', () => {
       expect(noLeida.textContent).toContain('Nuevo pedido por aprobar');
       expect(noLeida.textContent).toContain('La Solicitante Ana creó el pedido #12');
       expect(noLeida.textContent).toContain('hace 5 min');
-      expect(noLeida.textContent).toContain('🆕');
+      expect(noLeida.querySelector('app-icono[data-icono="nuevo"]')).not.toBeNull();
       expect(noLeida.textContent).toContain('Pendiente de tu aprobación');
 
       const leida = lista[1];
       expect(leida.textContent).toContain('Entrega confirmada');
-      expect(leida.textContent).toContain('🤝');
+      expect(leida.querySelector('app-icono[data-icono="confirmado"]')).not.toBeNull();
       expect(leida.textContent).not.toContain('Pendiente de tu aprobación');
     });
 
@@ -342,11 +352,11 @@ describe('CampanaNotificacionesComponent (016, T6)', () => {
       expect(
         noLeida.querySelector('.font-semibold'),
       ).not.toBeNull();
-      expect(noLeida.querySelector('.bg-blue-600')).not.toBeNull();
+      expect(noLeida.querySelector('[class*="bg-[#1a5296]"]')).not.toBeNull();
 
       expect(leida.getAttribute('aria-label')).not.toContain('no leída');
       expect(leida.querySelector('.font-semibold')).toBeNull();
-      expect(leida.querySelector('.bg-blue-600')).toBeNull();
+      expect(leida.querySelector('[class*="bg-[#1a5296]"]')).toBeNull();
     });
 
     it('muestra el estado vacío', async () => {
@@ -738,7 +748,7 @@ describe('CampanaNotificacionesComponent (016, T6)', () => {
       const [noLeida] = items();
       expect(noLeida.getAttribute('aria-label')).toContain('no leída');
       expect(noLeida.querySelector('.font-semibold')).not.toBeNull();
-      expect(noLeida.querySelector('.bg-blue-600')).not.toBeNull();
+      expect(noLeida.querySelector('[class*="bg-[#1a5296]"]')).not.toBeNull();
       expect(noLeida.querySelector('.text-slate-800')).not.toBeNull();
       expect(noLeida.querySelector('.text-slate-400')).toBeNull();
 

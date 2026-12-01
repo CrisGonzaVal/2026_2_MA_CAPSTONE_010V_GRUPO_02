@@ -19,6 +19,8 @@
     "@angular/platform-browser-dynamic": "^18.2.0",
     "@angular/router": "^18.2.0",
     "@clerk/clerk-js": "^6.39.0",
+    "@ng-icons/core": "31.4.0",
+    "@ng-icons/lucide": "31.4.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.14.10"

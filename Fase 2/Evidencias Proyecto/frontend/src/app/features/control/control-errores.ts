@@ -11,7 +11,7 @@ const MENSAJES_CONTROL: MensajesDeErrorHttp = {
   404: 'La institución o el Administrador indicado no existe.',
   409: 'La operación entra en conflicto con el estado actual: por ejemplo, la baja del último Administrador activo o una invitación ya aceptada.',
   422: 'Los datos o el motivo enviados no son válidos: revisa el catálogo, el texto de «Otro» y el límite de 500 caracteres.',
-  503: 'El servicio de identidad o una confirmación local no está disponible. Reintenta la operación; el motivo se completa sin repetir el cambio.',
+  503: 'El servicio de identidad no está disponible. Reintenta la operación; el motivo se completa sin repetir el cambio.',
   predeterminado: (estado) => `No se pudo completar la operación (HTTP ${estado}).`,
 };
 

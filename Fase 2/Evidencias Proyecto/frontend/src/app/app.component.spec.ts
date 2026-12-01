@@ -186,7 +186,7 @@ describe('AppComponent', () => {
 
   it('debe exponer el titulo del sistema', () => {
     const fixture = TestBed.createComponent(AppComponent);
-    expect(fixture.componentInstance.titulo).toEqual('CompuStock');
+    expect(fixture.componentInstance.titulo).toEqual('CompuStock ERP');
   });
 
   it('debe renderizar el encabezado principal', () => {
@@ -531,11 +531,9 @@ describe('AppComponent', () => {
 
       expect(textoDe(compilado)).not.toContain('Sede:');
       expect(textoDe(compilado)).not.toContain('Departamento:');
+      expect(compilado.querySelector('[data-testid="contexto-sede"]')).toBeNull();
       expect(
-        compilado.querySelector('[aria-label="Sede del usuario"]'),
-      ).toBeNull();
-      expect(
-        compilado.querySelector('[aria-label="Departamento del usuario"]'),
+        compilado.querySelector('[data-testid="contexto-departamento"]'),
       ).toBeNull();
     });
 
@@ -554,6 +552,16 @@ describe('AppComponent', () => {
       expect(fixture.componentInstance.contextoDepartamento()).toBeNull();
       expect(texto).toContain('Sede: Sede Maipú');
       expect(texto).not.toContain('Departamento:');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="contexto-sede"]',
+        ),
+      ).not.toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="contexto-departamento"]',
+        ),
+      ).toBeNull();
     });
 
     it('el Bodeguero sin sede muestra el badge con guion', () => {
@@ -587,6 +595,13 @@ describe('AppComponent', () => {
       expect(fixture.componentInstance.contextoDepartamento()).toEqual('Biblioteca');
       expect(texto).toContain('Sede: Sede Maipú');
       expect(texto).toContain('Departamento: Biblioteca');
+      const compilado = fixture.nativeElement as HTMLElement;
+      expect(
+        compilado.querySelector('[data-testid="contexto-sede"]'),
+      ).not.toBeNull();
+      expect(
+        compilado.querySelector('[data-testid="contexto-departamento"]'),
+      ).not.toBeNull();
     });
 
     it('el Solicitante sin asignaciones muestra ambos badges con guion', () => {
@@ -614,9 +629,9 @@ describe('AppComponent', () => {
       });
       const compilado = crearYRenderizar();
 
-      expect(compilado.querySelector('[aria-label="Sede del usuario"]')).toBeNull();
+      expect(compilado.querySelector('[data-testid="contexto-sede"]')).toBeNull();
       expect(
-        compilado.querySelector('[aria-label="Departamento del usuario"]'),
+        compilado.querySelector('[data-testid="contexto-departamento"]'),
       ).toBeNull();
     });
 
@@ -1044,6 +1059,274 @@ describe('AppComponent', () => {
       expect(notificacionesFalso.iniciar).toHaveBeenCalledTimes(1);
       expect(accionesPendientesFalso.iniciar).toHaveBeenCalledTimes(1);
       expect(compilado.querySelector('app-campana-notificaciones')).not.toBeNull();
+    });
+  });
+
+  /**
+   * Feature 029, T3: marca oficial en el sidebar, navegación con claves
+   * semánticas y cierre de sesión con `app-icono`. La píldora SaaS y el rol de
+   * la cabecera siguen intactos hasta T4.
+   */
+  describe('marca e iconos del sidebar (029, T3)', () => {
+    function montar(abierto: boolean): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+    } {
+      const fixture = TestBed.createComponent(AppComponent);
+      if (!abierto) {
+        fixture.componentInstance.alternarSidebar();
+      }
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      return { fixture, compilado: fixture.nativeElement as HTMLElement };
+    }
+
+    function marca(compilado: HTMLElement, variante: string): HTMLElement | null {
+      return compilado.querySelector(`app-marca[data-variante="${variante}"]`);
+    }
+
+    function altDe(compilado: HTMLElement, variante: string): string | null {
+      return marca(compilado, variante)?.querySelector('img')?.getAttribute('alt') ?? null;
+    }
+
+    it('muestra el isotipo en ambos estados y el wordmark solo expandido', () => {
+      const expandido = montar(true).compilado;
+      expect(marca(expandido, 'isotipo')).not.toBeNull();
+      expect(marca(expandido, 'logotipo-negativo')).not.toBeNull();
+
+      const colapsado = montar(false).compilado;
+      expect(marca(colapsado, 'isotipo')).not.toBeNull();
+      expect(marca(colapsado, 'logotipo-negativo')).toBeNull();
+    });
+
+    it('deja el isotipo sobre el fondo del sidebar, sin contenedor blanco (029, ajuste)', () => {
+      const compilado = montar(true).compilado;
+      const isotipo = marca(compilado, 'isotipo');
+      const contenedor = isotipo?.parentElement as HTMLElement;
+
+      expect(isotipo).not.toBeNull();
+      expect(contenedor).not.toBeNull();
+      expect(contenedor.classList.contains('bg-white')).toBeFalse();
+      expect(contenedor.classList.contains('shadow')).toBeFalse();
+      expect(contenedor.classList.contains('p-1')).toBeFalse();
+      expect(contenedor.classList.contains('h-9')).toBeTrue();
+      expect(contenedor.classList.contains('w-9')).toBeTrue();
+      expect(contenedor.classList.contains('rounded-lg')).toBeTrue();
+      expect(isotipo!.classList.contains('h-full')).toBeTrue();
+    });
+
+    it('expone un solo nombre accesible según el estado del sidebar', () => {
+      const expandido = montar(true).compilado;
+      expect(altDe(expandido, 'isotipo')).toBe('');
+      expect(altDe(expandido, 'logotipo-negativo')).toBe('CompuStock ERP');
+
+      const colapsado = montar(false).compilado;
+      expect(altDe(colapsado, 'isotipo')).toBe('CompuStock ERP');
+    });
+
+    it('pinta el toggle con la clave menu y conserva su aria-label', () => {
+      const compilado = montar(true).compilado;
+      const toggle = compilado.querySelector<HTMLButtonElement>(
+        'button[aria-label="Mostrar u ocultar el menu lateral"]',
+      );
+
+      expect(toggle).not.toBeNull();
+      expect(toggle!.querySelector('app-icono[data-icono="menu"]')).not.toBeNull();
+      expect(toggle!.textContent?.trim()).toBe('');
+      expect(toggle!.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('migra la navegación a claves semánticas según el rol', () => {
+      const administrador = montar(true).compilado;
+      const nav = administrador.querySelector('nav[aria-label="Navegacion principal"]');
+
+      expect(nav).not.toBeNull();
+      for (const clave of [
+        'panel',
+        'inventario',
+        'compras',
+        'ordenes',
+        'pedidos',
+        'administracion',
+      ]) {
+        expect(nav!.querySelector(`app-icono[data-icono="${clave}"]`))
+          .withContext(`Administrador: ${clave}`)
+          .not.toBeNull();
+      }
+      expect(nav!.querySelector('app-icono[data-icono="recepcion"]')).toBeNull();
+
+      autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol: 'Bodeguero' });
+      const bodeguero = montar(true).compilado;
+      expect(
+        bodeguero
+          .querySelector('nav[aria-label="Navegacion principal"]')!
+          .querySelector('app-icono[data-icono="recepcion"]'),
+      ).not.toBeNull();
+    });
+
+    it('pinta el Dashboard SaaS y las instituciones del Superadmin', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      const nav = montar(true).compilado.querySelector(
+        'nav[aria-label="Navegacion principal"]',
+      );
+
+      expect(nav!.querySelector('app-icono[data-icono="panel"]')).not.toBeNull();
+      expect(nav!.querySelector('app-icono[data-icono="instituciones"]')).not.toBeNull();
+    });
+
+    it('pinta el cierre de sesión con la clave salir', () => {
+      const compilado = montar(true).compilado;
+      const cerrar = compilado.querySelector('button[aria-label="Cerrar sesión"]');
+
+      expect(cerrar).not.toBeNull();
+      expect(cerrar!.querySelector('app-icono[data-icono="salir"]')).not.toBeNull();
+    });
+
+    it('no deja emojis usados como icono en el sidebar', () => {
+      const aside = montar(true).compilado.querySelector('aside') as HTMLElement;
+
+      expect(aside.textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+    });
+  });
+
+  /**
+   * Feature 029, T4: la cabecera pierde la píldora SaaS y el rol; la identidad
+   * personal completa (nombre, correo y rol) vive en el sidebar expandido.
+   */
+  describe('shell sin píldora y rol en la identidad (029, T4)', () => {
+    function montar(abierto: boolean): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+    } {
+      const fixture = TestBed.createComponent(AppComponent);
+      if (!abierto) {
+        fixture.componentInstance.alternarSidebar();
+      }
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      return { fixture, compilado: fixture.nativeElement as HTMLElement };
+    }
+
+    function identidad(compilado: HTMLElement): HTMLElement | null {
+      return compilado.querySelector('[data-testid="identidad-sidebar"]');
+    }
+
+    function textoVisible(elemento: HTMLElement): string {
+      const copia = elemento.cloneNode(true) as HTMLElement;
+      copia.querySelectorAll('.sr-only').forEach((nodo) => nodo.remove());
+      return (copia.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    it('retira la píldora SaaS del DOM', () => {
+      const compilado = montar(true).compilado;
+
+      expect(compilado.textContent ?? '').not.toContain('SaaS Multi-tenant Activo');
+    });
+
+    it('retira el rol de la cabecera y conserva el h1', () => {
+      const header = montar(true).compilado.querySelector('header');
+
+      expect(header).not.toBeNull();
+      expect(header!.textContent ?? '').not.toContain('Rol:');
+      expect(header!.textContent).toContain('Sistema de Gestión de Insumos');
+    });
+
+    it('muestra nombre, correo y rol en ese orden en la identidad expandida', () => {
+      const bloque = identidad(montar(true).compilado);
+
+      expect(bloque).not.toBeNull();
+      const texto = (bloque!.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const indiceNombre = texto.indexOf('Camila Fernandez');
+      const indiceCorreo = texto.indexOf('camila.fernandez@losalpes.cl');
+      const indiceRol = texto.indexOf('Administrador');
+
+      expect(indiceNombre).toBe(0);
+      expect(indiceCorreo).toBeGreaterThan(indiceNombre);
+      expect(indiceRol).toBeGreaterThan(indiceCorreo);
+
+      // «Rol:» queda solo para lectores de pantalla; el texto visible es el valor.
+      const etiquetaOculta = bloque!.querySelector('.sr-only');
+      const parrafoRol = etiquetaOculta?.parentElement as HTMLElement;
+      const visible = parrafoRol.cloneNode(true) as HTMLElement;
+      visible.querySelectorAll('.sr-only').forEach((nodo) => nodo.remove());
+
+      expect(etiquetaOculta?.textContent?.trim()).toBe('Rol:');
+      expect(visible.textContent?.replace(/\s+/g, ' ').trim()).toBe('Administrador');
+    });
+
+    it('no muestra el bloque de identidad con el sidebar colapsado', () => {
+      const compilado = montar(false).compilado;
+
+      expect(identidad(compilado)).toBeNull();
+      expect(compilado.textContent ?? '').not.toContain(
+        'camila.fernandez@losalpes.cl',
+      );
+    });
+
+    it('conserva los badges institucionales y organizacionales en la cabecera', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Solicitante',
+        sede: SEDE,
+        departamento: DEPARTAMENTO,
+      });
+      const header = montar(true).compilado.querySelector('header');
+
+      const badgeInstitucion = header!.querySelector<HTMLElement>(
+        '[data-testid="contexto-institucional"]',
+      );
+      expect(badgeInstitucion).not.toBeNull();
+
+      // Los prefijos solo existen para lectores de pantalla; visible es el valor
+      // y no hay `aria-label` que sobrescriba el contenido.
+      expect(badgeInstitucion!.getAttribute('aria-label')).toBeNull();
+      expect(badgeInstitucion!.querySelector('.sr-only')?.textContent?.trim()).toBe(
+        'Institución:',
+      );
+      expect(textoVisible(badgeInstitucion!)).toBe('Los Alpes');
+      expect(badgeInstitucion!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Institución: Los Alpes',
+      );
+
+      const badgeSede = header!.querySelector<HTMLElement>(
+        '[data-testid="contexto-sede"]',
+      );
+      expect(badgeSede).not.toBeNull();
+      expect(badgeSede!.getAttribute('aria-label')).toBeNull();
+      expect(badgeSede!.querySelector('.sr-only')?.textContent?.trim()).toBe('Sede:');
+      expect(textoVisible(badgeSede!)).toBe('Sede Maipú');
+      expect(badgeSede!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Sede: Sede Maipú',
+      );
+
+      const badgeDepartamento = header!.querySelector<HTMLElement>(
+        '[data-testid="contexto-departamento"]',
+      );
+      expect(badgeDepartamento).not.toBeNull();
+      expect(badgeDepartamento!.getAttribute('aria-label')).toBeNull();
+      expect(
+        badgeDepartamento!.querySelector('.sr-only')?.textContent?.trim(),
+      ).toBe('Departamento:');
+      expect(textoVisible(badgeDepartamento!)).toBe('Biblioteca');
+      expect(badgeDepartamento!.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Departamento: Biblioteca',
+      );
+    });
+
+    it('conserva la campana como último hijo de header div.justify-end', () => {
+      const header = montar(true).compilado.querySelector('header');
+      const contenedor = header!.querySelector<HTMLElement>('div.justify-end');
+
+      expect(contenedor).not.toBeNull();
+      expect(contenedor!.lastElementChild?.tagName).toBe(
+        'APP-CAMPANA-NOTIFICACIONES',
+      );
     });
   });
 });

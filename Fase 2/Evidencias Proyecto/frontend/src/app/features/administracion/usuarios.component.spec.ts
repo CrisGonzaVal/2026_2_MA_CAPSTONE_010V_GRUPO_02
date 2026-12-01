@@ -1091,7 +1091,7 @@ describe('UsuariosComponent', () => {
       montar([usuario({ usuario_id: 3, estado_invitacion: 'expirada', activo: false })]);
 
       expect(botonEn(0, 'reenviar')).toBeFalsy();
-      expect(textoDe(0)).toContain('Reactívalo primero');
+      expect(textoDe(0)).toContain('Reactívala primero');
     });
 
     it('AC-6: reenvía con POST sin cuerpo y muestra la URL solo en esa respuesta', async () => {

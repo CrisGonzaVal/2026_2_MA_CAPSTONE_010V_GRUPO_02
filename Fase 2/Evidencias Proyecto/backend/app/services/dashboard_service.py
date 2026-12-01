@@ -315,7 +315,7 @@ def _dashboard_global(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "No fue posible completar la lectura global: un tenant requerido "
+                "No fue posible completar la lectura global: una institucion requerida "
                 "no esta disponible o no esta en la version objetivo."
             ),
         ) from exc

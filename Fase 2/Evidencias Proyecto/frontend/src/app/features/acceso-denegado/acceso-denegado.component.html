@@ -4,13 +4,13 @@
   aria-labelledby="titulo-acceso-denegado"
 >
   <div
-    class="flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-2xl text-rose-600"
+    class="flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 text-rose-600"
     aria-hidden="true"
   >
-    🔒
+    <app-icono nombre="candado" [tamano]="28" />
   </div>
 
-  <h1 id="titulo-acceso-denegado" class="text-2xl font-bold text-slate-800">
+  <h1 id="titulo-acceso-denegado" class="text-2xl font-bold text-slate-900">
     Acceso denegado
   </h1>
 
@@ -20,9 +20,9 @@
 
   <a
     routerLink="/dashboard"
-    class="mt-2 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+    class="mt-2 inline-flex items-center gap-2 rounded-lg bg-[#1a5296] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
   >
-    <span aria-hidden="true">↩</span>
+    <app-icono nombre="volver" [tamano]="16" />
     Volver al dashboard
   </a>
 </section>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" fill="none">
+  <defs>
+    <!-- Brightened gradient for dark backgrounds -->
+    <linearGradient id="grad-bright-neg" x1="25" y1="185" x2="195" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2d6bc4"/>
+      <stop offset="48%" stop-color="#1da0cf"/>
+      <stop offset="100%" stop-color="#1ae0e3"/>
+    </linearGradient>
+    <!-- Shaded 3D bevel gradient for dark backgrounds -->
+    <linearGradient id="grad-dark-neg" x1="25" y1="185" x2="195" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1f4e96"/>
+      <stop offset="50%" stop-color="#167aa3"/>
+      <stop offset="100%" stop-color="#11b2b8"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M110 10 L196.6 60 L177.5 71 L110 32 L42.5 71 L23.4 60 Z" fill="url(#grad-bright-neg)"/>
+  <path d="M23.4 67 L62 89.3 L62 108.3 L23.4 86 Z" fill="url(#grad-dark-neg)"/>
+  <path d="M62 89.3 L110 61.6 L110 73 L62 100.7 Z" fill="url(#grad-dark-neg)"/>
+  <path d="M58 80.5 L110 50.5 L155 76.5 L136 87.5 L110 72.5 L77 91.5 Z" fill="url(#grad-bright-neg)"/>
+  <path d="M196.6 67 L196.6 87 L139 120.2 L139 100.2 Z" fill="url(#grad-bright-neg)"/>
+  <path d="M23.4 94 L82 127.8 L82 146.8 L23.4 113 Z" fill="url(#grad-dark-neg)"/>
+  <path d="M23.4 113 L106 160.7 L106 181.7 L23.4 134 Z" fill="url(#grad-bright-neg)"/>
+  <path d="M23.4 141.5 L106 189.2 L106 207.7 L23.4 160 Z" fill="url(#grad-bright-neg)"/>
+  <path d="M196.6 95 L196.6 115 L140 147.7 L140 127.7 Z" fill="url(#grad-dark-neg)"/>
+  <path d="M196.6 115 L196.6 160 L114 207.7 L114 186.7 L177.5 150 L177.5 126 Z" fill="url(#grad-bright-neg)"/>
+
+  <circle cx="110" cy="110" r="11.2" fill="url(#grad-bright-neg)"/>
+  <line x1="110" y1="110" x2="77" y2="91" stroke="url(#grad-bright-neg)" stroke-width="4" stroke-linecap="butt"/>
+  <line x1="110" y1="110" x2="143" y2="91" stroke="url(#grad-bright-neg)" stroke-width="4" stroke-linecap="butt"/>
+  <line x1="110" y1="110" x2="77" y2="129" stroke="url(#grad-bright-neg)" stroke-width="4" stroke-linecap="butt"/>
+  <line x1="110" y1="110" x2="143" y2="129" stroke="url(#grad-bright-neg)" stroke-width="4" stroke-linecap="butt"/>
+</svg>

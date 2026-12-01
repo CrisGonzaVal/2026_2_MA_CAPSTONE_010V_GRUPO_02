@@ -219,6 +219,45 @@ a cada usuario; el SSE de la 028 sigue siendo la señal de invalidación. Norma 
 - **Narrativa de la 028.** No se reescribe: el SSE sigue siendo una señal de invalidación sin
   persistencia; la 016 agrega el registro personal, el contador y la campana.
 
+### 1.5 Marca e iconografía (Feature 029)
+
+La identidad visual del frontend se resuelve con **dos catálogos y dos wrappers**: ningún componente
+de las features importa la librería de iconos ni escribe rutas de assets. Norma desde la Feature 029,
+**«iconos y marca solo vía catálogo + wrapper»**:
+
+- **Dependencia única.** `@ng-icons/core@31.4.0` (MIT) + `@ng-icons/lucide@31.4.0` (ISC), versiones
+  **exactas** (`--save-exact`); su única transitiva es `tslib`, ya presente. La v36 de `@ng-icons`
+  exige Angular ≥22 y el proyecto está en Angular 18.2.14, por eso se fija la 31.4.0. **Nota
+  histórica:** `@lucide/angular@1.84.0` se descartó porque su plantilla usa `track … ?? $index` y el
+  compilador de Angular 18.2.14 genera un temporal fuera de alcance (`ReferenceError: tmp_4_0`); no
+  se instala `lucide-angular` ni Material.
+- **Catálogo de iconos.** `shared/config/iconos.ts` es el **único archivo** que importa
+  `@ng-icons/core` y `@ng-icons/lucide`. Exporta `ICONOS` (mapa cerrado de **33 claves semánticas**,
+  `as const satisfies Parameters<typeof provideIcons>[0]`), `NombreIcono = keyof typeof ICONOS` y
+  reexporta `NgIcon` y `provideIcons`. Dos claves pueden compartir definición (`retirar`/`retirado` →
+  `lucidePackage`; `confirmar`/`exito`/`aprobado` → `lucideCircleCheck`) sin colapsar el significado.
+- **Wrapper `app-icono`.** `shared/components/icono/icono.component.ts`, standalone y `OnPush`:
+  `nombre: NombreIcono` obligatorio, `tamano` (20 por defecto) y `grosor` (2 por defecto); host
+  `inline-flex shrink-0` con `data-icono="<clave>"` y `aria-hidden="true"`; pinta
+  `<ng-icon [name] [size]="tamano() + 'px'" [strokeWidth]>`. El registro `provideIcons(ICONOS)` es
+  **local del wrapper**, no global; no existe un segundo mapa de iconos ni `provideLucideIcons`.
+- **Catálogo de marca y wrapper.** `shared/config/marca.ts` es la única fuente de rutas (`isotipo`,
+  `logotipo-negativo`, `logo-completo`, `logo-completo-azul`; relativas a la raíz servida,
+  `marca/...`); los assets viven en `frontend/public/marca/` y los favicons en `frontend/public/`.
+  `app-marca` exige `variante: VarianteMarca` y `alt: string` (`''` si es decorativa), pinta un `img`
+  con `h-full w-auto max-w-full object-contain` y deja el tamaño a clases del host (`h-9`, `h-6`,
+  `h-28`). En el sidebar, el wordmark lleva `[alt]="titulo"` al expandir y el isotipo `[alt]="titulo"`
+  al colapsar: un solo nombre accesible por unidad.
+- **Escala y accesibilidad.** Escala cerrada **16/20/28 px** con trazo **2**; el color viene de
+  `currentColor` (el wrapper no fija `fill` ni `color`). Los iconos son **decorativos**:
+  `aria-hidden="true"` en el host y en el `<ng-icon>`; el significado vive en el texto visible o en
+  el `aria-label` del control. No se dimensionan iconos con `text-*`.
+- **Regla de consumo.** Un icono nuevo se agrega **primero** al catálogo `ICONOS` y a la tabla de la
+  spec §6.5, y después se consume con `<app-icono>`. Las features **nunca** importan
+  `@ng-icons/core`/`@ng-icons/lucide`, importan iconos sueltos ni escriben rutas de marca
+  (`marca/*.svg` o `public/marca`): solo usan `app-icono` y `app-marca`. Un rediseño se resuelve en
+  los catálogos y los wrappers, no en las vistas.
+
 ## 2. Estructura de Directorios (Definitiva)
 
 > **Nota de migración**: el código actual está en fase de migración a esta estructura, que es la normativa desde hoy (AGENTS.md describe la nueva estructura).

@@ -1,7 +1,7 @@
 <section class="space-y-6">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-slate-800">Compras</h2>
+      <h2 class="text-2xl font-bold text-slate-900">Compras</h2>
       <p class="text-sm text-slate-500">
         Necesidades de reabastecimiento por sede y producto: muestra los pedidos que
         componen la demanda, lo ya comprometido en órdenes y el sugerido neto.
@@ -9,7 +9,7 @@
     </div>
     <a
       routerLink="/compras"
-      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
     >
       Ver órdenes de compra
     </a>
@@ -24,7 +24,7 @@
         id="necesidades-sede"
         [value]="sedeSeleccionada() ?? ''"
         (change)="filtrarPorSede($any($event.target).value)"
-        class="min-w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="min-w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       >
         <option value="">Todas las sedes</option>
         @for (sede of sedes(); track sede.sede_id) {
@@ -69,29 +69,29 @@
         </caption>
         <thead class="bg-slate-50">
           <tr>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">Sede</th>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">Sede</th>
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">
               Producto
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Stock actual
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Stock mínimo
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Comprometido
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Borrador
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Demanda en curso
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Sugerido
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Acción
             </th>
           </tr>
@@ -130,7 +130,7 @@
                       producto_id: vista.fila.producto_id,
                       cantidad: vista.fila.sugerido
                     }"
-                    class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                    class="rounded-lg bg-[#1a5296] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                   >
                     Crear OC
                   </a>
@@ -149,25 +149,25 @@
                       </caption>
                       <thead class="bg-slate-50">
                         <tr>
-                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                             Pedido
                           </th>
-                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                             Asunto
                           </th>
-                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                             Solicitante
                           </th>
-                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                             Prioridad
                           </th>
-                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-900">
                             Solicitado
                           </th>
-                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-900">
                             Cubierto
                           </th>
-                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-500">
+                          <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-900">
                             Faltante
                           </th>
                         </tr>
@@ -231,7 +231,8 @@
       </table>
       <p class="border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
         Comprometido = OC emitidas/facturadas; Borrador no descuenta el sugerido.
-        El sugerido es neto: máx(0, mínimo + demanda − stock − comprometido).
+        El sugerido cubre el faltante: mínimo más demanda, menos existencias y lo ya
+        comprometido.
       </p>
     </div>
   } @else {

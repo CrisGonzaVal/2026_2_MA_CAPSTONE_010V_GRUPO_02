@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { NgClass } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter } from 'rxjs';
@@ -95,7 +96,7 @@ export function urlActivaDelRouter(router: Router): Signal<string> {
 @Component({
   selector: 'app-administracion-nav',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, NgClass],
   templateUrl: './administracion-nav.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

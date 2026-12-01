@@ -73,6 +73,25 @@ describe('ControlLoginComponent', () => {
     expect(raiz.querySelector('input')).toBeNull();
   });
 
+  it('presenta el logo completo azul y el h1 del portal (029, T5)', async () => {
+    const fixture = await montar();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const marca = raiz.querySelector('app-marca[data-variante="logo-completo-azul"]');
+    const titulo = raiz.querySelector('h1');
+
+    expect(marca).not.toBeNull();
+    expect(marca!.querySelector('img')?.getAttribute('src')).toBe(
+      'marca/logo-completo-azul.svg',
+    );
+    expect(marca!.querySelector('img')?.getAttribute('alt')).toBe('CompuStock ERP');
+    expect(titulo).not.toBeNull();
+    expect(titulo!.classList.contains('sr-only')).toBeFalse();
+    expect(titulo!.textContent?.trim()).toBe('Portal de control');
+    expect(raiz.textContent ?? '').toContain(
+      'Inicia sesión como Superadmin para aprovisionar instituciones',
+    );
+  });
+
   it('no expone UI de registro', async () => {
     const fixture = await montar();
     const texto = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -106,6 +125,31 @@ describe('ControlLoginComponent', () => {
 
     // Sin esto, Clerk redirige por su cuenta a `/` al reconocer la sesión.
     expect(props?.forceRedirectUrl).toBe('/control/alta');
+  });
+
+  it('alinea el logo y la tarjeta de Clerk en el mismo ancho y eje (029, T5)', async () => {
+    const fixture = await montar();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const nodo = clerk.mountSignIn.calls.mostRecent().args[0] as HTMLElement;
+    const padre = nodo.parentElement as HTMLElement;
+    const props = clerk.mountSignIn.calls.mostRecent().args[1] as
+      | {
+          forceRedirectUrl?: string;
+          appearance?: { elements?: Record<string, string> };
+        }
+      | undefined;
+
+    // Mismo criterio que el login institucional, conservando el destino.
+    expect(nodo.classList.contains('w-full')).toBeTrue();
+    expect(padre.classList.contains('max-w-md')).toBeTrue();
+    expect(props?.forceRedirectUrl).toBe('/control/alta');
+    expect(props?.appearance?.elements?.['rootBox']).toContain('w-full');
+    expect(props?.appearance?.elements?.['cardBox']).toContain('w-full');
+    expect(props?.appearance?.elements?.['card']).toContain('w-full');
+
+    // El logo sigue centrado dentro del mismo bloque.
+    const marca = raiz.querySelector('app-marca') as HTMLElement;
+    expect(marca.closest('.flex.justify-center')).not.toBeNull();
   });
 
   it('con una sesión ya activa aterriza en el alta y nunca en /dashboard', async () => {

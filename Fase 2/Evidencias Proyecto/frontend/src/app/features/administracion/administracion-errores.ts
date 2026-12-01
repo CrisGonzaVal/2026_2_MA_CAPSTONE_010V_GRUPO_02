@@ -11,7 +11,7 @@ const MENSAJES_ADMINISTRACION: MensajesDeErrorHttp = {
   404: 'El recurso indicado no existe o no pertenece a tu institución.',
   409: 'La operación entra en conflicto con el estado actual (por ejemplo, un correo ya vinculado o una invitación ya aceptada).',
   422: 'Los datos o el motivo enviados no son válidos: revisa el catálogo, el texto de «Otro» y el límite de 500 caracteres.',
-  503: 'El servicio de identidad o una confirmación local no está disponible. Si el alta quedó incompleta, reintenta con el mismo correo para completarla.',
+  503: 'El servicio de identidad no está disponible. Si el alta quedó incompleta, reintenta con el mismo correo para completarla.',
   predeterminado: (estado) => `No se pudo completar la operación (HTTP ${estado}).`,
 };
 

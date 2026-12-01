@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +11,7 @@ import {
 import { finalize } from 'rxjs';
 
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { IconoComponent } from '../../shared/components/icono/icono.component';
 import { DashboardAnalitico } from '../../shared/interfaces';
 import { crearRefrescoAgrupado } from '../../shared/utils/refresco-agrupado';
 import { DashboardService } from './services/dashboard.service';
@@ -33,7 +34,7 @@ import { DashboardService } from './services/dashboard.service';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, IconoComponent, NgClass],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

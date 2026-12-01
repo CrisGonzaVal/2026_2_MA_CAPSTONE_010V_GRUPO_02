@@ -1,7 +1,7 @@
 <section class="space-y-6">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-slate-800">Órdenes de compra</h2>
+      <h2 class="text-2xl font-bold text-slate-900">Órdenes de compra</h2>
       <p class="text-sm text-slate-500">
         Ciclo de vida de la OC: borrador, emisión formal, factura del proveedor y cancelación.
         La recepción física la confirma el Bodeguero de la sede destino.
@@ -9,7 +9,7 @@
     </div>
     <a
       routerLink="/compras/nueva"
-      class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+      class="rounded-lg bg-[#1a5296] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
     >
       Nueva orden de compra
     </a>
@@ -43,7 +43,7 @@
         id="lista-estado"
         [value]="filtroEstado() ?? ''"
         (change)="cambiarFiltroEstado($any($event.target).value)"
-        class="min-w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="min-w-44 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       >
         <option value="">Todos los estados</option>
         @for (estado of estados; track estado) {
@@ -57,7 +57,7 @@
         id="lista-sede"
         [value]="filtroSede() ?? ''"
         (change)="cambiarFiltroSede($any($event.target).value)"
-        class="min-w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="min-w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       >
         <option value="">Todas las sedes</option>
         @for (sede of sedes(); track sede.sede_id) {
@@ -67,7 +67,7 @@
     </div>
     <button
       type="button"
-      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
       (click)="limpiarFiltros()"
     >
       Limpiar filtros
@@ -102,26 +102,26 @@
         <caption class="sr-only">Órdenes de compra de la institución</caption>
         <thead class="bg-slate-50">
           <tr>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">
               Orden
             </th>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">
               Proveedor
             </th>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">Sede</th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">Sede</th>
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Ítems
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Total
             </th>
-            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-left font-semibold text-slate-900">
               Estado
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Pedidos
             </th>
-            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-600">
+            <th scope="col" class="px-4 py-3 text-right font-semibold text-slate-900">
               Acciones
             </th>
           </tr>
@@ -166,7 +166,7 @@
                   type="button"
                   [attr.aria-expanded]="planVisible() === orden.orden_compra_id"
                   [attr.aria-label]="'Ver pedidos de la orden ' + orden.orden_compra_id"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                   (click)="alternarPlan(orden)"
                 >
                   {{ planVisible() === orden.orden_compra_id ? 'Ocultar pedidos' : 'Ver pedidos' }}
@@ -181,7 +181,7 @@
                     <a
                       [routerLink]="['/compras', orden.orden_compra_id, 'editar']"
                       [attr.aria-label]="'Editar orden ' + (orden.numero_oc ?? orden.orden_compra_id)"
-                      class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                      class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                     >
                       Editar
                     </a>
@@ -191,7 +191,7 @@
                       type="button"
                       [disabled]="procesando() === orden.orden_compra_id"
                       [attr.aria-label]="'Emitir orden ' + orden.orden_compra_id"
-                      class="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+                      class="rounded-lg bg-[#1a5296] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
                       (click)="emitir(orden)"
                     >
                       Emitir
@@ -234,22 +234,22 @@
                         </caption>
                         <thead class="bg-slate-50">
                           <tr>
-                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                               Pedido
                             </th>
-                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                               Asunto
                             </th>
-                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                               Solicitante
                             </th>
-                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-left font-semibold text-slate-900">
                               Producto
                             </th>
-                            <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-900">
                               Asignado
                             </th>
-                            <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-500">
+                            <th scope="col" class="px-3 py-2 text-right font-semibold text-slate-900">
                               Faltante
                             </th>
                           </tr>
@@ -321,7 +321,7 @@
         class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
         (click)="$event.stopPropagation()"
       >
-        <h3 id="factura-titulo" class="text-lg font-bold text-slate-800">
+        <h3 id="factura-titulo" class="text-lg font-bold text-slate-900">
           {{ orden.factura ? 'Editar factura' : 'Registrar factura' }} ·
           {{ orden.numero_oc ?? 'Borrador #' + orden.orden_compra_id }}
         </h3>
@@ -344,7 +344,7 @@
               type="text"
               formControlName="numero_factura"
               maxlength="50"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             />
             @if (
               formularioFactura.controls.numero_factura.invalid &&
@@ -362,7 +362,7 @@
               id="factura-fecha"
               type="date"
               formControlName="fecha_factura"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             />
             @if (
               formularioFactura.controls.fecha_factura.invalid &&
@@ -382,7 +382,7 @@
               step="0.01"
               min="0.01"
               formControlName="monto_total"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             />
             @if (
               formularioFactura.controls.monto_total.invalid &&
@@ -401,7 +401,7 @@
               rows="2"
               maxlength="500"
               formControlName="observaciones"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             ></textarea>
           </div>
 
@@ -409,13 +409,13 @@
             <button
               type="submit"
               [disabled]="guardandoFactura()"
-              class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+              class="rounded-lg bg-[#1a5296] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
               {{ orden.factura ? 'Guardar factura' : 'Registrar factura' }}
             </button>
             <button
               type="button"
-              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
               (click)="cerrarFactura()"
             >
               Cancelar
@@ -439,7 +439,7 @@
         class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
         (click)="$event.stopPropagation()"
       >
-        <h3 id="cancelacion-titulo" class="text-lg font-bold text-slate-800">
+        <h3 id="cancelacion-titulo" class="text-lg font-bold text-slate-900">
           Cancelar orden {{ orden.numero_oc ?? '#' + orden.orden_compra_id }}
         </h3>
         <p class="mt-1 text-sm text-slate-500">
@@ -462,7 +462,7 @@
               rows="3"
               maxlength="500"
               formControlName="motivo_cancelacion"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             ></textarea>
             <p class="text-right text-xs text-slate-500">
               {{ formularioCancelacion.controls.motivo_cancelacion.value.length }}/500
@@ -479,7 +479,7 @@
             </button>
             <button
               type="button"
-              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
               (click)="cerrarCancelacion()"
             >
               Volver

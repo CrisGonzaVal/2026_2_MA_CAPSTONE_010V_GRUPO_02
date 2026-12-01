@@ -9,7 +9,8 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { AutenticacionService } from '../../core/services/auth.service';
+import { APARIENCIA_INICIO_SESION, AutenticacionService } from '../../core/services/auth.service';
+import { MarcaComponent } from '../../shared/components/marca/marca.component';
 
 /**
  * `true` si el valor de `?retorno=` es una ruta interna navegable. Se rechaza lo
@@ -53,6 +54,7 @@ export function resolverDestinoRetorno(
 @Component({
   selector: 'app-login',
   standalone: true,
+  imports: [MarcaComponent],
   templateUrl: './login.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -112,7 +114,9 @@ export class LoginComponent implements OnDestroy {
   private async montarInicioSesion(): Promise<void> {
     await this.autenticacion.inicializar();
     const nodo = this.contenedor().nativeElement;
-    this.autenticacion.montarInicioSesion(nodo);
+    this.autenticacion.montarInicioSesion(nodo, {
+      appearance: APARIENCIA_INICIO_SESION,
+    });
     this.nodoMontado = nodo;
   }
 }

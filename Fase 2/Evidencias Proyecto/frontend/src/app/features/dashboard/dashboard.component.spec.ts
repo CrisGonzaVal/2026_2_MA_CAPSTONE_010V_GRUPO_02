@@ -375,6 +375,57 @@ describe('DashboardComponent', () => {
     }
   });
 
+  it('AC-11: los cuatro KPI usan claves semánticas con tamaño 28', () => {
+    montar();
+
+    const iconos = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-icono[data-icono]'),
+    ) as HTMLElement[];
+
+    for (const clave of ['inventario', 'pedidos', 'departamentos', 'alerta']) {
+      const icono = iconos.find(
+        (elemento) => elemento.getAttribute('data-icono') === clave,
+      );
+      expect(icono).withContext(clave).toBeDefined();
+      expect(
+        (icono!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+          '--ng-icon__size',
+        ),
+      )
+        .withContext(clave)
+        .toBe('28px');
+    }
+  });
+
+  it('AC-11: la actividad distingue entrada y salida con tamaño 16', () => {
+    montar(
+      crearDashboard({
+        actividad_movimientos: [
+          ...crearDashboard().actividad_movimientos,
+          ...crearDashboardActualizado().actividad_movimientos,
+        ],
+      }),
+    );
+
+    const iconos = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('app-icono[data-icono]'),
+    ) as HTMLElement[];
+
+    for (const clave of ['entrada', 'salida']) {
+      const icono = iconos.find(
+        (elemento) => elemento.getAttribute('data-icono') === clave,
+      );
+      expect(icono).withContext(clave).toBeDefined();
+      expect(
+        (icono!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+          '--ng-icon__size',
+        ),
+      )
+        .withContext(clave)
+        .toBe('16px');
+    }
+  });
+
   it('AC-15: retira el placeholder «Estado de Sedes Descentralizadas»', () => {
     montar();
 

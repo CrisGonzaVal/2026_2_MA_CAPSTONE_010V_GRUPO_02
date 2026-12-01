@@ -59,6 +59,26 @@ export interface InstanciaClerk {
 export type CargadorClerk = () => Promise<InstanciaClerk>;
 
 /**
+ * Apariencia del SignIn prebuilt para los dos logins (Feature 029, T5).
+ *
+ * Los contenedores internos de Clerk (`rootBox` y `cardBox`) se encogen a
+ * `fit-content` (400 px), así que la tarjeta no comparte eje con el logo
+ * centrado en el bloque `max-w-md`. Estas clases la estiran al ancho del
+ * contenedor. Solo ajustan ancho/centrado: colores y tipografía siguen siendo
+ * la identidad visual de Clerk.
+ */
+export const APARIENCIA_INICIO_SESION = {
+  variables: {
+    colorPrimary: '#1a5296',
+  },
+  elements: {
+    rootBox: 'w-full',
+    cardBox: 'w-full max-w-full',
+    card: 'w-full',
+  },
+} as const;
+
+/**
  * Deriva el dominio del Frontend API desde la publishable key.
  *
  * Una publishable key tiene la forma `pk_test_<base64>`, donde el base64

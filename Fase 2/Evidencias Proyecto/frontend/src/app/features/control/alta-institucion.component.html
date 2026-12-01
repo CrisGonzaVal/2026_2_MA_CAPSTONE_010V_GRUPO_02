@@ -1,9 +1,8 @@
 <div class="mx-auto max-w-3xl space-y-6">
   <header>
-    <h2 class="text-2xl font-bold text-slate-800">Alta de institución</h2>
+    <h2 class="text-2xl font-bold text-slate-900">Alta de institución</h2>
     <p class="text-sm text-slate-500">
-      Aprovisiona una institución y su primer Administrador. El nombre de esquema, la
-      versión y el estado los deriva el servidor.
+      Crea una institución y su primer Administrador.
     </p>
   </header>
 
@@ -15,11 +14,8 @@
     >
       <p class="font-semibold">{{ resultado.mensaje }}</p>
       <p class="mt-1">
-        Institución: <strong>{{ resultado.nombre }}</strong> ({{ resultado.institucion_id }})
-      </p>
-      <p class="mt-1">
-        Esquema: <code class="font-mono">{{ resultado.nombre_esquema }}</code> · versión
-        {{ resultado.version_esquema }} · estado {{ resultado.estado }}
+        Institución creada: <strong>{{ resultado.nombre }}</strong> · Estado:
+        {{ resultado.estado }}
       </p>
     </div>
 
@@ -55,7 +51,7 @@
         type="text"
         formControlName="institucion_id"
         autocomplete="off"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (
         formulario.controls.institucion_id.invalid &&
@@ -73,7 +69,7 @@
         id="nombre"
         type="text"
         formControlName="nombre"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (formulario.controls.nombre.invalid && formulario.controls.nombre.touched) {
         <p class="text-xs text-rose-600">El nombre es obligatorio.</p>
@@ -86,7 +82,7 @@
         id="rut"
         type="text"
         formControlName="rut"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (formulario.controls.rut.invalid && formulario.controls.rut.touched) {
         <p class="text-xs text-rose-600">
@@ -103,13 +99,13 @@
         id="direccion"
         type="text"
         formControlName="direccion"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
     </div>
 
     <div class="flex flex-col gap-1 md:col-span-2">
       <label for="correo_administrador" class="text-sm font-medium text-slate-700">
-        Correo del Administrador (debe existir en Clerk)
+        Correo del Administrador (debe tener una cuenta creada)
         <span aria-hidden="true" class="text-rose-600">*</span>
       </label>
       <input
@@ -117,7 +113,7 @@
         type="email"
         formControlName="correo_administrador"
         autocomplete="off"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (
         formulario.controls.correo_administrador.invalid &&
@@ -135,7 +131,7 @@
         id="nombre_administrador"
         type="text"
         formControlName="nombre_administrador"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (
         formulario.controls.nombre_administrador.invalid &&
@@ -153,7 +149,7 @@
         id="apellido_administrador"
         type="text"
         formControlName="apellido_administrador"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (
         formulario.controls.apellido_administrador.invalid &&
@@ -175,7 +171,7 @@
         id="departamento_nombre_administrativo"
         type="text"
         formControlName="departamento_nombre_administrativo"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
       />
       @if (
         formulario.controls.departamento_nombre_administrativo.invalid &&
@@ -189,7 +185,7 @@
       <button
         type="submit"
         [disabled]="enviando()"
-        class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+        class="inline-flex items-center gap-2 rounded-lg bg-[#1a5296] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
         Aprovisionar institución
       </button>

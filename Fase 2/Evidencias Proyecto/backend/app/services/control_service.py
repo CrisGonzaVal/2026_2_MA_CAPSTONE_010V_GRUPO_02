@@ -372,16 +372,20 @@ def _reservar_control(
     if db.get(InstitucionControl, datos.institucion_id) is not None:
         raise ErrorConflictoAprovisionamiento("la institucion ya esta registrada")
     if _mapa_por_correo(db, datos.correo_administrador) is not None:
-        raise ErrorConflictoAprovisionamiento("el correo ya esta asociado a un esquema")
+        raise ErrorConflictoAprovisionamiento("el correo ya esta asociado a una institucion")
     if _mapa_por_nombre_esquema(db, nombre_esquema) is not None:
-        raise ErrorConflictoAprovisionamiento("el nombre de esquema ya esta en uso")
+        raise ErrorConflictoAprovisionamiento(
+            "el identificador de institucion ya esta en uso"
+        )
     if _es_correo_usuario_local(db, datos.correo_administrador):
-        raise ErrorConflictoAprovisionamiento("el correo ya es un usuario local")
+        raise ErrorConflictoAprovisionamiento(
+            "el correo ya pertenece a una cuenta de la institucion"
+        )
     from app.services.usuario_service import _es_identidad_de_control
 
     if _es_identidad_de_control(db, datos.correo_administrador):
         raise ErrorConflictoAprovisionamiento(
-            "el correo pertenece a una identidad global de control"
+            "el correo pertenece a una cuenta de administracion de la plataforma"
         )
 
 
@@ -644,7 +648,7 @@ def _estado_identidad_aprovisionamiento(
             raise ErrorClerkNoDisponible(str(exc)) from exc
         except security.ErrorAutenticacion as exc:
             raise ErrorClerkNoDisponible(
-                "no fue posible verificar el correo contra Clerk"
+                "no fue posible verificar el correo del Administrador"
             ) from exc
     try:
         existe = verificar_correo(correo)
@@ -721,14 +725,14 @@ def _validar_tenant_parcial(
             espejo = sesion.get(Institucion, datos.institucion_id)
             if espejo is None or espejo.nombre != datos.nombre:
                 raise ErrorAltaParcialIncompatible(
-                    "el esquema existente no corresponde a esta institucion; "
-                    "requiere reconciliacion"
+                    "los datos existentes no corresponden a esta institucion; "
+                    "requiere revision del administrador"
                 )
             versiones = sesion.execute(select(VersionEsquema.version)).scalars().all()
             if versiones != [VERSION_ESQUEMA_OBJETIVO]:
                 raise ErrorAltaParcialIncompatible(
-                    "el esquema existente no esta en la version objetivo; "
-                    "requiere reconciliacion"
+                    "la institucion no esta en la version vigente; "
+                    "requiere revision del administrador"
                 )
             usuarios = (
                 sesion.execute(
@@ -742,21 +746,21 @@ def _validar_tenant_parcial(
             )
             if len(usuarios) != 1:
                 raise ErrorAltaParcialIncompatible(
-                    "el esquema existente no tiene un unico Administrador inicial "
-                    "compatible; requiere reconciliacion"
+                    "la institucion no tiene un unico Administrador inicial "
+                    "compatible; requiere revision del administrador"
                 )
             rol = sesion.get(Rol, usuarios[0].rol_id)
             if rol is None or rol.nombre_rol != "Administrador":
                 raise ErrorAltaParcialIncompatible(
-                    "el usuario inicial del esquema existente no es Administrador; "
-                    "requiere reconciliacion"
+                    "la cuenta inicial de la institucion no es Administrador; "
+                    "requiere revision del administrador"
                 )
         except ErrorAltaParcialIncompatible:
             raise
         except Exception as exc:  # noqa: BLE001 - resto ilegible = incompatible
             raise ErrorAltaParcialIncompatible(
-                "el esquema existente esta incompleto o es ilegible; requiere "
-                "reconciliacion"
+                "la informacion existente esta incompleta o no se puede leer; "
+                "requiere revision del administrador"
             ) from exc
     finally:
         sesion.close()
@@ -812,13 +816,12 @@ def _completar_alta_institucional_control(
     except IntegrityError as exc:
         db.rollback()
         raise ErrorConflictoAprovisionamiento(
-            "otra solicitud completo el alta de la institucion mientras se "
-            "reintentaba"
+            "otra solicitud completo el alta de la institucion; intentalo de nuevo"
         ) from exc
     except Exception as exc:  # noqa: BLE001 - se responde 503 recuperable
         db.rollback()
         raise ErrorClerkNoDisponible(
-            "el alta no se completo; requiere reconciliacion"
+            "el alta no se completo; intentalo de nuevo"
         ) from exc
 
     return InstitucionAltaControlRespuesta(
@@ -829,8 +832,8 @@ def _completar_alta_institucional_control(
         version_esquema=VERSION_ESQUEMA_OBJETIVO,
         estado=ESTADO_OPERATIVA,
         mensaje=(
-            "Institucion aprovisionada: reintento completo el registro de control "
-            "sin duplicar tenant, usuario ni invitacion"
+            "Institución creada correctamente: el reintento completó el registro "
+            "sin duplicar datos"
         ),
         url_invitacion=None,
     )
@@ -938,7 +941,7 @@ def aprovisionar_institucion(
             revocar_invitacion_fn=revocar_invitacion_fn,
         )
         raise ErrorConflictoAprovisionamiento(
-            "conflicto al crear el tenant: el alta no aplico ningun cambio"
+            "no se pudo completar el alta; no se aplico ningun cambio"
         ) from exc
     except Exception as exc:
         db.rollback()
@@ -950,7 +953,7 @@ def aprovisionar_institucion(
             revocar_invitacion_fn=revocar_invitacion_fn,
         )
         raise ErrorClerkNoDisponible(
-            "el alta no se completo; requiere reconciliacion"
+            "el alta no se completo; intentalo de nuevo"
         ) from exc
 
     return InstitucionAltaControlRespuesta(
@@ -960,7 +963,7 @@ def aprovisionar_institucion(
         nombre_esquema=nombre_esquema,
         version_esquema=VERSION_ESQUEMA_OBJETIVO,
         estado=ESTADO_OPERATIVA,
-        mensaje="Institucion aprovisionada y tenant operativo",
+        mensaje="Institución creada correctamente",
         url_invitacion=None if invitacion is None else invitacion.url,
     )
 
@@ -1465,7 +1468,7 @@ def _error_tenant(exc: Exception) -> Exception:
     ):
         return exc
     return ErrorTenantNoDisponible(
-        "La sesion del tenant no esta disponible; reintente la operacion"
+        "La sesion de la institucion no esta disponible; reintenta la operacion"
     )
 
 

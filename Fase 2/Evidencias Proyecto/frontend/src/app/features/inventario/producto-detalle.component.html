@@ -5,7 +5,8 @@
     [queryParams]="parametrosRetorno()"
     class="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-900"
   >
-    &larr; Volver al inventario
+    <app-icono nombre="volver" [tamano]="16" />
+    Volver al inventario
   </a>
 
   @if (cargando()) {
@@ -19,7 +20,7 @@
         <button
           type="button"
           (click)="reintentar()"
-          class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg"
+          class="bg-[#1a5296] hover:bg-[#163f7a] text-white text-sm font-medium px-4 py-2 rounded-lg"
         >
           Reintentar
         </button>
@@ -34,7 +35,7 @@
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Detalle del producto
           </p>
-          <h2 class="text-2xl font-bold text-slate-800">{{ producto.nombre }}</h2>
+          <h2 class="text-2xl font-bold text-slate-900">{{ producto.nombre }}</h2>
           <p class="text-sm text-slate-600">
             {{ producto.descripcion ?? 'Sin descripción registrada.' }}
           </p>
@@ -102,7 +103,7 @@
     <!-- Desglose por sede ya acotado por el servidor al ámbito del rol (AC-2) -->
     <section class="bg-white border border-slate-200 rounded-xl">
       <div class="px-6 py-4 border-b border-slate-200 space-y-1">
-        <h3 class="font-bold text-slate-800">Existencias por sede</h3>
+        <h3 class="font-bold text-slate-900">Existencias por sede</h3>
         <p class="text-xs text-slate-500">
           Desglose según el ámbito autorizado de tu rol; no hereda los filtros de la lista.
         </p>
@@ -122,8 +123,8 @@
             </caption>
             <thead>
               <tr class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <th scope="col" class="px-6 py-2">Sede</th>
-                <th scope="col" class="px-6 py-2 text-right">Existencia</th>
+                <th scope="col" class="px-6 py-2 text-slate-900">Sede</th>
+                <th scope="col" class="px-6 py-2 text-right text-slate-900">Existencia</th>
               </tr>
             </thead>
             <tbody>

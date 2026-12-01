@@ -684,6 +684,35 @@ describe('TicketsComponent', () => {
       expect(componente.detalles.length).toBe(1);
     });
 
+    it('pinta Cerrar y Quitar ítem con la clave cerrar, sin glifo (029, T7)', () => {
+      const raiz = fixture.nativeElement as HTMLElement;
+      const cerrar = raiz.querySelector(
+        'button[aria-label="Cerrar"]',
+      ) as HTMLButtonElement | null;
+      const quitar = raiz.querySelector(
+        'button[aria-label="Quitar ítem"]',
+      ) as HTMLButtonElement | null;
+
+      expect(cerrar).not.toBeNull();
+      expect(quitar).not.toBeNull();
+      for (const boton of [cerrar!, quitar!]) {
+        expect(boton.textContent?.trim()).toBe('');
+        expect(boton.classList.contains('inline-flex')).toBeTrue();
+        expect(boton.classList.contains('items-center')).toBeTrue();
+        expect(boton.classList.contains('justify-center')).toBeTrue();
+        expect(boton.classList.contains('text-xl')).toBeFalse();
+        expect(boton.classList.contains('leading-none')).toBeFalse();
+        expect(
+          boton.querySelector('app-icono[data-icono="cerrar"]'),
+        ).not.toBeNull();
+        expect(
+          (boton.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+            '--ng-icon__size',
+          ),
+        ).toBe('20px');
+      }
+    });
+
     it('debe agregar y quitar filas', () => {
       componente.agregarDetalle();
       expect(componente.detalles.length).toBe(2);
@@ -1485,7 +1514,7 @@ describe('TicketsComponent', () => {
 
       const texto = (fixture.nativeElement.querySelector('dialog')?.textContent ?? '')
         .replace(/\s+/g, ' ');
-      expect(texto).toContain('no contiene el estado EnRevision');
+      expect(texto).toContain('estado «En revisión»');
 
       // El envío no sale: el control obligatorio quedó vacío (fail-closed).
       componente.formulario.controls.asunto.setValue('Sin estado inicial');
@@ -2752,7 +2781,7 @@ describe('TicketsComponent', () => {
       expect(tarjeta.accionPendiente).toBe('aprobar');
       expect(tarjeta.textoAccion).toBe('Pendiente de tu aprobación');
       expect(tarjeta.claseAccion).toContain('amber');
-      expect(tarjeta.iconoAccion).toBe('⏳');
+      expect(tarjeta.iconoAccion).toBe('espera');
       expect(tarjeta.esAccion).toBe(true);
 
       const insignia = insigniaDe(601);
@@ -2760,8 +2789,7 @@ describe('TicketsComponent', () => {
       // Texto visible: el color no es el único indicador.
       expect(insignia!.textContent).toContain('Pendiente de tu aprobación');
       // El icono no compite con el texto para el lector de pantalla.
-      const icono = insignia!.querySelector('[aria-hidden="true"]');
-      expect(icono?.textContent).toContain('⏳');
+      expect(insignia!.querySelector('app-icono[data-icono="espera"]')).not.toBeNull();
     });
 
     it('retirar: insignia verde con «Pendiente de retiro»', () => {
@@ -2771,12 +2799,12 @@ describe('TicketsComponent', () => {
       expect(tarjeta.accionPendiente).toBe('retirar');
       expect(tarjeta.textoAccion).toBe('Pendiente de retiro');
       expect(tarjeta.claseAccion).toContain('emerald');
-      expect(tarjeta.iconoAccion).toBe('📦');
+      expect(tarjeta.iconoAccion).toBe('retirar');
 
       expect(insigniaDe(602)?.textContent).toContain('Pendiente de retiro');
     });
 
-    it('confirmar_entrega: insignia azul con «Pendiente de confirmar entrega»', () => {
+    it('confirmar_entrega: insignia primaria con «Pendiente de confirmar entrega»', () => {
       responderArranque(CATALOGOS_RETIRO, [
         ticketConAccion(603, 'confirmar_entrega', 3),
       ]);
@@ -2784,8 +2812,9 @@ describe('TicketsComponent', () => {
       const tarjeta = tarjetaDe(603);
       expect(tarjeta.accionPendiente).toBe('confirmar_entrega');
       expect(tarjeta.textoAccion).toBe('Pendiente de confirmar entrega');
-      expect(tarjeta.claseAccion).toContain('blue');
-      expect(tarjeta.iconoAccion).toBe('✅');
+      expect(tarjeta.claseAccion).toContain('bg-[#1a5296]/10');
+      expect(tarjeta.claseAccion).toContain('text-[#1a5296]');
+      expect(tarjeta.iconoAccion).toBe('confirmar');
 
       expect(insigniaDe(603)?.textContent).toContain(
         'Pendiente de confirmar entrega',
@@ -2825,9 +2854,7 @@ describe('TicketsComponent', () => {
       ).toBeTruthy();
       expect(enlace.firstElementChild).not.toBe(neutra);
       // El icono sigue siendo decorativo.
-      expect(
-        neutra.querySelector('[aria-hidden="true"]')?.textContent,
-      ).toContain('⏱');
+      expect(neutra.querySelector('app-icono[data-icono="reloj"]')).not.toBeNull();
     });
 
     it('sin acción: no pinta insignia ni añade frase a la descripción', () => {
@@ -2837,7 +2864,7 @@ describe('TicketsComponent', () => {
       expect(tarjeta.accionPendiente).toBeNull();
       expect(tarjeta.textoAccion).toBe('');
       expect(tarjeta.claseAccion).toBe('');
-      expect(tarjeta.iconoAccion).toBe('');
+      expect(tarjeta.iconoAccion).toBeNull();
       expect(tarjeta.esAccion).toBe(false);
       expect(insigniaDe(605)).toBeNull();
       expect(insigniaStockDe(605)).toBeNull();
@@ -2878,9 +2905,7 @@ describe('TicketsComponent', () => {
       expect(franja.classList).toContain('rounded-t-lg');
       expect(franja.classList).toContain('border-b');
       expect(franja.textContent).toContain('Pendiente de retiro');
-      expect(
-        franja.querySelector('[aria-hidden="true"]')?.textContent,
-      ).toContain('📦');
+      expect(franja.querySelector('app-icono[data-icono="retirar"]')).not.toBeNull();
 
       // Antes de la fila de prioridad/#id y del asunto.
       const filaPrioridad = enlace.querySelector(

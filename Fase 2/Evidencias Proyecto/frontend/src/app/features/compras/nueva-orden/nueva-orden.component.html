@@ -1,7 +1,7 @@
 <section class="space-y-6">
   <header class="flex flex-wrap items-end justify-between gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-slate-800">
+      <h2 class="text-2xl font-bold text-slate-900">
         {{ modoEdicion() ? 'Editar orden de compra' : 'Nueva orden de compra' }}
       </h2>
       <p class="text-sm text-slate-500">
@@ -15,7 +15,7 @@
     </div>
     <a
       routerLink="/compras"
-      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+      class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
     >
       Volver a órdenes
     </a>
@@ -64,7 +64,7 @@
         </button>
         <a
           routerLink="/compras"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
         >
           Volver al listado
         </a>
@@ -73,7 +73,7 @@
   } @else {
     <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="space-y-6">
       <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="text-base font-semibold text-slate-800">Destino y proveedor</h3>
+        <h3 class="text-base font-semibold text-slate-900">Destino y proveedor</h3>
         <p class="mt-1 text-sm text-slate-500">
           La sede destino acota la recepción: solo su Bodeguero podrá confirmarla.
         </p>
@@ -86,7 +86,7 @@
             <select
               id="orden-sede"
               formControlName="sede_id"
-              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             >
               <option [value]="0">Selecciona una sede</option>
               @for (sede of sedes(); track sede.sede_id) {
@@ -110,7 +110,7 @@
               <select
                 id="orden-proveedor"
                 formControlName="proveedor_id"
-                class="min-w-56 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                class="min-w-56 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
               >
                 <option [value]="0">Selecciona un proveedor</option>
                 @for (proveedor of proveedores(); track proveedor.proveedor_id) {
@@ -121,7 +121,7 @@
               </select>
               <button
                 type="button"
-                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                 [attr.aria-expanded]="mostrarAltaProveedor()"
                 (click)="alternarAltaProveedor()"
               >
@@ -139,7 +139,7 @@
 
         @if (mostrarAltaProveedor()) {
           <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <h4 class="text-sm font-semibold text-slate-800">Alta de proveedor</h4>
+            <h4 class="text-sm font-semibold text-slate-900">Alta de proveedor</h4>
             <p class="mt-1 text-xs text-slate-500">
               El proveedor se registra en el catálogo global compartido por las instituciones.
             </p>
@@ -156,7 +156,7 @@
                   type="text"
                   formControlName="rut"
                   maxlength="20"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
                 @if (
                   formularioProveedor.controls.rut.invalid &&
@@ -180,7 +180,7 @@
                   type="text"
                   formControlName="razon_social"
                   maxlength="150"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
                 @if (
                   formularioProveedor.controls.razon_social.invalid &&
@@ -198,7 +198,7 @@
                   type="text"
                   formControlName="giro"
                   maxlength="100"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
               </div>
               <div class="flex flex-col gap-1">
@@ -210,7 +210,7 @@
                   type="email"
                   formControlName="correo"
                   maxlength="100"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
                 @if (
                   formularioProveedor.controls.correo.invalid &&
@@ -228,7 +228,7 @@
                   type="tel"
                   formControlName="telefono"
                   maxlength="20"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
               </div>
             </div>
@@ -249,7 +249,7 @@
       <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 class="text-base font-semibold text-slate-800">Ítems de la orden</h3>
+            <h3 class="text-base font-semibold text-slate-900">Ítems de la orden</h3>
             <p class="mt-1 text-sm text-slate-500">
               Cantidad pedida y costo unitario pactado. Solo productos activos de tu
               institución.
@@ -257,7 +257,7 @@
           </div>
           <button
             type="button"
-            class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
             (click)="agregarLinea()"
           >
             Agregar ítem
@@ -280,7 +280,7 @@
                 <select
                   [attr.id]="'linea-producto-' + i"
                   formControlName="producto_id"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 >
                   <option [value]="0">Selecciona un producto</option>
                   @for (producto of productos(); track producto.producto_id) {
@@ -307,7 +307,7 @@
                   min="1"
                   step="1"
                   formControlName="cantidad_solicitada"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
                 @if (
                   linea.controls.cantidad_solicitada.invalid &&
@@ -330,7 +330,7 @@
                   min="0"
                   step="0.01"
                   formControlName="precio_unitario"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 />
                 @if (
                   linea.controls.precio_unitario.invalid &&
@@ -372,13 +372,13 @@
         <button
           type="submit"
           [disabled]="guardando()"
-          class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+          class="rounded-lg bg-[#1a5296] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {{ modoEdicion() ? 'Guardar cambios' : 'Crear orden de compra' }}
         </button>
         <a
           routerLink="/compras"
-          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
         >
           Cancelar
         </a>

@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { IconoComponent } from '../../shared/components/icono/icono.component';
 import { ProductoDetalle } from '../../shared/interfaces';
 import {
   MensajesDeErrorHttp,
@@ -62,7 +63,7 @@ const MENSAJE_ID_INVALIDO =
 @Component({
   selector: 'app-producto-detalle',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, IconoComponent],
   templateUrl: './producto-detalle.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

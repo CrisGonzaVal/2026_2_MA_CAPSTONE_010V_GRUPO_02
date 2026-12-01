@@ -60,20 +60,20 @@ _RESPUESTAS_ALTA = {
     **dependencies.respuestas_de_autorizacion(),
     status.HTTP_409_CONFLICT: {
         "description": (
-            "Institucion, correo o nombre de esquema ya registrado, o fallo de "
-            "una etapa del alta: no se aplica ningun cambio parcial."
+            "Institucion o correo ya registrados, o fallo de una etapa del alta: "
+            "no se aplica ningun cambio parcial."
         )
     },
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "description": (
-            "El correo del Administrador no existe en Clerk o el cuerpo es "
-            "invalido (el cliente no aporta esquema, version, rol ni estado)."
+            "El correo del Administrador no esta registrado o el cuerpo es "
+            "invalido."
         )
     },
     status.HTTP_503_SERVICE_UNAVAILABLE: {
         "description": (
-            "No fue posible verificar el correo contra Clerk: la frontera externa "
-            "esta indisponible y no se crea ningun recurso."
+            "No fue posible verificar el correo del Administrador: el servicio de "
+            "identidad esta indisponible y no se crea ningun recurso."
         )
     },
 }

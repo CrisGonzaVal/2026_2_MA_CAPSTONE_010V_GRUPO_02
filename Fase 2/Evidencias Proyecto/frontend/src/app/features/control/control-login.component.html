@@ -1,13 +1,10 @@
-<section class="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
+<section class="flex min-h-screen items-center justify-center bg-[#f7faff] px-4 py-10">
   <div class="w-full max-w-md">
     <div class="mb-6 text-center">
-      <div
-        class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-800 text-2xl text-white shadow-md"
-        aria-hidden="true"
-      >
-        📦
+      <div class="flex justify-center">
+        <app-marca variante="logo-completo-azul" alt="CompuStock ERP" class="h-28" />
       </div>
-      <h1 class="text-2xl font-bold tracking-wide text-slate-800">Portal de control</h1>
+      <h1 class="mt-3 text-2xl font-bold tracking-wide text-slate-900">Portal de control</h1>
       <p class="mt-1 text-sm text-slate-500">
         Inicia sesión como Superadmin para aprovisionar instituciones
       </p>
@@ -15,6 +12,6 @@
 
     <!-- UI prebuilt de Clerk montada en runtime; la misma sesión que la app, sin
          un segundo mecanismo de login ni registro propio. -->
-    <div #contenedorSignIn></div>
+    <div #contenedorSignIn class="w-full"></div>
   </div>
 </section>

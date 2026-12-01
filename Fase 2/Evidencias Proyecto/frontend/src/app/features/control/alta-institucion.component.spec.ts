@@ -168,7 +168,7 @@ describe('AltaInstitucionComponent', () => {
   // Éxito
   // -------------------------------------------------------------------------
 
-  it('AC-7: en 201 informa el resultado operativo del servidor', async () => {
+  it('AC-7: en 201 informa el resultado del alta', async () => {
     completarFormulario();
     await enviar();
 
@@ -176,9 +176,10 @@ describe('AltaInstitucionComponent', () => {
     fixture.detectChanges();
 
     const visible = texto();
-    expect(visible).toContain('tenant_inst_nueva_ab12cd34');
-    expect(visible).toContain('010.1');
+    expect(visible).toContain('Institución creada');
+    expect(visible).toContain('Institución Nueva');
     expect(visible).toContain('operativa');
+    expect(visible).not.toContain('tenant_inst_nueva_ab12cd34');
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
     ).toBeNull();
@@ -203,37 +204,37 @@ describe('AltaInstitucionComponent', () => {
     expect(texto()).not.toContain('operativa');
   });
 
-  it('AC-8: un 422 por correo inexistente en Clerk muestra el error real', async () => {
+  it('AC-8: un 422 por correo no registrado muestra el error real', async () => {
     completarFormulario();
     await enviar();
 
     httpMock
       .expectOne(RUTA_ALTA)
       .flush(
-        { detail: 'El correo no existe en Clerk' },
+        { detail: 'El correo del Administrador no está registrado' },
         { status: 422, statusText: 'Unprocessable Entity' },
       );
     fixture.detectChanges();
 
     const alerta = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(alerta?.textContent).toContain('El correo no existe en Clerk');
+    expect(alerta?.textContent).toContain('El correo del Administrador no está registrado');
     expect(fixture.componentInstance.exito()).toBeNull();
   });
 
-  it('AC-8: un 503 por frontera Clerk caída muestra el error real', async () => {
+  it('AC-8: un 503 por servicio de identidad caído muestra el error real', async () => {
     completarFormulario();
     await enviar();
 
     httpMock
       .expectOne(RUTA_ALTA)
       .flush(
-        { detail: 'No fue posible verificar el correo contra Clerk' },
+        { detail: 'No fue posible verificar el correo del Administrador' },
         { status: 503, statusText: 'Service Unavailable' },
       );
     fixture.detectChanges();
 
     const alerta = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
-    expect(alerta?.textContent).toContain('No fue posible verificar el correo contra Clerk');
+    expect(alerta?.textContent).toContain('No fue posible verificar el correo del Administrador');
     expect(fixture.componentInstance.exito()).toBeNull();
   });
 

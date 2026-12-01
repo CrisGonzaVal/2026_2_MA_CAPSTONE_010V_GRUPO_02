@@ -18,6 +18,8 @@ import { finalize, forkJoin } from 'rxjs';
 import { puedeCrearTicket } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { IconoComponent } from '../../shared/components/icono/icono.component';
+import type { NombreIcono } from '../../shared/config/iconos';
 import {
   AccionPendiente,
   CatalogosTicket,
@@ -101,8 +103,8 @@ interface TarjetaKanban {
   textoAccion: string;
   /** Clases Tailwind de color de la insignia; el color nunca va solo. */
   claseAccion: string;
-  /** Glifo de la insignia; se pinta con `aria-hidden` junto al texto. */
-  iconoAccion: string;
+  /** Clave semántica de la insignia; se pinta con `aria-hidden` junto al texto. */
+  iconoAccion: NombreIcono | null;
   /**
    * `true` si la insignia es una acción que espera al usuario (`aprobar`,
    * `retirar`, `confirmar_entrega`); `false` para el estado neutro
@@ -116,7 +118,7 @@ interface TarjetaKanban {
 
 const CLASES_PRIO: Record<string, string> = {
   ALTA: 'text-rose-600 bg-rose-50',
-  MEDIA: 'text-blue-600 bg-blue-50',
+  MEDIA: 'text-[#1a5296] bg-[#1a5296]/10',
   BAJA: 'text-amber-600 bg-amber-50',
 };
 
@@ -131,7 +133,7 @@ const CLASE_PRIORIDAD_NEUTRA = 'text-slate-600 bg-slate-100';
 interface PresentacionAccion {
   texto: string;
   clase: string;
-  icono: string;
+  icono: NombreIcono;
   esAccion: boolean;
 }
 
@@ -144,25 +146,25 @@ const PRESENTACION_ACCION: Record<AccionPendiente, PresentacionAccion> = {
   aprobar: {
     texto: 'Pendiente de tu aprobación',
     clase: 'border-amber-300 bg-amber-50 text-amber-900',
-    icono: '⏳',
+    icono: 'espera',
     esAccion: true,
   },
   retirar: {
     texto: 'Pendiente de retiro',
     clase: 'border-emerald-300 bg-emerald-50 text-emerald-900',
-    icono: '📦',
+    icono: 'retirar',
     esAccion: true,
   },
   confirmar_entrega: {
     texto: 'Pendiente de confirmar entrega',
-    clase: 'border-blue-300 bg-blue-50 text-blue-900',
-    icono: '✅',
+    clase: 'border-[#1a5296]/30 bg-[#1a5296]/10 text-[#1a5296]',
+    icono: 'confirmar',
     esAccion: true,
   },
   esperar_stock: {
     texto: 'Esperando stock',
     clase: 'border-slate-300 bg-slate-100 text-slate-700',
-    icono: '⏱',
+    icono: 'reloj',
     esAccion: false,
   },
 };
@@ -289,7 +291,7 @@ const NOMBRE_PRIORIDAD_MEDIA = 'media';
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, RouterLink],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink, IconoComponent],
   templateUrl: './tickets.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -459,7 +461,7 @@ export class TicketsComponent implements OnDestroy {
       accionPendiente: presentacionAccion === null ? null : accion,
       textoAccion: presentacionAccion?.texto ?? '',
       claseAccion: presentacionAccion?.clase ?? '',
-      iconoAccion: presentacionAccion?.icono ?? '',
+      iconoAccion: presentacionAccion?.icono ?? null,
       esAccion: presentacionAccion?.esAccion ?? false,
       descripcionAccesible: `Pedido #${ticket.ticket_id}: ${ticket.asunto}. Estado: ${estadoCanonico}. Etapa del proceso: ${etiquetaProceso}. Último Bodeguero: ${bodeguero.nombre}. Último Administrador: ${administrador.nombre}.${sufijoAccion}`,
     };

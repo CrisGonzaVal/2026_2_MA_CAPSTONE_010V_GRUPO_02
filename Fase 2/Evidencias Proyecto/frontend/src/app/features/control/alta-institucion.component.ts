@@ -113,9 +113,9 @@ export class AltaInstitucionComponent {
       case 409:
         return 'La institución o el correo ya están registrados.';
       case 422:
-        return 'El correo del Administrador no existe en Clerk o los datos no son válidos.';
+        return 'El correo del Administrador no está registrado o los datos no son válidos.';
       case 503:
-        return 'No fue posible verificar el correo contra Clerk: el servicio no está disponible.';
+        return 'No fue posible verificar el correo del Administrador: el servicio no está disponible.';
       case 401:
       case 403:
         return 'Tu sesión no tiene permiso para aprovisionar instituciones.';

@@ -6,7 +6,7 @@
     <select
       [id]="idPrefijo() + '-motivo'"
       [formControl]="codigo()"
-      class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
     >
       <option value="">Selecciona un motivo</option>
       @for (opcion of opciones; track opcion.codigo) {
@@ -30,7 +30,7 @@
       [formControl]="texto()"
       rows="2"
       [attr.maxlength]="maxTexto"
-      class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+      class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
     ></textarea>
     @if (textoVacio) {
       <p class="text-xs text-rose-600">

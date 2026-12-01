@@ -11,9 +11,8 @@
       [routerLink]="enlace.ruta"
       [attr.aria-selected]="esActivo(enlace) ? 'true' : 'false'"
       [attr.tabindex]="esActivo(enlace) ? 0 : -1"
-      class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors hover:text-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-      [class.border-blue-600]="esActivo(enlace)"
-      [class.text-blue-700]="esActivo(enlace)"
+      class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors hover:text-[#1a5296] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
+      [ngClass]="{ 'border-[#1a5296]': esActivo(enlace), 'text-[#1a5296]': esActivo(enlace) }"
       [class.border-transparent]="!esActivo(enlace)"
       [class.text-slate-600]="!esActivo(enlace)"
     >

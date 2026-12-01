@@ -267,7 +267,7 @@ def get_contexto_solicitud(
     except tenant_service.ErrorTenant as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="La identidad no tiene un tenant de negocio operativo",
+            detail="La identidad no tiene una institucion operativa",
         ) from exc
 
 
@@ -284,7 +284,7 @@ def get_db_tenant(
     if contexto.nombre_esquema is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="La operacion requiere un tenant de negocio",
+            detail="La operacion requiere una institucion operativa",
         )
     sesion = crear_sesion_esquema(contexto.nombre_esquema)
     try:
@@ -330,7 +330,7 @@ def get_db_negocio(
     except tenant_service.ErrorTenant as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="La identidad no tiene un tenant de negocio operativo",
+            detail="La identidad no tiene una institucion operativa",
         ) from exc
     if contexto.nombre_esquema is None:
         # Identidad global (Superadmin): no tiene tenant operativo propio; su
@@ -549,7 +549,7 @@ def _institucion_de_la_conexion(
     except tenant_service.ErrorTenant as exc:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="La identidad no tiene un tenant de negocio operativo",
+            detail="La identidad no tiene una institucion operativa",
         ) from exc
     return contexto.institucion_id
 

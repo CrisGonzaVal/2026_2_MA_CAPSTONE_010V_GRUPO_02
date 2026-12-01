@@ -1,32 +1,37 @@
 @if (autenticacion.estaAutenticado()) {
-<div class="flex h-screen overflow-hidden [contain:paint] bg-gray-100 font-sans">
+<div class="flex h-screen overflow-hidden [contain:paint] bg-blue-50 font-sans">
   <aside
     [class.w-64]="sidebarAbierto()"
     [class.w-20]="!sidebarAbierto()"
     class="bg-slate-900 text-white transition-all duration-300 flex flex-col shadow-xl z-20"
   >
-    <div class="flex items-center justify-between h-16 px-4 bg-slate-950">
-      <div class="flex items-center space-x-3 overflow-hidden">
-        <div
-          class="bg-blue-600 p-2 rounded-lg text-white font-bold text-lg flex items-center justify-center shadow-md"
-          aria-hidden="true"
+    <div
+      class="flex h-16 items-center justify-between gap-2 bg-slate-950"
+      [class.px-3]="sidebarAbierto()"
+      [class.px-1]="!sidebarAbierto()"
+    >
+      <div class="flex min-w-0 items-center gap-2 overflow-hidden">
+        <span
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
         >
-          📦
-        </div>
+          <app-marca
+            variante="isotipo"
+            class="h-full"
+            [alt]="sidebarAbierto() ? '' : titulo"
+          />
+        </span>
         @if (sidebarAbierto()) {
-          <span class="font-bold text-lg tracking-wide text-white whitespace-nowrap">
-            CompuStock
-          </span>
+          <app-marca variante="logotipo-negativo" class="h-6" [alt]="titulo" />
         }
       </div>
       <button
         type="button"
         (click)="alternarSidebar()"
-        class="text-slate-400 hover:text-white focus:outline-none"
+        class="shrink-0 rounded p-0.5 text-slate-400 hover:text-white focus:outline-none"
         aria-label="Mostrar u ocultar el menu lateral"
         [attr.aria-expanded]="sidebarAbierto()"
       >
-        ☰
+        <app-icono nombre="menu" />
       </button>
     </div>
 
@@ -37,10 +42,10 @@
       @if (puedeVerDashboard()) {
         <a
           routerLink="/dashboard"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">📊</span>
+          <app-icono nombre="panel" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Dashboard</span>
           }
@@ -49,10 +54,10 @@
       @if (puedeVerInventario()) {
         <a
           routerLink="/inventario"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">📦</span>
+          <app-icono nombre="inventario" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Inventario</span>
           }
@@ -61,22 +66,22 @@
       @if (puedeVerCompras()) {
         <a
           routerLink="/compras/necesidades"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           [routerLinkActiveOptions]="{ exact: true }"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">📋</span>
+          <app-icono nombre="compras" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Compras</span>
           }
         </a>
         <a
           routerLink="/compras"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           [routerLinkActiveOptions]="{ exact: true }"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">🧾</span>
+          <app-icono nombre="ordenes" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Órdenes de Compra</span>
           }
@@ -85,11 +90,11 @@
       @if (puedeVerRecepcion()) {
         <a
           routerLink="/compras/recepcion"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           [routerLinkActiveOptions]="{ exact: true }"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">📥</span>
+          <app-icono nombre="recepcion" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Recepción de Compras</span>
           }
@@ -98,12 +103,12 @@
       @if (puedeVerTickets()) {
         <a
           routerLink="/tickets"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           class="flex min-w-0 items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
           [attr.aria-label]="etiquetaEnlacePedidos()"
         >
           <span data-testid="icono-pedidos" class="relative inline-flex shrink-0">
-            <span class="text-xl" aria-hidden="true">🎫</span>
+            <app-icono nombre="pedidos" />
             <!-- AC-27: con la barra colapsada el contador se ancla al icono y,
                  por ser absoluto, no altera el ancho del aside ni la altura del ítem. -->
             @if (!sidebarAbierto() && mostrarBadgeAcciones()) {
@@ -132,10 +137,10 @@
       @if (puedeAdministrar()) {
         <a
           routerLink="/administracion"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">⚙️</span>
+          <app-icono nombre="administracion" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Administración</span>
           }
@@ -144,22 +149,22 @@
       @if (puedeControl()) {
         <a
           routerLink="/control/dashboard"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           [routerLinkActiveOptions]="{ exact: true }"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">📊</span>
+          <app-icono nombre="panel" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Dashboard SaaS</span>
           }
         </a>
         <a
           routerLink="/control/instituciones"
-          routerLinkActive="bg-blue-600 text-white"
+          routerLinkActive="bg-[#0ec5c8] text-slate-900"
           [routerLinkActiveOptions]="{ exact: false }"
           class="flex items-center px-3 py-3 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
         >
-          <span class="text-xl" aria-hidden="true">🛰️</span>
+          <app-icono nombre="instituciones" />
           @if (sidebarAbierto()) {
             <span class="ml-3 font-medium">Instituciones</span>
           }
@@ -170,27 +175,30 @@
     <div class="p-4 bg-slate-950 border-t border-slate-800 space-y-3">
       <div class="flex items-center space-x-3">
         <div
-          class="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold text-white shadow"
+          class="w-10 h-10 rounded-full bg-[#0ec5c8] flex items-center justify-center font-bold text-slate-900 shadow"
           aria-hidden="true"
         >
           {{ inicialNombre() ?? '—' }}
         </div>
         @if (sidebarAbierto()) {
-          <div class="overflow-hidden">
+          <div class="overflow-hidden" data-testid="identidad-sidebar">
             <p class="text-sm font-semibold text-white truncate">
               {{ nombreCompleto() ?? etiquetaIdentidad() }}
             </p>
             <p class="text-xs text-slate-400 truncate">{{ correoLocal() ?? '—' }}</p>
+            <p class="text-xs text-slate-400 truncate">
+              <span class="sr-only">Rol: </span><strong class="font-semibold">{{ rolLegible() ?? '—' }}</strong>
+            </p>
           </div>
         }
       </div>
       <button
         type="button"
         (click)="cerrarSesion()"
-        class="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        class="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
         aria-label="Cerrar sesión"
       >
-        <span aria-hidden="true">⎋</span>
+        <app-icono nombre="salir" />
         @if (sidebarAbierto()) {
           <span>Cerrar sesión</span>
         }
@@ -200,49 +208,41 @@
 
   <div class="flex-1 flex flex-col overflow-hidden">
     <header class="min-h-16 bg-white shadow-sm flex items-center justify-between gap-4 px-6 py-2 z-10">
-      <h1 class="text-xl font-bold text-slate-800">Sistema de Gestión de Insumos</h1>
-      <div class="flex items-center justify-end gap-2 flex-wrap">
-        <span
-          class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
-        >
-          SaaS Multi-tenant Activo
-        </span>
-        <span class="text-sm text-slate-600 whitespace-nowrap">
-          Rol: <strong class="font-semibold">{{ rolLegible() ?? '—' }}</strong>
-        </span>
+      <h1 class="text-xl font-bold text-slate-900">Sistema de Gestión de Insumos</h1>
+      <div class="flex items-center justify-end gap-2 flex-wrap mr-12">
         @if (contextoInstitucional(); as contexto) {
           <span
-            class="bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
-            aria-label="Contexto institucional"
+            class="bg-slate-100 text-slate-700 text-sm font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
+            data-testid="contexto-institucional"
           >
-            Institución: {{ contexto }}
+            <span class="sr-only">Institución: </span>{{ contexto }}
           </span>
         }
         @if (contextoSede(); as sede) {
           <span
-            class="bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
-            aria-label="Sede del usuario"
+            class="bg-slate-100 text-slate-700 text-sm font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
+            data-testid="contexto-sede"
           >
-            Sede: {{ sede }}
+            <span class="sr-only">Sede: </span>{{ sede }}
           </span>
         }
         @if (contextoDepartamento(); as departamento) {
           <span
-            class="bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
-            aria-label="Departamento del usuario"
+            class="bg-slate-100 text-slate-700 text-sm font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"
+            data-testid="contexto-departamento"
           >
-            Departamento: {{ departamento }}
+            <span class="sr-only">Departamento: </span>{{ departamento }}
           </span>
         }
         <!-- Feature 016, T6: campana al extremo derecho, después de los badges.
              Su panel es un <dialog> modal (top layer), no un desplegable. -->
         @if (mostrarCampana()) {
-          <app-campana-notificaciones />
+          <app-campana-notificaciones class="-mr-8" />
         }
       </div>
     </header>
 
-    <main class="flex-1 overflow-x-hidden overflow-y-auto bg-gray-50 p-6">
+    <main class="flex-1 overflow-x-hidden overflow-y-auto bg-[#f7faff] p-6">
       <router-outlet />
     </main>
   </div>

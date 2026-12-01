@@ -1,9 +1,9 @@
 <div class="space-y-6">
   <header class="flex flex-wrap justify-between items-start gap-4">
     <div>
-      <h2 class="text-2xl font-bold text-slate-800">Catálogo de Insumos</h2>
+      <h2 class="text-2xl font-bold text-slate-900">Catálogo de Insumos</h2>
       <p class="text-sm text-slate-500">
-        Existencias clasificadas por producto y por sede (Conectado a FastAPI &amp; PostgreSQL)
+        Existencias clasificadas por producto y por sede.
       </p>
     </div>
 
@@ -52,9 +52,8 @@
         aria-controls="panel-existencias"
         [attr.aria-selected]="pestanaActiva() === 'existencias'"
         [attr.tabindex]="pestanaActiva() === 'existencias' ? 0 : -1"
-        class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        [class.border-blue-600]="pestanaActiva() === 'existencias'"
-        [class.text-blue-700]="pestanaActiva() === 'existencias'"
+        class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
+        [ngClass]="{ 'border-[#1a5296]': pestanaActiva() === 'existencias', 'text-[#1a5296]': pestanaActiva() === 'existencias' }"
         [class.border-transparent]="pestanaActiva() !== 'existencias'"
         [class.text-slate-600]="pestanaActiva() !== 'existencias'"
         (click)="seleccionarPestana('existencias')"
@@ -68,9 +67,8 @@
         aria-controls="panel-gestion"
         [attr.aria-selected]="pestanaActiva() === 'gestion'"
         [attr.tabindex]="pestanaActiva() === 'gestion' ? 0 : -1"
-        class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        [class.border-blue-600]="pestanaActiva() === 'gestion'"
-        [class.text-blue-700]="pestanaActiva() === 'gestion'"
+        class="-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
+        [ngClass]="{ 'border-[#1a5296]': pestanaActiva() === 'gestion', 'text-[#1a5296]': pestanaActiva() === 'gestion' }"
         [class.border-transparent]="pestanaActiva() !== 'gestion'"
         [class.text-slate-600]="pestanaActiva() !== 'gestion'"
         (click)="seleccionarPestana('gestion')"
@@ -90,7 +88,7 @@
         class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-6 py-4"
       >
         <div>
-          <h3 class="text-lg font-semibold text-slate-800">Ciclo de vida del catálogo</h3>
+          <h3 class="text-lg font-semibold text-slate-900">Ciclo de vida del catálogo</h3>
           <p class="max-w-xl text-sm text-slate-500">
             Productos y categorías en ambos estados. Dar de baja o reactivar exige un motivo,
             que queda registrado en el historial del recurso.
@@ -130,10 +128,10 @@
 
         @if (transicion(); as pendiente) {
           <form
-            class="space-y-3 rounded-xl border border-blue-200 bg-blue-50/60 p-4"
+            class="space-y-3 rounded-xl border border-[#1a5296]/20 bg-[#1a5296]/10 p-4"
             (submit)="$event.preventDefault(); confirmarTransicion()"
           >
-            <p class="text-sm font-medium text-slate-800">
+            <p class="text-sm font-medium text-slate-900">
               {{ pendiente.activo ? 'Reactivar' : 'Dar de baja' }} «{{ pendiente.nombre }}»
             </p>
 
@@ -146,7 +144,7 @@
                 id="motivo-transicion"
                 rows="2"
                 maxlength="500"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                 [value]="motivo()"
                 (input)="motivo.set(motivoTransicion.value)"
               ></textarea>
@@ -161,14 +159,14 @@
             <div class="flex justify-end gap-2">
               <button
                 type="button"
-                class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                 (click)="cancelarTransicion()"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                class="rounded-lg bg-[#1a5296] px-3 py-2 text-sm font-medium text-white transition hover:bg-[#163f7a] focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                 [disabled]="enOperacion()"
               >
                 {{ enOperacion() ? 'Guardando...' : 'Confirmar' }}
@@ -191,7 +189,7 @@
                 @for (categoria of categoriasGestion(); track categoria.categoria_id) {
                   <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                     <div class="min-w-0">
-                      <p class="truncate text-sm font-medium text-slate-800">
+                      <p class="truncate text-sm font-medium text-slate-900">
                         {{ categoria.nombre_cat }}
                       </p>
                       @if (categoria.activo) {
@@ -207,7 +205,7 @@
                     <div class="flex gap-2">
                       <button
                         type="button"
-                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                         [attr.aria-label]="
                           (categoria.activo ? 'Dar de baja' : 'Reactivar') +
                           ' la categoría ' +
@@ -226,7 +224,7 @@
                       </button>
                       <button
                         type="button"
-                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                         [attr.aria-label]="'Ver el historial de la categoría ' + categoria.nombre_cat"
                         (click)="
                           alternarHistorial('categoria', categoria.categoria_id, categoria.nombre_cat)
@@ -257,7 +255,7 @@
                       <a
                         [routerLink]="['/inventario', producto.producto_id]"
                         [queryParams]="{ tab: 'gestion' }"
-                        class="block truncate text-sm font-medium text-slate-800 underline-offset-2 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="block truncate text-sm font-medium text-slate-800 underline-offset-2 hover:text-[#1a5296] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                       >
                         {{ producto.nombre }}
                       </a>
@@ -280,7 +278,7 @@
                     <div class="flex gap-2">
                       <button
                         type="button"
-                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                         [attr.aria-label]="
                           (producto.activo ? 'Dar de baja' : 'Reactivar') +
                           ' el producto ' +
@@ -299,7 +297,7 @@
                       </button>
                       <button
                         type="button"
-                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                         [attr.aria-label]="'Ver el historial del producto ' + producto.nombre"
                         (click)="
                           alternarHistorial('producto', producto.producto_id, producto.nombre)
@@ -325,12 +323,12 @@
             class="rounded-xl border border-slate-200 bg-slate-50/60 p-4"
           >
             <header class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h4 class="text-sm font-semibold text-slate-800">
+              <h4 class="text-sm font-semibold text-slate-900">
                 Historial de «{{ abierto.nombre }}»
               </h4>
               <button
                 type="button"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                 (click)="alternarHistorial(abierto.tipo, abierto.id, abierto.nombre)"
               >
                 Cerrar historial
@@ -390,10 +388,12 @@
     >
       <button
         type="button"
-        class="shrink-0 rounded-lg border px-3 py-2 text-left text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 xl:w-full"
-        [class.border-blue-500]="categoriaSeleccionada() === null"
-        [class.bg-blue-50]="categoriaSeleccionada() === null"
-        [class.text-blue-700]="categoriaSeleccionada() === null"
+        class="shrink-0 rounded-lg border px-3 py-2 text-left text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 xl:w-full"
+        [ngClass]="{
+          'border-[#1a5296]': categoriaSeleccionada() === null,
+          'bg-[#1a5296]/10': categoriaSeleccionada() === null,
+          'text-[#1a5296]': categoriaSeleccionada() === null
+        }"
         [class.border-slate-200]="categoriaSeleccionada() !== null"
         [class.text-slate-600]="categoriaSeleccionada() !== null"
         [attr.aria-current]="categoriaSeleccionada() === null ? 'true' : null"
@@ -406,10 +406,12 @@
       @for (categoria of categorias(); track categoria.categoria_id) {
         <button
           type="button"
-          class="shrink-0 rounded-lg border px-3 py-2 text-left text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 xl:w-full"
-          [class.border-blue-500]="categoriaSeleccionada() === categoria.categoria_id"
-          [class.bg-blue-50]="categoriaSeleccionada() === categoria.categoria_id"
-          [class.text-blue-700]="categoriaSeleccionada() === categoria.categoria_id"
+          class="shrink-0 rounded-lg border px-3 py-2 text-left text-sm font-medium transition focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 xl:w-full"
+          [ngClass]="{
+            'border-[#1a5296]': categoriaSeleccionada() === categoria.categoria_id,
+            'bg-[#1a5296]/10': categoriaSeleccionada() === categoria.categoria_id,
+            'text-[#1a5296]': categoriaSeleccionada() === categoria.categoria_id
+          }"
           [class.border-slate-200]="categoriaSeleccionada() !== categoria.categoria_id"
           [class.text-slate-600]="categoriaSeleccionada() !== categoria.categoria_id"
           [attr.aria-current]="categoriaSeleccionada() === categoria.categoria_id ? 'true' : null"
@@ -447,7 +449,7 @@
               <select
                 id="filtro-sede"
                 name="sede"
-                class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                 [value]="sedeSeleccionada() ?? ''"
                 [disabled]="cargandoAmbito() || !sedesDisponibles().length"
                 (change)="alCambiarSede($event)"
@@ -483,7 +485,7 @@
           type="search"
           placeholder="Buscar por nombre, descripción o categoría..."
           aria-label="Buscar insumos"
-          class="w-full max-w-md px-4 py-2 border border-slate-200 rounded-lg text-sm focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+          class="w-full max-w-md px-4 py-2 border border-slate-200 rounded-lg text-sm focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
           [value]="consulta()"
           (input)="consulta.set(buscador.value)"
         />
@@ -492,7 +494,7 @@
           <input
             #critico
             type="checkbox"
-            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            class="h-4 w-4 rounded border-slate-300 text-[#1a5296] focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
             [checked]="soloCriticos()"
             (change)="soloCriticos.set(critico.checked)"
           />
@@ -510,7 +512,7 @@
             id="solo-con-stock"
             name="solo-con-stock"
             type="checkbox"
-            class="h-4 w-4 rounded border-slate-300 text-blue-600 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            class="h-4 w-4 rounded border-slate-300 text-[#1a5296] focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
             [checked]="soloConStock()"
             (change)="soloConStock.set(conStock.checked)"
           />
@@ -520,7 +522,7 @@
         @if (hayFiltros()) {
           <button
             type="button"
-            class="ml-auto rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+            class="ml-auto rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
             (click)="limpiarFiltros()"
           >
             Limpiar filtros
@@ -544,12 +546,12 @@
             </caption>
             <thead>
               <tr class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-100">
-                <th scope="col" class="py-3 px-6">Producto</th>
-                <th scope="col" class="py-3 px-6">Categoría</th>
-                <th scope="col" class="py-3 px-6">Existencias por sede</th>
-                <th scope="col" class="py-3 px-6 text-right">Stock</th>
-                <th scope="col" class="py-3 px-6 text-right">Mín.</th>
-                <th scope="col" class="py-3 px-6 text-right">Estado</th>
+                <th scope="col" class="py-3 px-6 text-slate-900">Producto</th>
+                <th scope="col" class="py-3 px-6 text-slate-900">Categoría</th>
+                <th scope="col" class="py-3 px-6 text-slate-900">Existencias por sede</th>
+                <th scope="col" class="py-3 px-6 text-right text-slate-900">Stock</th>
+                <th scope="col" class="py-3 px-6 text-right text-slate-900">Mín.</th>
+                <th scope="col" class="py-3 px-6 text-right text-slate-900">Estado</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
@@ -561,7 +563,7 @@
                            sin query, para volver a esta pestaña por defecto. -->
                       <a
                         [routerLink]="['/inventario', insumo.producto_id]"
-                        class="font-medium text-slate-900 underline-offset-2 hover:text-blue-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        class="font-medium text-slate-900 underline-offset-2 hover:text-[#1a5296] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                       >
                         {{ insumo.nombre }}
                       </a>

@@ -108,7 +108,7 @@ describe('CapacidadesComponent', () => {
 
     const visible = texto();
     expect(visible).toContain('Instituto Alfa');
-    expect(visible).toContain('INSTA');
+    expect(visible).not.toContain('INSTA');
 
     const etiquetas = [
       'Catálogo',

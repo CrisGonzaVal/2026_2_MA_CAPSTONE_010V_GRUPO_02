@@ -146,7 +146,7 @@ describe('helpers de error por dominio', () => {
       'Los datos o el motivo enviados no son válidos: revisa el catálogo, el texto de «Otro» y el límite de 500 caracteres.',
     );
     expect(mensajeDeErrorAdministracion(errorCon(503))).toBe(
-      'El servicio de identidad o una confirmación local no está disponible. Si el alta quedó incompleta, reintenta con el mismo correo para completarla.',
+      'El servicio de identidad no está disponible. Si el alta quedó incompleta, reintenta con el mismo correo para completarla.',
     );
     expect(mensajeDeErrorAdministracion(errorCon(0))).toBe(SIN_CONEXION);
     expect(mensajeDeErrorAdministracion(errorCon(500))).toBe(
@@ -196,7 +196,7 @@ describe('helpers de error por dominio', () => {
       'Los datos o el motivo enviados no son válidos: revisa el catálogo, el texto de «Otro» y el límite de 500 caracteres.',
     );
     expect(mensajeDeErrorControl(errorCon(503))).toBe(
-      'El servicio de identidad o una confirmación local no está disponible. Reintenta la operación; el motivo se completa sin repetir el cambio.',
+      'El servicio de identidad no está disponible. Reintenta la operación; el motivo se completa sin repetir el cambio.',
     );
     expect(mensajeDeErrorControl(errorCon(0))).toBe(SIN_CONEXION);
     expect(mensajeDeErrorControl(errorCon(500))).toBe(

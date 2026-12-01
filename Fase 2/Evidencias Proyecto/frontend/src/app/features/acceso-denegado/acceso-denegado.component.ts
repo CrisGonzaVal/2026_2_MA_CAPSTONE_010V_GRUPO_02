@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { IconoComponent } from '../../shared/components/icono/icono.component';
+
 /**
  * Vista dedicada de acceso denegado (AC-2/AC-15).
  *
@@ -11,7 +13,7 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-acceso-denegado',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, IconoComponent],
   templateUrl: './acceso-denegado.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -90,7 +90,7 @@ def _institucion_del_actor(
     if institucion_id is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="La operacion de compras requiere un tenant de negocio",
+            detail="La operacion de compras requiere una institucion operativa",
         )
     return institucion_id
 

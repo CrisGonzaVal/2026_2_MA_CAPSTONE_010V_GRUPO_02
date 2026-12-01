@@ -395,6 +395,7 @@ describe('ProductoDetalleComponent', () => {
       .withContext('falta el enlace «← Volver al inventario»')
       .not.toBeNull();
     expect(volver!.getAttribute('href')).toBe('/inventario');
+    expect(volver!.querySelector('app-icono[data-icono="volver"]')).not.toBeNull();
   });
 
   it('vuelve a /inventario?tab=gestion cuando el detalle se abrió desde Gestión (AC-8/AC-9)', async () => {
@@ -407,5 +408,6 @@ describe('ProductoDetalleComponent', () => {
       .withContext('falta el enlace «← Volver al inventario»')
       .not.toBeNull();
     expect(volver!.getAttribute('href')).toBe('/inventario?tab=gestion');
+    expect(volver!.querySelector('app-icono[data-icono="volver"]')).not.toBeNull();
   });
 });

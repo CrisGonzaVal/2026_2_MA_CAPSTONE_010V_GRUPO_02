@@ -1,9 +1,8 @@
 <div class="space-y-6">
   <header>
-    <h2 class="text-2xl font-bold text-slate-800">Dashboard</h2>
+    <h2 class="text-2xl font-bold text-slate-900">Dashboard</h2>
     <p class="text-sm text-slate-500">
-      Resumen operativo de inventario, pedidos y alertas de stock (Conectado a FastAPI &amp;
-      PostgreSQL)
+      Resumen operativo de inventario, pedidos y alertas de stock.
     </p>
   </header>
 
@@ -33,62 +32,58 @@
     @if (kpi(); as resumen) {
       <!-- Indicadores -->
       <div class="grid grid-cols-1 gap-6 md:grid-cols-4">
-        <div
-          class="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <p class="text-sm font-medium text-slate-500">Unidades en Stock</p>
-            <h3 class="mt-1 text-3xl font-bold text-slate-800">
+        <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Unidades en Stock</p>
+          <div class="mt-1 flex items-center justify-between">
+            <h3 class="text-3xl font-bold text-slate-900">
               {{ resumen.unidades_en_stock }}
             </h3>
+            <div class="rounded-lg bg-white p-3 text-[#1a5296]" aria-hidden="true">
+              <app-icono nombre="inventario" [tamano]="28" />
+            </div>
           </div>
-          <div class="rounded-lg bg-blue-50 p-3 text-2xl text-blue-600" aria-hidden="true">📦</div>
         </div>
 
-        <div
-          class="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <p class="text-sm font-medium text-slate-500">Pedidos Activos</p>
-            <h3 class="mt-1 text-3xl font-bold text-amber-600">
+        <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Pedidos Activos</p>
+          <div class="mt-1 flex items-center justify-between">
+            <h3 class="text-3xl font-bold text-amber-600">
               {{ resumen.tickets_activos }}
             </h3>
-          </div>
-          <div class="rounded-lg bg-amber-50 p-3 text-2xl text-amber-600" aria-hidden="true">
-            🎫
+            <div class="rounded-lg bg-white p-3 text-amber-600" aria-hidden="true">
+              <app-icono nombre="pedidos" [tamano]="28" />
+            </div>
           </div>
         </div>
 
-        <div
-          class="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <p class="text-sm font-medium text-slate-500">Departamentos</p>
-            <h3 class="mt-1 text-3xl font-bold text-emerald-600">
+        <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Departamentos</p>
+          <div class="mt-1 flex items-center justify-between">
+            <h3 class="text-3xl font-bold text-emerald-600">
               {{ resumen.total_departamentos }}
             </h3>
-          </div>
-          <div class="rounded-lg bg-emerald-50 p-3 text-2xl text-emerald-600" aria-hidden="true">
-            🏢
+            <div class="rounded-lg bg-white p-3 text-emerald-600" aria-hidden="true">
+              <app-icono nombre="departamentos" [tamano]="28" />
+            </div>
           </div>
         </div>
 
-        <div
-          class="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-6 shadow-sm"
-        >
-          <div>
-            <p class="text-sm font-medium text-slate-500">Alertas de Stock</p>
-            <h3 class="mt-1 text-3xl font-bold text-rose-600">
+        <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
+          <p class="text-sm font-medium text-slate-500">Alertas de Stock</p>
+          <div class="mt-1 flex items-center justify-between">
+            <h3 class="text-3xl font-bold text-rose-600">
               {{ resumen.total_alertas }}
             </h3>
+            <div class="rounded-lg bg-white p-3 text-rose-600" aria-hidden="true">
+              <app-icono nombre="alerta" [tamano]="28" />
+            </div>
           </div>
-          <div class="rounded-lg bg-rose-50 p-3 text-2xl text-rose-600" aria-hidden="true">⚠️</div>
         </div>
       </div>
 
       <!-- Log de alertas: unica lista de filas departamento-producto criticas -->
       <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
-        <h3 class="mb-4 text-lg font-bold text-slate-800">Alertas de Stock</h3>
+        <h3 class="mb-4 text-lg font-bold text-slate-900">Alertas de Stock</h3>
 
         @if (alertas().length) {
           <div class="overflow-x-auto">
@@ -100,11 +95,11 @@
                 <tr
                   class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500"
                 >
-                  <th scope="col" class="py-3 pr-4">Producto</th>
-                  <th scope="col" class="py-3 pr-4">Sede</th>
-                  <th scope="col" class="py-3 pr-4">Institución</th>
-                  <th scope="col" class="py-3 pr-4 text-right">Stock actual</th>
-                  <th scope="col" class="py-3 text-right">Mínimo</th>
+                  <th scope="col" class="py-3 pr-4 text-slate-900">Producto</th>
+                  <th scope="col" class="py-3 pr-4 text-slate-900">Sede</th>
+                  <th scope="col" class="py-3 pr-4 text-slate-900">Institución</th>
+                  <th scope="col" class="py-3 pr-4 text-right text-slate-900">Stock actual</th>
+                  <th scope="col" class="py-3 text-right text-slate-900">Mínimo</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-slate-700">
@@ -138,21 +133,24 @@
       <!-- Actividad reciente: solo si el servidor la autoriza para el rol -->
       @if (actividadDisponible()) {
         <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
-          <h3 class="mb-4 text-lg font-bold text-slate-800">Actividad Reciente</h3>
+          <h3 class="mb-4 text-lg font-bold text-slate-900">Actividad Reciente</h3>
 
           @if (actividad().length) {
             <ul class="space-y-4">
               @for (movimiento of actividad(); track movimiento.movimiento_id) {
                 <li class="flex items-start gap-3 text-sm">
                   <span
-                    class="rounded p-1 text-base"
+                    class="rounded bg-white p-1"
                     aria-hidden="true"
-                    [class.bg-emerald-100]="movimiento.tipo_movimiento === 'ENTRADA'"
-                    [class.text-emerald-800]="movimiento.tipo_movimiento === 'ENTRADA'"
-                    [class.bg-blue-100]="movimiento.tipo_movimiento !== 'ENTRADA'"
-                    [class.text-blue-800]="movimiento.tipo_movimiento !== 'ENTRADA'"
+                    [ngClass]="{
+                      'text-emerald-800': movimiento.tipo_movimiento === 'ENTRADA',
+                      'text-[#1a5296]': movimiento.tipo_movimiento !== 'ENTRADA'
+                    }"
                   >
-                    {{ movimiento.tipo_movimiento === 'ENTRADA' ? '📦' : '📤' }}
+                    <app-icono
+                      [nombre]="movimiento.tipo_movimiento === 'ENTRADA' ? 'entrada' : 'salida'"
+                      [tamano]="16"
+                    />
                   </span>
                   <div>
                     <p class="font-medium text-slate-800">

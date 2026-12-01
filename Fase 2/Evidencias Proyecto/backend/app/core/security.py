@@ -150,22 +150,22 @@ def obtener_correo_primario_verificado(
                 headers={"Authorization": f"Bearer {secret_key}"},
             )
     except httpx.HTTPError as exc:
-        raise ErrorAutenticacion("fallo de red contra Clerk") from exc
+        raise ErrorAutenticacion("fallo de red contra el servicio de identidad") from exc
 
     if respuesta.status_code != 200:
-        raise ErrorAutenticacion("Clerk no respondio correctamente")
+        raise ErrorAutenticacion("el servicio de identidad no respondio correctamente")
 
     try:
         datos = respuesta.json()
     except ValueError as exc:
-        raise ErrorAutenticacion("respuesta de Clerk ilegible") from exc
+        raise ErrorAutenticacion("respuesta ilegible del servicio de identidad") from exc
 
     try:
         return normalizar_correo(_extraer_correo_primario_verificado(datos))
     except ErrorAutenticacion:
         raise
     except Exception as exc:  # respuesta con forma inesperada
-        raise ErrorAutenticacion("respuesta de Clerk inesperada") from exc
+        raise ErrorAutenticacion("respuesta inesperada del servicio de identidad") from exc
 
 
 def correo_existe_en_clerk(
@@ -191,18 +191,18 @@ def correo_existe_en_clerk(
                 headers={"Authorization": f"Bearer {secret_key}"},
             )
     except httpx.HTTPError as exc:
-        raise ErrorAutenticacion("fallo de red contra Clerk") from exc
+        raise ErrorAutenticacion("fallo de red contra el servicio de identidad") from exc
 
     if respuesta.status_code != 200:
-        raise ErrorAutenticacion("Clerk no respondio correctamente")
+        raise ErrorAutenticacion("el servicio de identidad no respondio correctamente")
 
     try:
         datos = respuesta.json()
     except ValueError as exc:
-        raise ErrorAutenticacion("respuesta de Clerk ilegible") from exc
+        raise ErrorAutenticacion("respuesta ilegible del servicio de identidad") from exc
 
     if not isinstance(datos, list):
-        raise ErrorAutenticacion("respuesta de Clerk inesperada")
+        raise ErrorAutenticacion("respuesta inesperada del servicio de identidad")
 
     for usuario in datos:
         for direccion in usuario.get("email_addresses") or []:
@@ -299,7 +299,7 @@ def _json_de_respuesta(respuesta: httpx.Response):
     try:
         return respuesta.json()
     except ValueError as exc:
-        raise ErrorClerkNoDisponible("respuesta de Clerk ilegible") from exc
+        raise ErrorClerkNoDisponible("respuesta ilegible del servicio de identidad") from exc
 
 
 def _hay_identidad(usuarios: list, correo: str) -> bool:
@@ -325,7 +325,7 @@ def _invitacion_pendiente_de(datos, correo: str) -> str | None:
     """
     invitaciones = datos.get("data") if isinstance(datos, dict) else datos
     if not isinstance(invitaciones, list):
-        raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+        raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
 
     for invitacion in invitaciones:
         if not isinstance(invitacion, dict):
@@ -364,7 +364,7 @@ def _es_conflicto_de_invitacion(respuesta: httpx.Response) -> bool:
 def _instante_expiracion(valor) -> datetime:
     """Convierte la expiracion de Clerk (epoch ms) a `datetime` con zona UTC."""
     if isinstance(valor, bool):
-        raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+        raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
     if isinstance(valor, (int, float)):
         segundos = valor / 1000 if valor > 100_000_000_000 else valor
         return datetime.fromtimestamp(segundos, tz=timezone.utc)
@@ -372,8 +372,8 @@ def _instante_expiracion(valor) -> datetime:
         try:
             return datetime.fromisoformat(valor.replace("Z", "+00:00"))
         except ValueError as exc:
-            raise ErrorClerkNoDisponible("respuesta de Clerk inesperada") from exc
-    raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+            raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad") from exc
+    raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
 
 
 def buscar_identidad_o_invitacion(
@@ -400,10 +400,10 @@ def buscar_identidad_o_invitacion(
                 headers=cabecera,
             )
             if respuesta_usuarios.status_code != 200:
-                raise ErrorClerkNoDisponible("Clerk no respondio correctamente")
+                raise ErrorClerkNoDisponible("el servicio de identidad no respondio correctamente")
             usuarios = _json_de_respuesta(respuesta_usuarios)
             if not isinstance(usuarios, list):
-                raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+                raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
 
             if _hay_identidad(usuarios, normalizado):
                 return EstadoIdentidadClerk(
@@ -418,10 +418,10 @@ def buscar_identidad_o_invitacion(
                 headers=cabecera,
             )
             if respuesta_invitaciones.status_code != 200:
-                raise ErrorClerkNoDisponible("Clerk no respondio correctamente")
+                raise ErrorClerkNoDisponible("el servicio de identidad no respondio correctamente")
             invitaciones = _json_de_respuesta(respuesta_invitaciones)
     except httpx.HTTPError as exc:
-        raise ErrorClerkNoDisponible("fallo de red contra Clerk") from exc
+        raise ErrorClerkNoDisponible("fallo de red contra el servicio de identidad") from exc
 
     invitacion_id = _invitacion_pendiente_de(invitaciones, normalizado)
     return EstadoIdentidadClerk(
@@ -460,20 +460,20 @@ def crear_invitacion(
                 headers=_cabecera_autorizacion(secret_key),
             )
     except httpx.HTTPError as exc:
-        raise ErrorClerkNoDisponible("fallo de red contra Clerk") from exc
+        raise ErrorClerkNoDisponible("fallo de red contra el servicio de identidad") from exc
 
     if respuesta.status_code not in (200, 201):
         if respuesta.status_code in (400, 409) and _es_conflicto_de_invitacion(
             respuesta
         ):
             raise ErrorInvitacionConflicto(
-                "Clerk ya registra una invitacion o identidad para el correo"
+                "ya existe una invitacion o identidad para el correo"
             )
-        raise ErrorClerkNoDisponible("Clerk no respondio correctamente")
+        raise ErrorClerkNoDisponible("el servicio de identidad no respondio correctamente")
 
     datos = _json_de_respuesta(respuesta)
     if not isinstance(datos, dict):
-        raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+        raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
 
     invitacion_id = datos.get("id")
     url = datos.get("url")
@@ -483,7 +483,7 @@ def crear_invitacion(
         or not isinstance(url, str)
         or not url
     ):
-        raise ErrorClerkNoDisponible("respuesta de Clerk inesperada")
+        raise ErrorClerkNoDisponible("respuesta inesperada del servicio de identidad")
 
     return InvitacionCreada(
         invitacion_id=invitacion_id,
@@ -513,7 +513,7 @@ def revocar_invitacion(
                 headers=_cabecera_autorizacion(secret_key),
             )
     except httpx.HTTPError as exc:
-        raise ErrorClerkNoDisponible("fallo de red contra Clerk") from exc
+        raise ErrorClerkNoDisponible("fallo de red contra el servicio de identidad") from exc
 
     if respuesta.status_code not in (200, 204):
-        raise ErrorClerkNoDisponible("Clerk no respondio correctamente")
+        raise ErrorClerkNoDisponible("el servicio de identidad no respondio correctamente")

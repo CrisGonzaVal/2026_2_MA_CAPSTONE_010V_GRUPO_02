@@ -319,7 +319,7 @@ def crear_usuario(
     if _es_identidad_de_control(sesion_control, correo):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="El correo pertenece a una identidad global de control",
+            detail="El correo pertenece a una cuenta de administracion de la plataforma",
         )
 
     estado = _consultar_estado_clerk(
@@ -413,8 +413,8 @@ def crear_usuario(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "El usuario local se creo pero la asociacion no pudo confirmarse; "
-                f"reintente el alta (usuario_id={nuevo_usuario.usuario_id})"
+                "La cuenta se creo pero no se pudo confirmar su asociacion; "
+                "reintenta el alta"
             ),
         ) from exc
 
@@ -475,7 +475,7 @@ def _consultar_estado_clerk(
         except security.ErrorAutenticacion as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="No fue posible verificar el correo contra Clerk",
+                detail="No fue posible verificar el correo del Administrador",
             ) from exc
     if verificar_correo is not None:
         try:
@@ -483,7 +483,7 @@ def _consultar_estado_clerk(
         except security.ErrorAutenticacion as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="No fue posible verificar el correo contra Clerk",
+                detail="No fue posible verificar el correo del Administrador",
             ) from exc
         return security.EstadoIdentidadClerk(
             identidad_existente=bool(existe),
@@ -652,9 +652,9 @@ def _completar_alta_sin_mapa(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=(
-                "Existe una invitacion pendiente pero no se pudo recuperar la "
-                "evidencia persistida del alta original; requiere reconciliacion "
-                "administrativa antes de reintentar"
+                "Existe una invitacion pendiente, pero no se pudo recuperar el "
+                "registro del alta original; requiere revision del administrador "
+                "antes de reintentar"
             ),
         )
 

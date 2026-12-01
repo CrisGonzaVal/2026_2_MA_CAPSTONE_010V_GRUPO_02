@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 76" width="460" height="76" fill="none">
+  <defs>
+    <linearGradient id="erp-grad-neg" x1="330" y1="54" x2="445" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1fb6d8"/>
+      <stop offset="100%" stop-color="#22e1e5"/>
+    </linearGradient>
+  </defs>
+  <text x="230" y="54" text-anchor="middle" font-family="'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="-1">
+    <tspan fill="#ffffff">CompuStock</tspan><tspan dx="12" fill="url(#erp-grad-neg)">ERP</tspan>
+  </text>
+</svg>

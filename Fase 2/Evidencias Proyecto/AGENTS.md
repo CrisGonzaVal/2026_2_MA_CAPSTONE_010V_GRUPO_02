@@ -113,6 +113,11 @@ Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/` (donde vive 
   - Sin uso de `NgModule`: arquitectura 100% Standalone con `inject()` para inyección de dependencias.
   - Gestión de estado reactivo mediante `computed()` y `signal()`.
   - Nada de CSS quemado en templates ni `styles: []` en componentes: solo clases de Tailwind.
+  - **Convención «iconos y marca solo vía catálogo + wrapper» (Feature 029):**
+    - `shared/config/iconos.ts` es la **única puerta a `@ng-icons/core` y `@ng-icons/lucide`**: está prohibido importar esos paquetes (o iconos sueltos) en cualquier otro archivo. Exporta `ICONOS` (33 claves semánticas), `NombreIcono` y reexporta `NgIcon`/`provideIcons`.
+    - Las vistas consumen `<app-icono nombre="…" [tamano]="16|20|28" />` (`shared/components/icono/`); el wrapper registra `provideIcons(ICONOS)` localmente y fija `aria-hidden`, `data-icono` y el trazo 2. Escala cerrada 16/20/28; no se dimensionan iconos con `text-*`.
+    - `shared/config/marca.ts` es la **única fuente de rutas de marca** y `app-marca` (`shared/components/marca/`) el único consumidor; está prohibido escribir `marca/*.svg` o `public/marca` fuera del catálogo. Los assets viven en `frontend/public/marca/`.
+    - Un icono nuevo se agrega primero a `ICONOS` y a la tabla de la spec §6.5 de la 029, nunca directamente a una vista. Un rediseño se resuelve en los catálogos y wrappers.
 - **Base de Datos**:
   - Tablas y columnas en minúsculas en plural o singular consistente (`snake_case`).
   - Claves primarias obligatorias `SERIAL PRIMARY KEY` o `IDENTITY`.

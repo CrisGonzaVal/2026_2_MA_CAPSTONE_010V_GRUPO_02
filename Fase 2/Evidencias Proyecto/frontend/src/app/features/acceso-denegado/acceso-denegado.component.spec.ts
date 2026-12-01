@@ -37,4 +37,23 @@ describe('AccesoDenegadoComponent', () => {
     expect(destinos).toContain('/dashboard');
     expect(destinos).not.toContain('/login');
   });
+
+  it('pinta candado y volver con claves semánticas y escala 28/16 (029, T6)', () => {
+    const raiz = fixture.nativeElement as HTMLElement;
+    const candado = raiz.querySelector('app-icono[data-icono="candado"]');
+    const volver = raiz.querySelector('a app-icono[data-icono="volver"]');
+
+    expect(candado).not.toBeNull();
+    expect(
+      (candado!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+        '--ng-icon__size',
+      ),
+    ).toBe('28px');
+    expect(volver).not.toBeNull();
+    expect(
+      (volver!.querySelector('ng-icon') as HTMLElement | null)?.style.getPropertyValue(
+        '--ng-icon__size',
+      ),
+    ).toBe('16px');
+  });
 });

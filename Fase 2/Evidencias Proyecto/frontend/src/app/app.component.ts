@@ -36,6 +36,8 @@ import { AccionesPendientesService } from './core/services/acciones-pendientes.s
 import { NotificacionService } from './core/services/notificacion.service';
 import { TiempoRealService } from './core/services/tiempo-real.service';
 import { CampanaNotificacionesComponent } from './shared/components/campana-notificaciones/campana-notificaciones.component';
+import { IconoComponent } from './shared/components/icono/icono.component';
+import { MarcaComponent } from './shared/components/marca/marca.component';
 
 @Component({
   selector: 'app-root',
@@ -45,6 +47,8 @@ import { CampanaNotificacionesComponent } from './shared/components/campana-noti
     RouterLink,
     RouterLinkActive,
     CampanaNotificacionesComponent,
+    IconoComponent,
+    MarcaComponent,
   ],
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,7 +111,7 @@ export class AppComponent implements OnDestroy {
     this.accionesPendientes.detener();
   }
 
-  readonly titulo = 'CompuStock';
+  readonly titulo = 'CompuStock ERP';
 
   /** `sidebarAbierto` es un signal, no un booleano mutable: el toggle re-renderiza solo. */
   readonly sidebarAbierto = signal(true);

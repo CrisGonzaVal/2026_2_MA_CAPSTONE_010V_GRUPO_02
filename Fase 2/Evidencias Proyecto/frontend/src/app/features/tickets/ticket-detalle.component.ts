@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgClass } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -25,6 +25,7 @@ import {
 } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { IconoComponent } from '../../shared/components/icono/icono.component';
 import {
   CatalogosTicket,
   DetalleTicket,
@@ -90,7 +91,7 @@ interface OpcionProductoEdicion {
 /** Badge de prioridad por su nombre real; sin correspondencia, clase neutra. */
 const CLASES_PRIORIDAD: Record<string, string> = {
   ALTA: 'text-rose-600 bg-rose-50',
-  MEDIA: 'text-blue-600 bg-blue-50',
+  MEDIA: 'text-[#1a5296] bg-[#1a5296]/10',
   BAJA: 'text-amber-600 bg-amber-50',
 };
 
@@ -135,7 +136,7 @@ export function mensajeDeErrorTickets(error: HttpErrorResponse): string {
 @Component({
   selector: 'app-ticket-detalle',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, RouterLink],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink, IconoComponent, NgClass],
   templateUrl: './ticket-detalle.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

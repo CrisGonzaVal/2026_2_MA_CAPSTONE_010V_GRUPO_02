@@ -3,13 +3,13 @@
     #botonCampana
     type="button"
     (click)="alternar()"
-    class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+    class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
     [attr.aria-label]="etiquetaBoton()"
     [attr.aria-expanded]="abierto()"
     aria-controls="panel-notificaciones"
     aria-haspopup="dialog"
   >
-    <span aria-hidden="true" class="text-xl">🔔</span>
+    <app-icono nombre="campana" />
     @if (noLeidas() > 0) {
       <span
         data-badge-no-leidas
@@ -42,7 +42,7 @@
       <div class="min-w-0">
         <h2
           id="panel-notificaciones-titulo"
-          class="truncate text-base font-bold text-slate-800"
+          class="truncate text-base font-bold text-slate-900"
         >
           Notificaciones
         </h2>
@@ -56,7 +56,7 @@
           data-marcar-todas
           [disabled]="!puedeMarcarTodas()"
           (click)="marcarTodas()"
-          class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent"
+          class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#1a5296] hover:bg-[#1a5296]/10 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent"
         >
           Marcar todas
         </button>
@@ -65,9 +65,9 @@
           data-cerrar
           (click)="cerrar()"
           aria-label="Cerrar notificaciones"
-          class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          class="inline-flex items-center justify-center rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
         >
-          <span aria-hidden="true">✕</span>
+          <app-icono nombre="cerrar" [tamano]="16" />
         </button>
       </div>
     </div>
@@ -88,9 +88,8 @@
           aria-controls="panel-notificaciones-lista"
           [attr.tabindex]="pestana() === opcion.id ? 0 : -1"
           (click)="seleccionarPestana(opcion.id)"
-          class="shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          [class.border-blue-600]="pestana() === opcion.id"
-          [class.text-blue-700]="pestana() === opcion.id"
+          class="shrink-0 border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
+          [ngClass]="{ 'border-[#1a5296]': pestana() === opcion.id, 'text-[#1a5296]': pestana() === opcion.id }"
           [class.border-transparent]="pestana() !== opcion.id"
           [class.text-slate-500]="pestana() !== opcion.id"
         >
@@ -152,11 +151,12 @@
                   (click)="alElegir(notificacion)"
                   [attr.data-primer-item]="primero ? '' : null"
                   [attr.aria-label]="etiquetaItem(notificacion)"
-                  class="flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  class="flex w-full items-start gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
                 >
-                  <span class="text-lg leading-6" aria-hidden="true">{{
-                    iconoTipo(notificacion.tipo)
-                  }}</span>
+                  <app-icono
+                    [nombre]="iconoTipo(notificacion.tipo)"
+                    [tamano]="16"
+                  />
                   <span class="min-w-0 flex-1">
                     <span class="flex items-center gap-2">
                       <span
@@ -165,7 +165,7 @@
                       >{{ notificacion.titulo }}</span>
                       @if (!notificacion.leida) {
                         <span
-                          class="h-2 w-2 shrink-0 rounded-full bg-blue-600"
+                          class="h-2 w-2 shrink-0 rounded-full bg-[#1a5296]"
                           aria-hidden="true"
                         ></span>
                       }
@@ -196,7 +196,7 @@
               type="button"
               data-cargar-mas
               (click)="cargarMas()"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296]"
             >
               Cargar más
             </button>

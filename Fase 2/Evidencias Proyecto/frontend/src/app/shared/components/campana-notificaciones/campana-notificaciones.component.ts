@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,20 +12,22 @@ import {
 import { Router } from '@angular/router';
 
 import { NotificacionService } from '../../../core/services/notificacion.service';
+import type { NombreIcono } from '../../config/iconos';
 import { AccionPendiente, Notificacion } from '../../interfaces';
+import { IconoComponent } from '../icono/icono.component';
 import { fechaRelativa } from '../../utils/fecha-relativa';
 
 /** Icono del tipo técnico del catálogo cerrado (spec 016 §5). */
-const ICONOS_POR_TIPO: Readonly<Record<string, string>> = {
-  pedido_creado: '🆕',
-  pedido_editado: '✏️',
-  pedido_aprobado: '✅',
-  pedido_retirado: '📦',
-  pedido_confirmado: '🤝',
-  pedido_anulado: '🚫',
-  pedido_rechazado: '⛔',
-  pedido_cambio_estado: '🔄',
-  pedido_desbloqueado: '📥',
+const ICONOS_POR_TIPO: Readonly<Record<string, NombreIcono>> = {
+  pedido_creado: 'nuevo',
+  pedido_editado: 'editar',
+  pedido_aprobado: 'aprobado',
+  pedido_retirado: 'retirado',
+  pedido_confirmado: 'confirmado',
+  pedido_anulado: 'anulado',
+  pedido_rechazado: 'rechazado',
+  pedido_cambio_estado: 'actualizado',
+  pedido_desbloqueado: 'desbloqueado',
 };
 
 /** Texto de la acción vigente del destinatario (spec 016 §6). */
@@ -66,6 +69,7 @@ const SELECTOR_ENFOCABLES =
 @Component({
   selector: 'app-campana-notificaciones',
   standalone: true,
+  imports: [IconoComponent, NgClass],
   templateUrl: './campana-notificaciones.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -308,8 +312,8 @@ export class CampanaNotificacionesComponent {
     void this.servicio.obtener();
   }
 
-  iconoTipo(tipo: string): string {
-    return ICONOS_POR_TIPO[tipo] ?? '🔔';
+  iconoTipo(tipo: string): NombreIcono {
+    return ICONOS_POR_TIPO[tipo] ?? 'campana';
   }
 
   textoAccion(accion: AccionPendiente | null): string | null {

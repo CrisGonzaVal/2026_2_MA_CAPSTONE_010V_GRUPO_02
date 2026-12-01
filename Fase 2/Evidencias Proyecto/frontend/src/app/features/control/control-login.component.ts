@@ -10,7 +10,8 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { AutenticacionService } from '../../core/services/auth.service';
+import { APARIENCIA_INICIO_SESION, AutenticacionService } from '../../core/services/auth.service';
+import { MarcaComponent } from '../../shared/components/marca/marca.component';
 
 /** Ruta protegida a la que se va tras reconocerse la sesión de control. */
 export const DESTINO_ALTA_CONTROL = '/control/alta';
@@ -29,6 +30,7 @@ export const DESTINO_ALTA_CONTROL = '/control/alta';
 @Component({
   selector: 'app-control-login',
   standalone: true,
+  imports: [MarcaComponent],
   templateUrl: './control-login.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -68,6 +70,7 @@ export class ControlLoginComponent implements AfterViewInit, OnDestroy {
     // en el mismo sitio: `/control/alta`.
     this.autenticacion.montarInicioSesion(nodo, {
       forceRedirectUrl: DESTINO_ALTA_CONTROL,
+      appearance: APARIENCIA_INICIO_SESION,
     });
     this.nodoMontado = nodo;
   }

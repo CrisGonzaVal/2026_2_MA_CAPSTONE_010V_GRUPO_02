@@ -1,10 +1,10 @@
 <div class="mx-auto max-w-6xl space-y-6">
   <header>
-    <h2 class="text-2xl font-bold text-slate-800">Dashboard SaaS</h2>
+    <h2 class="text-2xl font-bold text-slate-900">Dashboard SaaS</h2>
     <p class="text-sm text-slate-500">
-      Panorama técnico de la plataforma. Las instituciones con conteos consultados se
-      distinguen de las que no están disponibles: un dato no disponible nunca se presenta
-      como cero.
+      Panorama general de la plataforma. Las instituciones con información disponible se
+      distinguen de las que no la tienen: un dato no disponible nunca se presenta como
+      cero.
     </p>
   </header>
 
@@ -34,7 +34,7 @@
     <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
         <p class="text-sm font-medium text-slate-500">Instituciones</p>
-        <h3 class="mt-1 text-3xl font-bold text-slate-800">{{ totalInstituciones() }}</h3>
+        <h3 class="mt-1 text-3xl font-bold text-slate-900">{{ totalInstituciones() }}</h3>
         <p class="mt-1 text-xs text-slate-500">{{ totalActivas() }} activa(s)</p>
       </div>
       <div class="rounded-xl border border-emerald-100 bg-white p-6 shadow-sm">
@@ -46,19 +46,19 @@
         <p class="text-sm font-medium text-slate-500">Sin conteos disponibles</p>
         <h3 class="mt-1 text-3xl font-bold text-amber-700">{{ noDisponibles() }}</h3>
         <p class="mt-1 text-xs text-slate-500">
-          No enrutables o con tenant/versión no disponible
+          Sin acceso operativo o información no disponible
         </p>
       </div>
       <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
         <p class="text-sm font-medium text-slate-500">Administradores activos</p>
-        <h3 class="mt-1 text-3xl font-bold text-slate-800">
+        <h3 class="mt-1 text-3xl font-bold text-slate-900">
           {{ administradoresActivos() }}
         </h3>
         <p class="mt-1 text-xs text-slate-500">En instituciones operativas</p>
       </div>
       <div class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
         <p class="text-sm font-medium text-slate-500">Administradores inactivos</p>
-        <h3 class="mt-1 text-3xl font-bold text-slate-800">
+        <h3 class="mt-1 text-3xl font-bold text-slate-900">
           {{ administradoresInactivos() }}
         </h3>
         <p class="mt-1 text-xs text-slate-500">Reportados por separado</p>
@@ -80,7 +80,7 @@
     </section>
 
     <section class="rounded-xl border border-slate-100 bg-white p-6 shadow-sm">
-      <h3 class="mb-4 text-lg font-bold text-slate-800">Instituciones</h3>
+      <h3 class="mb-4 text-lg font-bold text-slate-900">Instituciones</h3>
 
       @if (instituciones().length) {
         <div class="overflow-x-auto">
@@ -93,14 +93,14 @@
               <tr
                 class="border-b border-slate-100 text-xs uppercase tracking-wider text-slate-500"
               >
-                <th scope="col" class="py-3 pr-4">Institución</th>
-                <th scope="col" class="py-3 pr-4">Ciclo de vida</th>
-                <th scope="col" class="py-3 pr-4">Estado técnico</th>
-                <th scope="col" class="py-3 pr-4">Versión</th>
-                <th scope="col" class="py-3 pr-4 text-right">Sedes</th>
-                <th scope="col" class="py-3 pr-4 text-right">Departamentos</th>
-                <th scope="col" class="py-3 pr-4 text-right">Admins. activos / inactivos</th>
-                <th scope="col" class="py-3">Usuarios por rol</th>
+                <th scope="col" class="py-3 pr-4 text-slate-900">Institución</th>
+                <th scope="col" class="py-3 pr-4 text-slate-900">Ciclo de vida</th>
+                <th scope="col" class="py-3 pr-4 text-slate-900">Estado técnico</th>
+                <th scope="col" class="py-3 pr-4 text-slate-900">Versión</th>
+                <th scope="col" class="py-3 pr-4 text-right text-slate-900">Sedes</th>
+                <th scope="col" class="py-3 pr-4 text-right text-slate-900">Departamentos</th>
+                <th scope="col" class="py-3 pr-4 text-right text-slate-900">Admins. activos / inactivos</th>
+                <th scope="col" class="py-3 text-slate-900">Usuarios por rol</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-slate-700">

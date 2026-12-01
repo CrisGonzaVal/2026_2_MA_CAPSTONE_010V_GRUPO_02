@@ -99,6 +99,30 @@ describe('LoginComponent', () => {
     expect(raiz.querySelectorAll('.rounded-2xl.shadow-xl').length).toBe(0);
   });
 
+  it('alinea el logo y la tarjeta de Clerk en el mismo ancho y eje (029, T5)', async () => {
+    const fixture = await montar();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const nodo = clerk.mountSignIn.calls.mostRecent().args[0] as HTMLElement;
+    const padre = nodo.parentElement as HTMLElement;
+    const props = clerk.mountSignIn.calls.mostRecent().args[1] as
+      | { appearance?: { elements?: Record<string, string> } }
+      | undefined;
+
+    // El contenedor de Clerk no se encoge: ocupa el ancho del bloque max-w-md.
+    expect(nodo.classList.contains('w-full')).toBeTrue();
+    expect(padre.classList.contains('max-w-md')).toBeTrue();
+
+    // La tarjeta prebuilt se estira al ancho del contenedor (sin tocar colores
+    // ni tipografía de Clerk).
+    expect(props?.appearance?.elements?.['rootBox']).toContain('w-full');
+    expect(props?.appearance?.elements?.['cardBox']).toContain('w-full');
+    expect(props?.appearance?.elements?.['card']).toContain('w-full');
+
+    // El logo sigue centrado dentro del mismo bloque.
+    const marca = raiz.querySelector('app-marca') as HTMLElement;
+    expect(marca.closest('.flex.justify-center')).not.toBeNull();
+  });
+
   it('conserva la cabecera de marca sobre el login', async () => {
     const fixture = await montar();
     const raiz = fixture.nativeElement as HTMLElement;
@@ -106,6 +130,23 @@ describe('LoginComponent', () => {
     const titulo = raiz.querySelector('h1');
     expect(titulo?.textContent).toContain('CompuStock');
     expect((raiz.textContent ?? '').toLowerCase()).toContain('inicia sesión');
+  });
+
+  it('presenta el logo completo y un h1 accesible sin emoji (029, T5)', async () => {
+    const fixture = await montar();
+    const raiz = fixture.nativeElement as HTMLElement;
+    const marca = raiz.querySelector('app-marca[data-variante="logo-completo"]');
+    const titulo = raiz.querySelector('h1');
+
+    expect(marca).not.toBeNull();
+    expect(marca!.querySelector('img')?.getAttribute('src')).toBe(
+      'marca/logo-completo.svg',
+    );
+    expect(marca!.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(titulo).not.toBeNull();
+    expect(titulo!.classList.contains('sr-only')).toBeTrue();
+    expect(titulo!.textContent?.trim()).toBe('CompuStock ERP');
+    expect(raiz.textContent ?? '').toContain('Inicia sesión para continuar');
   });
 
   it('no navega mientras no hay sesión', async () => {

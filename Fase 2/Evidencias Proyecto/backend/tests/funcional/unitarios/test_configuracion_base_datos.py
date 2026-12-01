@@ -58,26 +58,40 @@ def test_no_compone_la_url_si_falta_un_componente():
 def test_la_url_completa_tiene_prioridad_sobre_los_componentes():
     configuracion = Settings(
         _env_file=None,
-        DB_URL="postgresql://u:p@neon.example/neondb?sslmode=require",
+        DB_URL=(
+            "postgresql://tu_usuario:tu_clave@neon.example/neondb"
+            "?sslmode=require"
+        ),
         DB_HOST="ignorado",
         DB_NAME="ignorada",
     )
 
     assert configuracion.DB_URL == (
-        "postgresql://u:p@neon.example/neondb?sslmode=require"
+        "postgresql://tu_usuario:tu_clave@neon.example/neondb"
+        "?sslmode=require"
     )
 
 
 def test_normaliza_el_esquema_postgres_que_entregan_los_proveedores():
-    configuracion = Settings(_env_file=None, DB_URL="postgres://u:p@h:5432/db")
+    configuracion = Settings(
+        _env_file=None,
+        DB_URL="postgres://tu_usuario:tu_clave@host_falso:5432/db",
+    )
 
-    assert configuracion.DB_URL == "postgresql+psycopg2://u:p@h:5432/db"
+    assert configuracion.DB_URL == (
+        "postgresql+psycopg2://tu_usuario:tu_clave@host_falso:5432/db"
+    )
 
 
 def test_recorta_espacios_y_conserva_el_esquema_postgresql():
-    configuracion = Settings(_env_file=None, DB_URL="  postgresql://u:p@h/db  ")
+    configuracion = Settings(
+        _env_file=None,
+        DB_URL="  postgresql://tu_usuario:tu_clave@host_falso/db  ",
+    )
 
-    assert configuracion.DB_URL == "postgresql://u:p@h/db"
+    assert configuracion.DB_URL == (
+        "postgresql://tu_usuario:tu_clave@host_falso/db"
+    )
 
 
 def test_escapa_los_caracteres_especiales_de_la_contrasena():

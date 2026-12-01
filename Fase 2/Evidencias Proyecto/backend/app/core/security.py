@@ -30,14 +30,13 @@ import httpx
 import jwt
 from jwt.algorithms import RSAAlgorithm
 
+from app.core.config import settings
+
 #: TTL de la cache del documento JWKS (segundos). Monkeypatcheable por los tests.
 TTL_JWKS_SEGUNDOS = 3600
 
 #: Allowlist de algoritmos de firma aceptados.
 ALGORITMOS_PERMITIDOS = ["RS256"]
-
-#: Origenes frontend autorizados como `azp` del token de sesion.
-AZP_PERMITIDOS = frozenset({"http://localhost:4200", "http://localhost:8080"})
 
 #: Margen de reloj para `exp`/`nbf`.
 MARGEN_RELOJ_SEGUNDOS = 10
@@ -134,7 +133,7 @@ def validar_token(token: str, issuer: str, fuente_jwks: FuenteJWKS) -> dict:
     except jwt.PyJWTError as exc:
         raise ErrorAutenticacion("token invalido") from exc
 
-    if claims.get("azp") not in AZP_PERMITIDOS:
+    if claims.get("azp") not in settings.azp_permitidos:
         raise ErrorAutenticacion("origen no autorizado")
     return claims
 

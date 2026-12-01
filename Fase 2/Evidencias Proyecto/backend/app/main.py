@@ -15,7 +15,11 @@ from sqlalchemy.exc import DataError, IntegrityError
 
 from app.api.operativo import router_operativo
 from app.api.v1.api import api_router
-from app.core.config import VERSION_APLICACION, settings
+from app.core.config import (
+    VERSION_APLICACION,
+    settings,
+    validar_lista_origenes,
+)
 from app.core.cors import CORSEstricto
 from app.core.errores_bd import manejador_error_bd
 from app.core.eventos import cerrar_almacen
@@ -81,13 +85,11 @@ def crear_app(cliente_limite=None) -> FastAPI:
 
     #: Feature 024 (D-6): CORS por entorno, sin comodines. La guarda cubre una
     #: instancia mutada en pruebas o un futuro cargador; el fail-fast de la
-    #: variable vacia ya ocurre al construir `Settings`.
-    origenes = settings.origenes_permitidos
-    if not origenes:
-        raise ValueError(
-            "ALLOWED_ORIGINS no puede quedar vacio: declare al menos un "
-            "origen explicito separado por comas."
-        )
+    #: variable vacia ya ocurre al construir `Settings`. Feature 030: la misma
+    #: regla de origenes valida `ALLOWED_ORIGINS` y `AZP_PERMITIDOS`.
+    origenes = validar_lista_origenes(
+        settings.ALLOWED_ORIGINS, "ALLOWED_ORIGINS"
+    )
     aplicacion.add_middleware(
         CORSEstricto,
         allow_origins=origenes,

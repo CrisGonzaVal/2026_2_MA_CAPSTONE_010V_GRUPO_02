@@ -1,7 +1,7 @@
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
-from pydantic import field_validator, model_validator
+from pydantic import ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Version de la aplicacion publicada en OpenAPI y en la metrica
@@ -44,6 +44,68 @@ VERSION_ESQUEMA_OBJETIVO = "016.1"
 #: configuracion llega por variables de entorno (docker compose, Render, Neon).
 DIRECTORIO_BACKEND = Path(__file__).resolve().parents[2]
 
+#: Esquemas aceptados en un origen CORS/`azp`.
+_ESQUEMAS_ORIGEN = frozenset({"http", "https"})
+
+
+def validar_lista_origenes(valor: str, nombre: str) -> list[str]:
+    """Valida una lista de origenes y devuelve las entradas normalizadas.
+
+    Regla unica para `ALLOWED_ORIGINS` (CORS) y `AZP_PERMITIDOS` (Feature 030):
+    lista separada por comas, recortada y sin entradas vacias; cada origen es
+    `http(s)://host[:puerto]`, sin path, barra final, query, fragmento,
+    credenciales ni comodines. Un valor vacio, un `*` o un origen mal formado
+    impiden arrancar: fallar al arrancar es mas barato que un CORS roto en
+    silencio o un `azp` aceptado de mas. La guarda de `crear_app()` reaplica la
+    misma regla porque un `settings` monkeypatcheado no pasa por los
+    validadores de Pydantic.
+    """
+    origenes = [origen.strip() for origen in valor.split(",") if origen.strip()]
+    if not origenes:
+        raise ValueError(
+            f"{nombre} no puede quedar vacio: declare al menos un "
+            "origen explicito separado por comas."
+        )
+    for origen in origenes:
+        _validar_origen(origen, nombre)
+    return origenes
+
+
+def _validar_origen(origen: str, nombre: str) -> None:
+    """Rechaza toda entrada que no sea `http(s)://host[:puerto]`."""
+
+    def rechazar(motivo: str) -> ValueError:
+        return ValueError(
+            f"{nombre} tiene un origen invalido ({origen!r}): {motivo}. "
+            "Use http(s)://host[:puerto], sin path, barra final, query, "
+            "fragmento, comodines ni credenciales."
+        )
+
+    if "*" in origen:
+        raise rechazar("no se admiten comodines")
+    if any(caracter.isspace() for caracter in origen):
+        raise rechazar("no puede contener espacios")
+
+    try:
+        partes = urlsplit(origen)
+    except ValueError:
+        raise rechazar("no es una URL valida") from None
+
+    if partes.scheme.lower() not in _ESQUEMAS_ORIGEN:
+        raise rechazar("el esquema debe ser http o https")
+    if not partes.hostname:
+        raise rechazar("el host no puede quedar vacio")
+    if partes.username is not None or partes.password is not None:
+        raise rechazar("no se admiten credenciales")
+    if partes.path or partes.query or partes.fragment:
+        raise rechazar(
+            "no se admite path, query ni fragmento (la barra final tampoco)"
+        )
+    try:
+        partes.port
+    except ValueError:
+        raise rechazar("el puerto no es valido") from None
+
 
 class Settings(BaseSettings):
     # El `.env` del backend manda sobre el de la raiz: el de la raiz alimenta a
@@ -81,6 +143,9 @@ class Settings(BaseSettings):
     # Feature 024 (D-6): CORS por entorno con lista explicita y sin comodines.
     # Default solo para desarrollo local (4200 dev server, 8080 nginx).
     ALLOWED_ORIGINS: str = "http://localhost:4200,http://localhost:8080"
+    # Feature 030 (AC-9): origenes (`azp`) del token de sesion aceptados. Misma
+    # regla de formato que CORS; el default local conserva la suite heredada.
+    AZP_PERMITIDOS: str = "http://localhost:4200,http://localhost:8080"
     # Feature 024 (R-2): nivel y formato del logging estructurado. Un valor
     # desconocido no rompe el arranque: `core/observabilidad.py` lo normaliza.
     LOG_LEVEL: str = "INFO"
@@ -147,22 +212,17 @@ class Settings(BaseSettings):
             )
         return self
 
-    @field_validator("ALLOWED_ORIGINS")
+    @field_validator("ALLOWED_ORIGINS", "AZP_PERMITIDOS")
     @classmethod
-    def validar_origenes(cls, valor: str) -> str:
-        """Recorta espacios y descarta entradas vacias; exige al menos un origen.
+    def validar_origenes(cls, valor: str, info: ValidationInfo) -> str:
+        """Normaliza y valida la lista con la regla unica de origenes (D-6).
 
         Un `ALLOWED_ORIGINS=""` dejaria la SPA rota con un error de CORS en el
         navegador y un 200 del backend, el diagnostico mas caro de encontrar.
         Fallar al arrancar es mas barato que un fallback silencioso.
         """
-        origenes = [origen.strip() for origen in valor.split(",") if origen.strip()]
-        if not origenes:
-            raise ValueError(
-                "ALLOWED_ORIGINS no puede quedar vacio: declare al menos un "
-                "origen explicito separado por comas."
-            )
-        return ",".join(origenes)
+        nombre = info.field_name or "ALLOWED_ORIGINS"
+        return ",".join(validar_lista_origenes(valor, nombre))
 
     @property
     def origenes_permitidos(self) -> list[str]:
@@ -171,6 +231,14 @@ class Settings(BaseSettings):
             for origen in self.ALLOWED_ORIGINS.split(",")
             if origen.strip()
         ]
+
+    @property
+    def azp_permitidos(self) -> frozenset[str]:
+        return frozenset(
+            origen.strip()
+            for origen in self.AZP_PERMITIDOS.split(",")
+            if origen.strip()
+        )
 
     @field_validator("DB_URL")
     @classmethod

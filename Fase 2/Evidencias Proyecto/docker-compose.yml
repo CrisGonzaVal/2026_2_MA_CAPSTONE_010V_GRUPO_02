@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ============================================
   # DATABASE: PostgreSQL
@@ -13,7 +11,9 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: ${DB_NAME:-apt_erp}
     ports:
-      - "${DB_PORT:-5433}:5432"
+      # Solo loopback (DT-03, Feature 030): el host local accede al 5433, pero
+      # PostgreSQL no queda expuesto a la red local.
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database:/docker-entrypoint-initdb.d

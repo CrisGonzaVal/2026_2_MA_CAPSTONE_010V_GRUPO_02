@@ -25,7 +25,10 @@ def resolver_url_base_datos() -> str:
     )
 
 
-engine = create_engine(resolver_url_base_datos())
+# Feature 030 (AC-10): Neon suspende el computo y deja conexiones muertas en el
+# pool; `pool_pre_ping` las descarta antes de entregarlas a una peticion. El
+# motor de `/ready` conserva su `NullPool` sin pre-ping (cada sonda es efimera).
+engine = create_engine(resolver_url_base_datos(), pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()

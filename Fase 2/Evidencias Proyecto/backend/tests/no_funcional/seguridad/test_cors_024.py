@@ -57,6 +57,21 @@ def test_lista_vacia_impide_construir_la_aplicacion(monkeypatch):
     assert "ALLOWED_ORIGINS" in str(error.value)
 
 
+@pytest.mark.parametrize("valor", ["*", "dominio.com", "https://dominio/app"])
+def test_un_origen_invalido_impide_construir_la_aplicacion(monkeypatch, valor):
+    """Feature 030 (AC-11): la guarda tambien cubre un settings mutado.
+
+    El validador de `Settings` no se ejecuta al monkeypatchear el singleton; la
+    guarda de `crear_app()` aplica la misma regla sobre el valor vigente.
+    """
+    monkeypatch.setattr(settings, "ALLOWED_ORIGINS", valor)
+
+    with pytest.raises(ValueError) as error:
+        crear_app()
+
+    assert "ALLOWED_ORIGINS" in str(error.value)
+
+
 def test_preflight_devuelve_metodos_y_cabeceras_exactos():
     with TestClient(crear_app()) as cliente:
         respuesta = cliente.options(

@@ -9,13 +9,18 @@
     { "source": "/api/v1/dashboard/", "destination": "https://compustock-backend.onrender.com/api/v1/dashboard/" },
     { "source": "/api/v1/notificaciones", "destination": "https://compustock-backend.onrender.com/api/v1/notificaciones/" },
     { "source": "/api/v1/notificaciones/", "destination": "https://compustock-backend.onrender.com/api/v1/notificaciones/" },
+    { "source": "/api/v1/usuarios", "destination": "https://compustock-backend.onrender.com/api/v1/usuarios/" },
+    { "source": "/api/v1/usuarios/", "destination": "https://compustock-backend.onrender.com/api/v1/usuarios/" },
     { "source": "/api/:path*", "destination": "https://compustock-backend.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/api/:path*",
-      "headers": [ { "key": "x-vercel-enable-rewrite-caching", "value": "0" } ]
+      "headers": [
+        { "key": "x-vercel-enable-rewrite-caching", "value": "0" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
     }
   ]
 }

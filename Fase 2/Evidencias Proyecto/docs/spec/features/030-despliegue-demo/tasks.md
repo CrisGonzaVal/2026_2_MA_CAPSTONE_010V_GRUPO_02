@@ -674,6 +674,66 @@ observada del asset inexistente.
 
 ---
 
+## T10.1 — Rewrite de `/usuarios/` y `no-store` en la API (corrección post-despliegue)
+
+**ACs:** AC-13, AC-14 (mismo origen y barra final), AC-15.
+**Toca:** `frontend/vercel.json` + panel.
+**Depende de:** T10 (defecto detectado al verificar el dominio).
+**Manual:** **parcial** (la verificación en Vercel requiere el panel).
+
+**Objetivo:** que la pestaña Usuarios deje de recibir el `index.html` y que las respuestas de la API
+viajen sin caché del CDN.
+
+**Evidencia (02/Dic/2026):**
+
+- `GET https://compustock.vercel.app/api/v1/usuarios/` → **200 `text/html`** (SPA), `X-Vercel-Cache: HIT`,
+  `Age: 6891`.
+- `GET https://compustock.vercel.app/api/v1/usuarios` → **307** hacia
+  `https://compustock-backend.onrender.com/api/v1/usuarios/` (uvicorn, cross-origin).
+- `/api/v1/usuarios/roles`, `/api/v1/organizacion/sedes`, `/api/v1/organizacion/departamentos`,
+  `/api/v1/tickets/7/historial` y `/api/v1/auth/me` → **401 JSON** (los rewrites funcionan).
+- Causa: la regla general `/api/:path*` no cubre rutas con **barra final**; solo los pares exactos. La
+  pestaña Usuarios llama `/api/v1/usuarios/` (con barra) y el `forkJoin` falla entero.
+
+**Pasos:**
+
+- [x] Añadir antes de `/api/:path*` el par exacto `/api/v1/usuarios` y `/api/v1/usuarios/` → destino con
+      barra (sin encadenar rewrites ni producir el 307 cross-origin).
+- [x] Añadir `Cache-Control: no-store` a la entrada de `headers` de `/api/:path*`, junto a
+      `x-vercel-enable-rewrite-caching: 0`.
+- [x] Validar el JSON y el orden de reglas.
+- [ ] Verificar en el dominio (manual): ambas formas de usuarios con 401 JSON sin token y
+      `Cache-Control: no-store`; purgar la caché del proyecto si el CDN conserva el HTML viejo.
+
+**Verificación:**
+
+```powershell
+Get-Content frontend/vercel.json | ConvertFrom-Json | Out-Null
+curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://compustock.vercel.app/api/v1/usuarios/
+curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://compustock.vercel.app/api/v1/usuarios
+curl.exe -s -D - -o NUL https://compustock.vercel.app/api/v1/usuarios/ | Select-String -Pattern "cache-control"
+```
+
+**Esperado:** JSON válido con 12 rewrites (8 canónicas + 2 de usuarios + general + fallback) y una entrada
+de `headers` con las dos cabeceras; en el dominio, ambas formas de usuarios devuelven 401 JSON (sin token)
+con `Cache-Control: no-store`, sin 307 hacia Render y sin HTML de la SPA.
+
+**Hecho cuando:** el rewrite exacto de usuarios está versionado y la verificación en el dominio confirma
+401 JSON en ambas formas y la ausencia de caché de la API. La comprobación en Vercel queda pendiente
+(manual).
+
+**Resultado de archivo (02/Dic/2026):**
+
+- `ConvertFrom-Json` OK; **12 rewrites**: 8 canónicas, 2 de usuarios (`/api/v1/usuarios` y
+  `/api/v1/usuarios/` → destino con barra), la general `/api/:path*` y el fallback `/(.*)`, en ese orden.
+- `headers` de nivel superior con `x-vercel-enable-rewrite-caching: 0` y `Cache-Control: no-store`.
+- `/api/v1/usuarios/roles` no queda atrapada por las reglas exactas de usuarios (sigue por la general);
+  sin `trailingSlash`, sin `cleanUrls` y sin `headers` dentro de reescrituras.
+- Commit y push realizados; la verificación en el dominio y la purga de caché, si hace falta, quedan
+  pendientes (manuales).
+
+---
+
 ## T11 — Segundo pase de variables y login de los cuatro roles (MANUAL)
 
 **ACs:** AC-9 (demo), AC-11 (demo), AC-16.

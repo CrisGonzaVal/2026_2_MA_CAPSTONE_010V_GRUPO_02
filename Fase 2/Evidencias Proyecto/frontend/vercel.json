@@ -1,0 +1,21 @@
+{
+  "outputDirectory": "dist/frontend-app/browser",
+  "rewrites": [
+    { "source": "/api/v1/eventos", "destination": "https://compustock-backend.onrender.com/api/v1/eventos/" },
+    { "source": "/api/v1/eventos/", "destination": "https://compustock-backend.onrender.com/api/v1/eventos/" },
+    { "source": "/api/v1/tickets", "destination": "https://compustock-backend.onrender.com/api/v1/tickets/" },
+    { "source": "/api/v1/tickets/", "destination": "https://compustock-backend.onrender.com/api/v1/tickets/" },
+    { "source": "/api/v1/dashboard", "destination": "https://compustock-backend.onrender.com/api/v1/dashboard/" },
+    { "source": "/api/v1/dashboard/", "destination": "https://compustock-backend.onrender.com/api/v1/dashboard/" },
+    { "source": "/api/v1/notificaciones", "destination": "https://compustock-backend.onrender.com/api/v1/notificaciones/" },
+    { "source": "/api/v1/notificaciones/", "destination": "https://compustock-backend.onrender.com/api/v1/notificaciones/" },
+    { "source": "/api/:path*", "destination": "https://compustock-backend.onrender.com/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/api/:path*",
+      "headers": [ { "key": "x-vercel-enable-rewrite-caching", "value": "0" } ]
+    }
+  ]
+}

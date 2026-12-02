@@ -635,15 +635,25 @@ del fix.
 
 **Pasos:**
 
-- [ ] Crear el archivo con los 8 pares exactos (eventos, tickets, dashboard, notificaciones), la regla
+- [x] Crear el archivo con los 8 pares exactos (eventos, tickets, dashboard, notificaciones), la regla
       `/api/:path*`, el fallback `/(.*)`, `outputDirectory` y el `headers` **de nivel superior** con
       `x-vercel-enable-rewrite-caching: 0`; sustituir `<backend>` por el host real de Render.
-- [ ] Sin `trailingSlash`, `cleanUrls` ni `headers` dentro de una reescritura.
-- [ ] Validar el JSON y hacer commit/push.
+- [x] Sin `trailingSlash`, `cleanUrls` ni `headers` dentro de una reescritura.
+- [x] Validar el JSON y hacer commit/push.
 - [ ] Crear el proyecto en Vercel con **Root Directory `Fase 2/Evidencias Proyecto/frontend`** (relativo
       a la raíz del repositorio); sin variables de entorno. El `vercel.json` se lee desde esa raíz y
       `outputDirectory` sigue siendo `dist/frontend-app/browser`.
 - [ ] Verificar ruta profunda, favicons y API a través del rewrite.
+
+**Nota (01/Dic/2026):** vercel.json listo; pendiente proyecto Vercel del usuario.
+
+**Resultado de archivo (01/Dic/2026):** `frontend/vercel.json` creado y validado con `ConvertFrom-Json`:
+10 rewrites (8 exactas —4 sin barra que van directo al destino con barra y 4 con barra—, la general
+`/api/:path*` y el fallback `/(.*)`), 1 entrada de `headers` de nivel superior con
+`x-vercel-enable-rewrite-caching: 0`, `outputDirectory` `dist/frontend-app/browser`, solo las claves
+`outputDirectory`/`rewrites`/`headers`, sin `trailingSlash`, sin `cleanUrls` y sin `headers` dentro de
+ninguna reescritura. Commit y push realizados; la creación del proyecto y la verificación en el dominio
+quedan pendientes (manuales).
 
 **Verificación:**
 

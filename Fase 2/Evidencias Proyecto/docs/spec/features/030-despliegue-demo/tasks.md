@@ -8,13 +8,15 @@
 > **Sin dependencias nuevas.** No se instala nada en `requirements*.txt` ni en `package.json`. El test de
 > secretos usa `stdlib` + `git`; `vercel.json` es configuración.
 
-> **Granularidad.** 13 tareas (T1–T13) para que `@implementer` ejecute **una por llamada**. T1–T4 son la
-> guardia de secretos y van **antes** de cualquier verificación de cierre (nota 4 del `@reviewer`):
-> primero la prueba en rojo, después `.gitignore`, después plantillas y fixtures, y recién entonces el
-> verde. T9–T12 son **manuales** (paneles y credenciales); no las ejecuta el implementador sin el usuario.
+> **Granularidad.** 14 tareas (T1–T13 + T9.1) para que `@implementer` ejecute **una por llamada**. T1–T4
+> son la guardia de secretos y van **antes** de cualquier verificación de cierre (nota 4 del
+> `@reviewer`): primero la prueba en rojo, después `.gitignore`, después plantillas y fixtures, y recién
+> entonces el verde. T9–T12 son **manuales** (paneles y credenciales); no las ejecuta el implementador sin
+> el usuario. T9.1 nace del fallo real de T9 en Render.
 
-> **Orden.** `T1 → T2 → T3 → T4`; `T5, T6, T7, T8` en cualquier orden tras T4; `T9 → T10 → T11 → T12 →
-> T13`. T10 necesita la URL de Render de T9 y T11 necesita el dominio de Vercel de T10.
+> **Orden.** `T1 → T2 → T3 → T4`; `T5, T6, T7, T8` en cualquier orden tras T4; `T9 → T9.1 → T10 → T11 →
+> T12 → T13`. T9.1 se ejecuta **antes** de crear la SPA; T10 necesita la URL de Render de T9 y T11
+> necesita el dominio de Vercel de T10.
 
 > **Rutas raíz de los paneles.** Render y Vercel las piden **relativas a la raíz del repositorio**
 > (`Proyecto Capstone`), no al workspace local: `Fase 2/Evidencias Proyecto/backend` y
@@ -524,6 +526,98 @@ curl.exe -s https://<backend>.onrender.com/openapi.json | ConvertFrom-Json | Sel
 
 **Hecho cuando:** el servicio responde `/health` y `/ready`, el contrato está en 79 paths, el limitador
 apunta al Redis interno y la evidencia no contiene valores sensibles.
+
+---
+
+## T9.1 — Normalizar `postgresql://` al driver psycopg2
+
+**ACs:** AC-8 (arranque del demo) y el contrato de `DB_URL` de la spec §1.4/§7.1 (“la cadena de Neon sirve
+tal cual”).
+**Toca:** `backend/`.
+**Depende de:** T9 (defecto detectado al desplegar) y T3 (fixtures ya normalizados).
+**Manual:** **parcial** (el push y la verificación en Render requieren el panel).
+
+**Objetivo:** que una cadena `postgresql://…` **sin driver** —la que entrega Neon— arranque el backend sin
+tocar el panel, sin agregar `psycopg` y sin romper la suite.
+
+**Defecto:** SQLAlchemy 2.1 resuelve `postgresql://` al dialecto **psycopg (v3)**, que no está instalado.
+El arranque en Render falla con `ModuleNotFoundError: No module named 'psycopg'` en `create_engine`
+(`app/db/database.py:31`). En local no se vio porque `DB_URL` se compone desde `DB_*` con
+`postgresql+psycopg2://`, `normalizar_cadena_base_datos` solo reescribe `postgres://` y los tests
+**afirman que `postgresql://` se conserva**. Workaround temporal ya aplicado por el usuario en Render:
+`DB_URL` con `+psycopg2` manual.
+
+**Archivos:**
+- `backend/app/core/config.py`.
+- `backend/tests/funcional/unitarios/test_configuracion_base_datos.py`.
+
+**Pasos (prueba primero):**
+
+- [x] Actualizar `test_la_url_completa_tiene_prioridad_sobre_los_componentes`: la URL
+      `postgresql://…?sslmode=require` ahora se espera como `postgresql+psycopg2://…?sslmode=require`
+      (la prioridad sobre `DB_*` no cambia).
+- [x] Actualizar `test_recorta_espacios_y_conserva_el_esquema_postgresql`: recorta y **normaliza**; se
+      renombra a `test_recorta_espacios_y_normaliza_el_esquema_postgresql` y se justifica en la tarea (la
+      expectativa cambia a propósito, no se relaja para que pase).
+- [x] Añadir un caso `postgresql+psycopg2://…` que quede **idempotente** (sin doble driver) y un caso
+      `postgres://…` que siga normalizando a `postgresql+psycopg2://`.
+- [x] `normalizar_cadena_base_datos`: reescribir `postgresql://` y `postgres://` a
+      `postgresql+psycopg2://`; no tocar una URL que ya trae `+psycopg2`; conservar credenciales, host,
+      puerto, base y **query string** (`?sslmode=require`).
+- [x] **No** agregar `psycopg` a `requirements.txt`: el driver del proyecto es `psycopg2-binary`.
+
+**Verificación:**
+
+```powershell
+cd backend
+pytest tests/funcional/unitarios/test_configuracion_base_datos.py -v
+pytest
+```
+
+```powershell
+git add backend/app/core/config.py backend/tests/funcional/unitarios/test_configuracion_base_datos.py
+git commit -m "fix(030): normalizar postgresql:// a psycopg2 en DB_URL"
+git push
+```
+
+```powershell
+# Tras el redeploy automático de Render, con DB_URL SIN driver y con ?sslmode=require:
+curl.exe -s -o NUL -w "%{http_code}" https://<backend>.onrender.com/health
+curl.exe -s https://<backend>.onrender.com/ready
+```
+
+**Esperado:** los tres casos de normalización y la suite global en verde; Render arranca con la URL **sin
+driver**, `/health` 200 y `/ready` `{"status":"ready"}`.
+
+**Hecho cuando:** la cadena de Neon sirve tal cual (sin `+psycopg2` manual), la normalización es
+idempotente, la query string se conserva, no se agregó `psycopg` y la evidencia registra ambas formas
+(`postgresql://` y `postgresql+psycopg2://`) funcionando. El workaround del panel puede retirarse después
+del fix.
+
+- [x] **T9.1 completada (01/Dic/2026).**
+
+**Resultado (01/Dic/2026):**
+
+- **Causa corregida:** `normalizar_cadena_base_datos` reescribe **ambos** esquemas sin driver
+  (`postgresql://` y `postgres://`) a `postgresql+psycopg2://`; una URL con driver explícito
+  (`postgresql+psycopg2://…`) queda idéntica. Credenciales, host, puerto, base y `?sslmode=require` se
+  conservan. No se agregó nada a `requirements.txt`.
+- **Tests unitarios:** `test_configuracion_base_datos.py` → **9 passed** en 1,72 s. Antes del cambio:
+  **2 failed / 7 passed** (la prioridad y el recorte esperaban `postgresql://` sin driver). Se renombró
+  `test_recorta_espacios_y_conserva_el_esquema_postgresql` a
+  `test_recorta_espacios_y_normaliza_el_esquema_postgresql` y se agregó
+  `test_la_url_con_driver_psycopg2_es_idempotente`. Las expectativas cambian a propósito por el nuevo
+  contrato; no se relaja ninguna aserción.
+- **Normalización de la evidencia del plan:** la tabla de `plan.md` §2.2.1 usaba el fixture
+  `u:p@h` (host `h`), que el test de secretos marca (5 hallazgos del caso 3). Se normalizó a
+  `tu_usuario:tu_clave@host_falso` —la misma decisión C-04 de T3— sin cambiar el contrato descrito:
+  ambas formas de la tabla siguen siendo el ejemplo de entrada/salida.
+- **Suite global:** `pytest` → **2575 passed, 145 skipped, 0 failed** en 632,20 s (10:32); es el conteo
+  previo (2574) más el caso idempotente nuevo. El test de secretos quedó **30/30** antes y después del
+  commit.
+- **Render:** falta el redeploy y la comprobación manual (`/health` 200 y `/ready` ready con `DB_URL` sin
+  driver). Tras el redeploy, el panel puede conservar `DB_URL` con `+psycopg2` **o** volver a la cadena
+  de Neon sin driver: las dos formas normalizan al mismo dialecto.
 
 ---
 

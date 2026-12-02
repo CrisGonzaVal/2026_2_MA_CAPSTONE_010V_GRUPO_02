@@ -30,9 +30,10 @@ El cambio de producto es mínimo y acotado: `backend/Dockerfile` (puerto inyecta
 Compose local (DT-03) es de dos líneas. El despliegue, la rotación de secretos y el runbook son
 documentación y operación manual en paneles.
 
-La feature se implementa en **13 tareas**: T1–T4 son la guardia de secretos (rojo → verde, incluida la
-normalización de fixtures que exige la nota 4), T5–T8 son los cambios de código y configuración, T9–T12
-son el despliegue real y la verificación end-to-end, y T13 es el cierre. **El SSE en vivo es requisito de
+La feature se implementa en **14 tareas** (T1–T13 + T9.1): T1–T4 son la guardia de secretos (rojo →
+verde, incluida la normalización de fixtures que exige la nota 4), T5–T8 son los cambios de código y
+configuración, T9–T12 son el despliegue real y la verificación end-to-end, **T9.1** corrige el
+normalizador de `DB_URL` detectado al desplegar, y T13 es el cierre. **El SSE en vivo es requisito de
 cierre** y se prueba tras el segundo pase de variables, no al final.
 
 ## 1. Estado verificado y frontera
@@ -51,6 +52,7 @@ cierre** y se prueba tras el segundo pase de variables, no al final.
 | `env.example` no lista `ALLOWED_ORIGINS`, Redis, límite de tasa ni tiempo real | `env.example:13-32` |
 | `docker-compose.yml` tiene `version: '3.8'` y publica `"${DB_PORT:-5433}:5432"` en todas las interfaces | `docker-compose.yml:1,15-16` |
 | El test unitario de configuración usa `u:p@neon.example` y `u:p@h…` (dos cadenas con `h`) | `test_configuracion_base_datos.py:61,72,78` |
+| `normalizar_cadena_base_datos` solo reescribe `postgres://`; una `postgresql://` sin driver se conserva y SQLAlchemy 2.1 la resuelve a **psycopg v3**, que no está instalado | `config.py:175-187`; `test_configuracion_base_datos.py:61-80`; fallo del arranque en Render (T9) |
 | La suite vigente es **2508/145** y `ng test` **906**; el contrato es **77** matriz / **79** paths | `MEMORY.md` (30/Nov/2026) |
 | La base del demo está sembrada: 4 tenants, 26/23 tablas, `016.1`, mapa 17, funciones 28, proveedores 3 | contexto verificado de la spec §1.4 |
 
@@ -99,7 +101,7 @@ CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT} --no-a
 **Verificación (AC-7):** construir y correr con `PORT=9090` y sin `PORT`; `/health` debe responder en el
 puerto correspondiente.
 
-### 2.2 `backend/app/core/config.py` — orígenes por entorno con regla exacta
+### 2.2 `backend/app/core/config.py` — orígenes por entorno y normalización de `DB_URL`
 
 Se agrega la variable y **un único validador compartido** por las dos listas:
 
@@ -129,6 +131,33 @@ cubre una vez; copiarlo permite que las dos listas se desincronicen (H-12/H-28).
 **Alternativa descartada:** validar solo en `main.py` — un `Settings()` con `*` arrancaría y el fallo
 aparecería en la primera petición. **Alternativa descartada:** un módulo `origenes.py` nuevo — añade una
 capa para dos funciones.
+
+#### 2.2.1 `DB_URL` sin driver (defecto detectado al desplegar T9)
+
+SQLAlchemy **2.1** resuelve el esquema `postgresql://` **sin driver** al dialecto **psycopg (v3)**, que
+no está instalado (el proyecto usa `psycopg2-binary`). La cadena de Neon llega exactamente así y el
+arranque falla con `ModuleNotFoundError: No module named 'psycopg'` en `create_engine`
+(`app/db/database.py:31`). En local no se detectó porque la URL se compone desde `DB_*` con
+`postgresql+psycopg2://` y el normalizador actual solo reescribe `postgres://`.
+
+`normalizar_cadena_base_datos` pasa a reescribir **los dos esquemas sin driver** a
+`postgresql+psycopg2://`, conservando credenciales, host, puerto, base y **query string**
+(`?sslmode=require`):
+
+| Entrada | Salida |
+|---|---|
+| `postgresql://tu_usuario:tu_clave@host_falso/db?sslmode=require` | `postgresql+psycopg2://tu_usuario:tu_clave@host_falso/db?sslmode=require` |
+| `postgres://tu_usuario:tu_clave@host_falso:5432/db` | `postgresql+psycopg2://tu_usuario:tu_clave@host_falso:5432/db` |
+| `postgresql+psycopg2://tu_usuario:tu_clave@host_falso/db` | idéntica (idempotente) |
+
+No se agrega `psycopg` a `requirements.txt`: el driver del proyecto es `psycopg2-binary`.
+
+**Por qué normalizar en vez de exigir `+psycopg2`:** el contrato de la spec es que **la cadena de Neon
+sirve tal cual** (§1.4/§7.1); pedir un retoque manual en el panel ya falló una vez y no es reproducible.
+
+**Alternativa descartada:** instalar `psycopg` v3 — cambia el driver de toda la suite y duplica
+dependencias de PostgreSQL. **Alternativa descartada:** documentar que la URL “debe llevar `+psycopg2`” —
+deja un paso manual que contradice el contrato y vuelve a romperse en el próximo proveedor.
 
 ### 2.3 `backend/app/core/security.py` — la allowlist se lee de la configuración
 
@@ -317,6 +346,7 @@ Los valores sensibles se enmascaran; se documentan las URLs públicas.
 | **TD-8** | El Compose **no** recibe `AZP_PERMITIDOS`: el default de `Settings` cubre local. | D-15 limita el cambio a `version:` y al mapeo del 5433. Alternativa: añadir la variable al Compose, que rompe esa restricción sin aportar nada. |
 | **TD-9** | La evidencia se escribe en `evidencia/README.md`, con capturas enmascaradas y sin cadena de Neon. | Es el patrón de 014/020/021/024/028. Alternativa: dejar los pasos solo en la spec, que ya remite a la evidencia. |
 | **TD-10** | **Sin `render.yaml`.** Configuración por panel + runbook. | Un blueprint con secretos es un vector de fuga y puede divergir del panel (D-11). |
+| **TD-11** | `normalizar_cadena_base_datos` reescribe `postgresql://` **y** `postgres://` sin driver a `postgresql+psycopg2://`, conserva la query string y es idempotente con `+psycopg2`. | SQLAlchemy 2.1 resuelve `postgresql://` a **psycopg v3**, que no está instalado; la cadena de Neon debe servir tal cual. Alternativa: instalar `psycopg` (cambia el driver) o exigir `+psycopg2` en el panel (paso manual que ya falló). |
 
 ## 4. Orden de despliegue real
 
@@ -336,6 +366,11 @@ El orden es normativo y no se salta ningún paso (spec §6):
 > `Fase 2/Evidencias Proyecto/frontend`. El `vercel.json` vive en `frontend/` y se lee desde esa raíz; el
 > `outputDirectory` sigue siendo `dist/frontend-app/browser`.
 
+> **Corrección T9.1 entre los pasos 2 y 3.** El arranque en Render destapó que `postgresql://` sin
+> driver resuelve a psycopg v3 (no instalado). Antes de crear la SPA se ejecuta **T9.1** (normalizador),
+> se hace push y Render redespliega; la verificación del paso 2 se repite con la URL **sin driver** y
+> `?sslmode=require`.
+
 **Dependencia circular de dominios:** el backend se despliega primero para obtener su URL (que necesita
 `vercel.json`); la SPA se despliega después para obtener su dominio (que necesita `ALLOWED_ORIGINS` y
 `AZP_PERMITIDOS`). El ciclo se corta con un segundo pase **de solo variables** sobre el backend, que
@@ -352,6 +387,7 @@ respondió; se mide la duración del arranque en frío y se registra.
 |---|---|---|
 | `.gitignore` + plantillas + test de secretos | `test_secretos_versionado_030.py` (4 casos + positivo/negativo) | `cd backend; pytest tests/no_funcional/seguridad/test_secretos_versionado_030.py -v` |
 | `config.py` (orígenes) | Casos válidos e inválidos por `Settings(_env_file=None, …)` | `pytest tests/no_funcional/seguridad/test_azp_030.py -v` |
+| `config.py` (`DB_URL`) | `postgresql://` y `postgres://` → `postgresql+psycopg2://`, query string conservada e idempotencia | `pytest tests/funcional/unitarios/test_configuracion_base_datos.py -v` |
 | `security.py` | `azp` default, configurado, ajeno, ausente | ídem + `test_auth.py` |
 | `ALLOWED_ORIGINS` | Rechazo de `*`, barra final, sin esquema, path y lista vacía | `pytest tests/no_funcional/seguridad/test_cors_024.py -v` |
 | `database.py` | `_pre_ping` en negocio y `NullPool` en readiness | `pytest tests/funcional/unitarios/test_pool_pre_ping_030.py -v` |

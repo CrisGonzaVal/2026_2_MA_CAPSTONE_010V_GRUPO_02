@@ -243,15 +243,21 @@ class Settings(BaseSettings):
     @field_validator("DB_URL")
     @classmethod
     def normalizar_cadena_base_datos(cls, valor: str) -> str:
-        """Acepta el esquema `postgres://` que entregan algunos proveedores.
+        """Fija el driver `psycopg2` en las cadenas sin driver de los proveedores.
 
-        SQLAlchemy 2 solo reconoce `postgresql`/`postgresql+psycopg2`; una URL
-        copiada tal cual de Neon o Render con `postgres://` romperia al crear el
-        motor con `NoSuchModuleError`.
+        SQLAlchemy 2.1 resuelve `postgresql://` (sin driver) al dialecto psycopg
+        v3, que no esta instalado: el proyecto usa `psycopg2-binary`. Neon y
+        Render entregan la cadena sin driver, asi que se reescriben los dos
+        esquemas sin driver a `postgresql+psycopg2://`; una URL que ya trae un
+        driver explicito queda identica (idempotente). Se conservan credenciales,
+        host, puerto, base y query string.
         """
         valor = valor.strip()
-        if valor.startswith("postgres://"):
-            return "postgresql+psycopg2://" + valor.removeprefix("postgres://")
+        for esquema_sin_driver in ("postgresql://", "postgres://"):
+            if valor.startswith(esquema_sin_driver):
+                return "postgresql+psycopg2://" + valor.removeprefix(
+                    esquema_sin_driver
+                )
         return valor
 
     @model_validator(mode="after")

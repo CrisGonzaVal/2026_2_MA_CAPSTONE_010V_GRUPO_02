@@ -67,7 +67,7 @@ def test_la_url_completa_tiene_prioridad_sobre_los_componentes():
     )
 
     assert configuracion.DB_URL == (
-        "postgresql://tu_usuario:tu_clave@neon.example/neondb"
+        "postgresql+psycopg2://tu_usuario:tu_clave@neon.example/neondb"
         "?sslmode=require"
     )
 
@@ -83,14 +83,29 @@ def test_normaliza_el_esquema_postgres_que_entregan_los_proveedores():
     )
 
 
-def test_recorta_espacios_y_conserva_el_esquema_postgresql():
+def test_recorta_espacios_y_normaliza_el_esquema_postgresql():
     configuracion = Settings(
         _env_file=None,
         DB_URL="  postgresql://tu_usuario:tu_clave@host_falso/db  ",
     )
 
     assert configuracion.DB_URL == (
-        "postgresql://tu_usuario:tu_clave@host_falso/db"
+        "postgresql+psycopg2://tu_usuario:tu_clave@host_falso/db"
+    )
+
+
+def test_la_url_con_driver_psycopg2_es_idempotente():
+    configuracion = Settings(
+        _env_file=None,
+        DB_URL=(
+            "postgresql+psycopg2://tu_usuario:tu_clave@host_falso"
+            "/db?sslmode=require"
+        ),
+    )
+
+    assert configuracion.DB_URL == (
+        "postgresql+psycopg2://tu_usuario:tu_clave@host_falso"
+        "/db?sslmode=require"
     )
 
 

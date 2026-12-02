@@ -97,8 +97,9 @@ que falle y un procedimiento de rotación documentado.
   `version_esquema 016.1`, mapa de 17 usuarios, 28 filas de funciones por institución (4 × 7) y 3
   proveedores. La cadena directa exige TLS (`sslmode=require`).
 - **El backend ya acepta una cadena completa.** `DB_URL` tiene prioridad sobre los componentes
-  `DB_*`, normaliza el esquema `postgres://` que entregan algunos proveedores y llega con
-  `?sslmode=require` sin cambios de código.
+  `DB_*` y **normaliza el esquema sin driver** (`postgres://` y `postgresql://`) a
+  `postgresql+psycopg2://`, de modo que la cadena de Neon y la de cualquier proveedor sirven **tal
+  cual**, con `?sslmode=require`, sin cambios de código.
 - **`/health` es liveness y no toca la base** (Feature 024): es exactamente la sonda que necesita un
   proveedor que reinicia por salud y que duerme el servicio por inactividad.
 - **El limitador ya acepta las dos formas de URL de Redis** (Feature 025): `redis://` para la red

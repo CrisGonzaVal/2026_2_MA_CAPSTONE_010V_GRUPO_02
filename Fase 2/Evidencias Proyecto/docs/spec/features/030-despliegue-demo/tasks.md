@@ -734,6 +734,62 @@ con `Cache-Control: no-store`, sin 307 hacia Render y sin HTML de la SPA.
 
 ---
 
+## T10.2 — Rewrite de las rutas de control con barra final (corrección post-despliegue)
+
+**ACs:** AC-13, AC-14 (mismo origen y barra final), AC-15.
+**Toca:** `frontend/vercel.json` + panel.
+**Depende de:** T10.1 (misma causa: la regla general no cubre la barra final).
+**Manual:** **parcial** (la comprobación en Vercel requiere el panel).
+
+**Objetivo:** que el portal de control del Superadmin deje de recibir el `index.html` en las rutas que
+llama con barra final.
+
+**Evidencia (02/Dic/2026):**
+
+- `GET https://compustock.vercel.app/api/v1/control/instituciones/` → **200 `text/html`** (SPA).
+- `GET https://compustock.vercel.app/api/v1/control/instituciones/1/usuarios/` → **200 `text/html`** (SPA).
+- Causa: misma que T10.1; la regla general `/api/:path*` no cubre rutas con barra final. Revisado
+  `frontend/src/app/features/control/services/control.service.ts`: las llamadas con barra final son
+  `GET/POST /control/instituciones/` y `GET/POST /control/instituciones/:institucionId/usuarios/`; el
+  detalle, `estado` y `capacidades` no llevan barra y siguen por la regla general.
+
+**Pasos:**
+
+- [x] Añadir antes de `/api/:path*` dos pares exactos (con y sin barra) para
+      `/api/v1/control/instituciones` y `/api/v1/control/instituciones/:institucionId/usuarios`, con
+      destino directo a la forma con barra.
+- [x] Validar el JSON, el orden y que las reglas exactas no atrapen el detalle ni `capacidades`.
+- [ ] Verificar en el dominio (manual): ambas rutas de control con 401 JSON sin token, sin 307 ni HTML;
+      probar el portal del Superadmin en incógnito y purgar caché si el CDN conserva el HTML viejo.
+
+**Verificación:**
+
+```powershell
+Get-Content frontend/vercel.json | ConvertFrom-Json | Out-Null
+curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://compustock.vercel.app/api/v1/control/instituciones/
+curl.exe -s -o NUL -w "%{http_code} %{content_type}`n" https://compustock.vercel.app/api/v1/control/instituciones/1/usuarios/
+```
+
+**Esperado:** JSON válido con 16 rewrites (8 canónicas + 2 usuarios + 4 control + general + fallback) y el
+`headers` de nivel superior intacto; en el dominio, ambas rutas devuelven 401 JSON sin token, sin 307 hacia
+Render y sin HTML de la SPA.
+
+**Hecho cuando:** los cuatro rewrites de control están versionados y la verificación en el dominio
+confirma 401 JSON en las rutas de control. La comprobación en Vercel queda pendiente (manual).
+
+**Resultado de archivo (02/Dic/2026):**
+
+- `ConvertFrom-Json` OK; **16 rewrites** en orden: 8 canónicas → 2 de usuarios → 4 de control → general →
+  fallback.
+- Las cuatro reglas de control apuntan a la forma con barra; `/api/v1/control/instituciones/1` (detalle) y
+  `.../1/capacidades` **no** quedan atrapadas por ellas y siguen por `/api/:path*`.
+- `headers` de nivel superior intacto con `x-vercel-enable-rewrite-caching: 0` y
+  `Cache-Control: no-store`; sin `trailingSlash`, sin `cleanUrls` y sin `headers` dentro de reescrituras.
+- Commit y push realizados; la verificación en el dominio y la purga de caché, si hace falta, quedan
+  pendientes (manuales).
+
+---
+
 ## T11 — Segundo pase de variables y login de los cuatro roles (MANUAL)
 
 **ACs:** AC-9 (demo), AC-11 (demo), AC-16.

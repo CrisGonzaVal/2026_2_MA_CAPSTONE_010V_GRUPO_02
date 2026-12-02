@@ -11,6 +11,10 @@
     { "source": "/api/v1/notificaciones/", "destination": "https://compustock-backend.onrender.com/api/v1/notificaciones/" },
     { "source": "/api/v1/usuarios", "destination": "https://compustock-backend.onrender.com/api/v1/usuarios/" },
     { "source": "/api/v1/usuarios/", "destination": "https://compustock-backend.onrender.com/api/v1/usuarios/" },
+    { "source": "/api/v1/control/instituciones", "destination": "https://compustock-backend.onrender.com/api/v1/control/instituciones/" },
+    { "source": "/api/v1/control/instituciones/", "destination": "https://compustock-backend.onrender.com/api/v1/control/instituciones/" },
+    { "source": "/api/v1/control/instituciones/:institucionId/usuarios", "destination": "https://compustock-backend.onrender.com/api/v1/control/instituciones/:institucionId/usuarios/" },
+    { "source": "/api/v1/control/instituciones/:institucionId/usuarios/", "destination": "https://compustock-backend.onrender.com/api/v1/control/instituciones/:institucionId/usuarios/" },
     { "source": "/api/:path*", "destination": "https://compustock-backend.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],

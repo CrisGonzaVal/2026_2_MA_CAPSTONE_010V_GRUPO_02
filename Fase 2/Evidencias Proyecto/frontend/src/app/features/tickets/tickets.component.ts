@@ -26,8 +26,10 @@ import {
   CatalogosTicket,
   DetalleTicketCrear,
   GestorProceso,
+  IdentidadAutenticada,
   Prioridad,
   ProductoCatalogo,
+  SedeEfectiva,
   Solicitante,
   Ticket,
   TicketCrear,
@@ -220,6 +222,47 @@ const PERIODOS_TABLERO: readonly PeriodoTablero[] = [
 const ORDENES_TABLERO: readonly OrdenTablero[] = ['recientes', 'antiguos'];
 
 /**
+ * Alcance de presentación del tablero (enmienda §9, D-13…D-20).
+ *
+ * El Bodeguero opera una sola sede, así que su tablero se acota a la sede de
+ * su identidad sin ofrecer un selector (D-13). Los demás roles conservan la
+ * vista institucional (`todos`). `sin-identidad` es el estado defensivo
+ * fail-closed: no se pinta la institución completa mientras la identidad no se
+ * resuelva (D-20). `sin-sede` es un Bodeguero sin sede: el tablero se sustituye
+ * por un aviso y no hay fallback a la institución (D-16).
+ */
+export type AlcanceTablero =
+  | { tipo: 'sin-identidad' }
+  | { tipo: 'todos' }
+  | { tipo: 'sede'; sede: SedeEfectiva }
+  | { tipo: 'sin-sede' };
+
+/**
+ * Resuelve el alcance del tablero a partir de la identidad de `/auth/me`
+ * (`identidad.sede`, ya acotada por el servidor). Es una función pura y la
+ * única fuente de la regla:
+ *
+ * - `identidad === null` conserva el alcance anterior (D-20): perder la
+ *   identidad después del montaje no amplía la vista a la institución.
+ * - Un rol distinto del exacto `Bodeguero` no se acota (`todos`); no hay alias.
+ * - Bodeguero con sede → `sede`; Bodeguero sin sede → `sin-sede` (fail-closed).
+ */
+export function calcularAlcance(
+  identidad: IdentidadAutenticada | null,
+  anterior: AlcanceTablero
+): AlcanceTablero {
+  if (identidad === null) {
+    return anterior;
+  }
+  if (identidad.rol !== 'Bodeguero') {
+    return { tipo: 'todos' };
+  }
+  return identidad.sede
+    ? { tipo: 'sede', sede: identidad.sede }
+    : { tipo: 'sin-sede' };
+}
+
+/**
  * Inicio local (00:00:00.000) del periodo calendario, construido por campos y
  * sin restar duraciones. `semana` usa lunes como primer día: retrocede
  * `(getDay() + 6) % 7` días desde la medianoche de hoy.
@@ -317,6 +360,41 @@ export class TicketsComponent implements OnDestroy {
   /** Orden dentro de cada columna; `recientes` conserva AC-2 por defecto (AC-29). */
   readonly orden = signal<OrdenTablero>('recientes');
 
+  /**
+   * Identidad de sesión, inyectada **antes** de `alcance` porque la señal se
+   * inicializa con la identidad vigente al construir el componente (plan §8.2).
+   * El resto de consumos —modal, `puedeCrearPedido`, `identidad`— leen esta
+   * misma instancia.
+   */
+  private readonly autenticacion = inject(AutenticacionService);
+
+  /**
+   * Alcance de presentación del tablero (enmienda §9, D-13…D-20). La señal es
+   * la fuente única del alcance vigente; `calcularAlcance` define la regla
+   * sobre la identidad (`/auth/me`) y los derivados de abajo la presentan.
+   * Nace con la identidad ya resuelta —el guard de rol la espera— y, si no la
+   * hay, en `sin-identidad` (fail-closed): no se cae a la institución completa
+   * sin identidad (D-20).
+   */
+  readonly alcance = signal<AlcanceTablero>(
+    calcularAlcance(this.autenticacion.identidad(), { tipo: 'sin-identidad' })
+  );
+
+  /** `true` solo para un Bodeguero sin sede: la vista muestra el aviso (D-16). */
+  readonly esBodegueroSinSede = computed(() => this.alcance().tipo === 'sin-sede');
+
+  /** Nombre de la sede del alcance; vacío cuando no hay sede que mostrar. */
+  readonly nombreSede = computed(() => {
+    const alcance = this.alcance();
+    return alcance.tipo === 'sede' ? alcance.sede.nombre : '';
+  });
+
+  /** `true` cuando hay tablero que pintar: sin sede o sin identidad, no (D-16/D-20). */
+  readonly mostrarTablero = computed(() => {
+    const tipo = this.alcance().tipo;
+    return tipo === 'todos' || tipo === 'sede';
+  });
+
   /** Hay algun filtro activo: distingue el vacio "por filtros" del vacio real (AC-5). */
   readonly hayFiltros = computed(
     () =>
@@ -343,8 +421,20 @@ export class TicketsComponent implements OnDestroy {
    * contadores de cada columna (`tarjetas.length`) quedan ya "despues de
    * filtrar" (AC-3) sin una señal de contador aparte. Los tres predicados se
    * combinan en interseccion (AC-7, D-6).
+   *
+   * Desde la enmienda §9 (D-17), el **alcance por sede** va primero: el
+   * Bodeguero solo conserva los pedidos con `ticket.sede_id === alcance.sede.sede_id`
+   * (igualdad estricta: `null`/`undefined` nunca coinciden, D-15) y el resto de
+   * roles conserva el conjunto completo. `sin-sede` y `sin-identidad` son
+   * fail-closed y devuelven `[]`: no hay tablero que pintar (D-16/D-20). El
+   * alcance no entra en `hayFiltros()`: no es un filtro del usuario (D-17).
    */
   readonly columnas = computed<ColumnaKanban[]>(() => {
+    const alcance = this.alcance();
+    if (alcance.tipo === 'sin-sede' || alcance.tipo === 'sin-identidad') {
+      return [];
+    }
+    const sede = alcance.tipo === 'sede' ? alcance.sede : null;
     const prioridad = this.filtroPrioridad();
     const busqueda = this.normalizar(this.busqueda());
     const inicio = inicioDePeriodo(this.filtroPeriodo(), new Date());
@@ -352,6 +442,7 @@ export class TicketsComponent implements OnDestroy {
 
     const filtrados = this.tickets().filter(
       (ticket) =>
+        (sede === null || ticket.sede_id === sede.sede_id) &&
         (prioridad === null || ticket.prioridad_id === prioridad) &&
         (busqueda === '' || this.normalizar(ticket.asunto).includes(busqueda)) &&
         (inicio === null ||
@@ -549,7 +640,6 @@ export class TicketsComponent implements OnDestroy {
   }
 
   private readonly servicioTickets = inject(TicketService);
-  private readonly autenticacion = inject(AutenticacionService);
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly servicioTiempoReal = inject(TiempoRealService);
 
@@ -616,6 +706,22 @@ export class TicketsComponent implements OnDestroy {
   readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
 
   constructor() {
+    // Sincroniza el alcance con la identidad de `/auth/me` (D-13…D-20). Escribe
+    // una señal dentro del efecto —de ahí `allowSignalWrites`— y **no** lee
+    // `alcance()`: leerla crearía un ciclo consigo mismo. Si la identidad es
+    // `null` no escribe y se conserva el último alcance de sede conocido; así
+    // perder la identidad después del montaje no amplía la vista a la
+    // institución (D-20). El `anterior` solo importa en la inicialización.
+    effect(
+      () => {
+        const identidad = this.autenticacion.identidad();
+        if (identidad !== null) {
+          this.alcance.set(calcularAlcance(identidad, { tipo: 'sin-identidad' }));
+        }
+      },
+      { allowSignalWrites: true }
+    );
+
     // El `effect` corre **después** del render, que es justo lo que necesita:
     // con `@if (modalAbierto())` el `<dialog>` no existe en el DOM hasta que
     // Angular lo crea, asi que llamar a `showModal()` desde el `(click)` del

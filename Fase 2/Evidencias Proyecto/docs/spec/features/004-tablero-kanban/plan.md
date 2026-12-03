@@ -346,3 +346,212 @@ No se toca `inventario.component.spec.ts` ni ninguna suite fuera de tickets.
   la fila 004 en `roadmap.md` y `MEMORY.md`, y grep de coherencia. La 004 conserva su cierre
   histórico: esta enmienda se registra como adición, no como reapertura. La línea `Estado:` de
   `spec.md` la actualiza T12 al cerrar; este plan no la edita.
+
+## 8. Plan de la enmienda §9: alcance del tablero por sede del Bodeguero
+
+Spec: `spec.md` §9 (D-13…D-20, AC-31…AC-40), **aprobada el 02/Dic/2026**; la línea `Estado:` ya
+registra la aprobación. Es un cambio **solo de frontend**: no toca backend, `ticket.service.ts`,
+DTOs, DDL, semilla, matriz, OpenAPI, `stack.md`, detalle, badge, hub, dashboard, compras ni
+inventario. No reabre la 007: el alcance es presentación y la API conserva su alcance
+institucional.
+
+### 8.1 Inventario de archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `frontend/src/app/features/tickets/tickets.component.ts` | Tipo `AlcanceTablero`; helper puro `calcularAlcance(identidad, anterior)`; señal `alcance`; `effect` de sincronización; filtro por sede en `columnas()` antes de periodo, prioridad y búsqueda; getters `nombreSede()` y `esBodegueroSinSede()`; `hayFiltros()` intacto. |
+| `frontend/src/app/features/tickets/tickets.component.html` | Nota de alcance con sede; aviso sin sede; ocultación de la barra de filtros y del tablero en el estado sin sede; conservación de esqueleto, error y reintento; sin `styles`/`styleUrls` ni `<style>`. |
+| `frontend/src/app/features/tickets/tickets.component.spec.ts` | `describe` nuevo con fixtures de dos sedes, `null`/`undefined`, identidad Bodeguero/Administrador/Solicitante/desconocida, sin sede, pérdida de identidad, refresco 028 y red. |
+
+**Sin cambios:** `frontend/src/app/features/tickets/services/ticket.service.ts`, cualquier archivo
+de `backend/`, `database/`, `stack.md`, la 013/018/028, la vista de detalle y el badge de acciones
+pendientes. No hay endpoint, parámetro ni DTO nuevos.
+
+### 8.2 Estado, señal de alcance y cadena de cálculo
+
+El alcance se resuelve con un helper puro y una señal; no se consulta `/auth/me` de nuevo:
+
+```ts
+type AlcanceTablero =
+  | { tipo: 'sin-identidad' }
+  | { tipo: 'todos' }
+  | { tipo: 'sede'; sede: SedeEfectiva }
+  | { tipo: 'sin-sede' };
+
+export function calcularAlcance(
+  identidad: IdentidadAutenticada | null,
+  anterior: AlcanceTablero,
+): AlcanceTablero {
+  if (identidad === null) return anterior; // D-20: conserva el último alcance
+  if (identidad.rol !== 'Bodeguero') return { tipo: 'todos' };
+  return identidad.sede
+    ? { tipo: 'sede', sede: identidad.sede }
+    : { tipo: 'sin-sede' };
+}
+```
+
+- **Inicialización sin parpadeo:** `alcance` nace con
+  `calcularAlcance(this.autenticacion.identidad(), { tipo: 'sin-identidad' })`. Para que el campo
+  esté disponible, la inyección `private readonly autenticacion = inject(AutenticacionService)`
+  debe declararse **antes** de `alcance` (hoy está más abajo) o inicializar `alcance` en el
+  constructor.
+- **Sincronización:** un `effect` en el constructor relee `autenticacion.identidad()` y, si no es
+  `null`, hace `alcance.set(calcularAlcance(identidad, { tipo: 'sin-identidad' }))`; si es `null`,
+  **no escribe** y conserva el último alcance (D-20). No debe leer `alcance()` dentro del efecto
+  (crearía un bucle); el `anterior` solo importa en la inicialización. Usar
+  `{ allowSignalWrites: true }` (Angular 18). El efecto existente del `<dialog>` se conserva.
+- **`columnas()`:** lee `alcance()`; si es `sin-sede` o `sin-identidad`, devuelve `[]` (defensivo,
+  el template no pinta tablero). Si es `sede`, filtra `tickets()` por
+  `ticket.sede_id === alcance.sede.sede_id` **antes** del filtro actual de periodo, prioridad y
+  búsqueda. La igualdad estricta excluye `null` y `undefined` sin una rama adicional. Si es
+  `todos`, conserva el conjunto completo.
+- **Contadores y vacíos:** se mantienen `tarjetas.length` y los mensajes actuales; `hayFiltros()`
+  **no** incluye el alcance (D-17). El orden de §8 se aplica después de agrupar, dentro de cada
+  columna, como hoy.
+- **Derivados:** `esBodegueroSinSede = computed(() => alcance().tipo === 'sin-sede')`,
+  `nombreSede = computed(() => alcance().tipo === 'sede' ? alcance().sede.nombre : '')` y
+  `mostrarTablero = computed(() => alcance().tipo === 'todos' || alcance().tipo === 'sede')`.
+- **Identidad perdida tras el montaje:** el efecto conserva el último alcance; si la identidad
+  vuelve con otra sede, se recalcula. Si el componente se montara defensivamente sin identidad,
+  `sin-identidad` deja `columnas()` en `[]` y no pinta la institución completa.
+
+### 8.3 Plantilla y accesibilidad
+
+El orden de estados del bloque principal es el actual, con dos estados nuevos intercalados:
+
+1. `cargandoTablero()` → `<app-esqueleto variante="kanban" …>` como hoy.
+2. `errorTablero()` → alerta con `role="alert"` y botón «Reintentar» como hoy (AC-32: el error
+   conserva su mensaje y no lo sustituye el aviso).
+3. `esBodegueroSinSede()` → **solo** el aviso; no se pinta la barra de filtros ni el tablero:
+   `<p data-testid="aviso-sin-sede" role="status">Tu usuario no tiene una sede asignada. No se
+   muestran pedidos hasta que un administrador te asigne una sede.</p>`.
+4. `alcance().tipo === 'sin-identidad'` → no se pinta tablero ni filtros; no se agrega un aviso
+   nuevo (estado defensivo no alcanzable por navegación).
+5. `mostrarTablero()` → si `alcance().tipo === 'sede'`, se pinta antes de la barra:
+   `<p data-testid="nota-alcance-sede">Solo se muestran los pedidos de tu sede: {{ nombreSede() }}.</p>`;
+   después, la barra de filtros y el tablero actuales.
+
+La nota y el aviso son texto visible en el flujo (no `sr-only`, `hidden` ni `display:none`), no
+dependen solo del color y no son controles. La plantilla no incluye `<style>` y el componente no
+declara `styles`/`styleUrls`; solo clases Tailwind. No se agrega una clave nueva a `ICONOS` de la
+029; si se usa un icono, es una clave existente con `app-icono`.
+
+### 8.4 Estrategia TDD y casos de prueba
+
+**Orden:** T13 escribe primero los casos en `tickets.component.spec.ts`; T14 implementa el
+predicado y la cadena; T15 la nota/aviso y la ocultación; T16 el refresco y la no-regresión; T17 la
+verificación y el cierre. Para que el rojo de T13 sea de **comportamiento** y no de compilación, T13
+puede crear la superficie mínima (`AlcanceTablero`, `calcularAlcance`, señal `alcance` y getters)
+sin aplicar aún el filtro ni la plantilla.
+
+**Fixtures y helpers existentes:** `crearIdentidad()` (Solicitante, `sede: null`),
+`responderArranque(catalogos, tickets)`, `CATALOGOS`, `TICKETS`, `TICKETS_FILTROS`,
+`TICKETS_PERIODO`, `TiempoRealServiceFalso`, `httpMock` y `RUTA_TICKETS`/`RUTA_CATALOGOS`.
+Añadir:
+
+```ts
+function crearIdentidadBodeguero(sede_id = 1, nombre = 'Sede Maipu'): IdentidadAutenticada {
+  return { ...crearIdentidad(), rol: 'Bodeguero', sede: { sede_id, nombre } };
+}
+
+function ticketConSede(ticket: Ticket, sede_id?: number | null): Ticket {
+  const copia: Ticket = { ...ticket };
+  if (sede_id === undefined) {
+    delete copia.sede_id;
+  } else {
+    copia.sede_id = sede_id;
+  }
+  return copia;
+}
+```
+
+`TICKETS_SEDE` debe cubrir: dos pedidos de la sede 1, dos de la sede 2, uno con `sede_id: null` y
+uno **sin la propiedad** (`omitir`), repartidos entre `EnRevision`, `EnCurso` y `Cerrado` para
+comprobar contadores. Para la intersección con filtros, reutilizar `TICKETS_PERIODO` con
+`sede_id` añadido o una fixture equivalente con prioridades, fechas y asuntos distintos.
+
+Casos mínimos (todos en el `describe` nuevo):
+
+- **AC-31:** Bodeguero 1 ve solo #1/#4 de la sede 1; no ve los de sede 2; contadores de las tres
+  columnas solo con los propios; ausencia de selector.
+- **AC-32:** Bodeguero con `sede: null` y con `sede` omitida: no hay tablero ni barra de filtros;
+  texto literal del aviso; no se presenta como vacío; un error de carga conserva mensaje y
+  reintento.
+- **AC-33:** Administrador ve el lote completo (incluidos `null`/`undefined`); Solicitante con
+  `sede` no nula ve solo sus pedidos y no se acota por sede; rol desconocido no activa alcance;
+  ninguno emite parámetros nuevos.
+- **AC-34:** Bodeguero excluye `sede_id: null` y la propiedad omitida; el Administrador los
+  conserva.
+- **AC-35:** prioridad, periodo y búsqueda se intersectan con el alcance antes de agrupar;
+  contadores y mensajes de vacío; limpiar los filtros de usuario no recupera otras sedes; el orden
+  de §8 se aplica solo a lo visible; `hayFiltros()` conserva su semántica.
+- **AC-36:** nota literal con el nombre de la sede para el Bodeguero; ausente en
+  Administrador/Solicitante; aviso sin sede; visibilidad real y comprobación de fuente (sin
+  `styles`/`styleUrls` ni `<style>`).
+- **AC-37:** el doble del hub emite `pedidos`/`inventario`, se relee un lote mixto y solo queda la
+  sede; se conservan filtros, orden y búsqueda; no hay segunda conexión; carga/error intactos.
+- **AC-38:** las dos peticiones del arranque no llevan `sede_id`, `institucion_id` ni cabeceras de
+  ámbito; el alta sigue sin enviarlos; no se agregó endpoint/DTO.
+- **D-20 (regresión):** tras `identidad.set(null)` con un alcance de sede ya resuelto, el tablero
+  conserva la sede y no muestra pedidos de otras; al volver una identidad de otra sede, recalcula.
+
+Comandos de la fase roja/verde:
+`$env:CHROME_BIN = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+cd frontend && npx ng test --watch=false --browsers=ChromeHeadless` (con `--include` para el spec
+del tablero durante T13–T16).
+
+### 8.5 Cobertura AC → pieza
+
+| AC | Pieza principal |
+|---|---|
+| AC-31 | `calcularAlcance` + filtro por sede en `columnas()`; fixtures de dos sedes; contadores |
+| AC-32 | `sin-sede` en `columnas()`/template; aviso literal; precedencia de error |
+| AC-33 | Rama `todos` (no Bodeguero); Solicitante con sede; rol desconocido |
+| AC-34 | Igualdad estricta con `sede_id`; fixtures `null` y propiedad omitida |
+| AC-35 | Intersección antes de agrupar; `hayFiltros` y contadores intactos; orden de §8 |
+| AC-36 | Nota/aviso en template; visibilidad real; fuente sin `styles`/`<style>` |
+| AC-37 | `effect`/señal y refresco silencioso de 028; hub falso |
+| AC-38 | Sin parámetros/cabeceras; sin cambios de API/DTO/matriz/OpenAPI |
+| AC-39 | `ng test`, `ng build`, `pytest` (T17) |
+| AC-40 | Recorrido 4200 con base recreada y humo 8080 reconstruido (T17) |
+
+### 8.6 Riesgos y bordes
+
+- **Inyección antes de la señal:** `autenticacion` debe estar inicializado antes de `alcance`; si no,
+  el campo queda `undefined` al construir. Es el primer ajuste de T14.
+- **Efecto y escritura de señales:** Angular 18 exige `allowSignalWrites: true` para escribir
+  `alcance` desde el `effect`; el `effect` del `<dialog>` no se toca.
+- **Identidad nula:** no debe interpretarse como «sin filtro»; el estado `sin-identidad` no pinta
+  pedidos ni cae a la institución. La pérdida posterior conserva el último alcance (D-20).
+- **`undefined` frente a `null`:** la interfaz `Ticket` declara `sede_id?`; la igualdad estricta
+  cubre ambos. No usar `!ticket.sede_id` (excluiría el id 0, aunque no exista hoy).
+- **Filtros existentes:** el alcance va **antes** de periodo/prioridad/búsqueda; no se toca
+  `hayFiltros`, los mensajes de vacío ni la fórmula de contadores. Un cambio ahí rompería AC-3/AC-5
+  y AC-28…AC-30.
+- **Precedencia de estados:** error de carga gana al aviso sin sede; el esqueleto y el reintento se
+  conservan. El aviso no es un tablero vacío.
+- **Tests existentes con Bodeguero:** el caso `el Bodeguero no ve el botón de alta` usa
+  `crearIdentidad()` con `sede: null`; pasará al estado sin sede y solo comprueba el botón, no el
+  tablero. No reescribirlo salvo que falle por una razón distinta.
+- **8080 congelado:** el humo exige `build frontend` + `up -d frontend`; no se acepta la imagen
+  vieja (`AGENTS.md` §8.6).
+
+### 8.7 Línea base, evidencia y cierre
+
+- **Frontend:** registrar al iniciar T13 la suite completa y el bundle vigentes; no fijar aquí un
+  número que pueda quedar obsoleto. Referencia de `MEMORY.md`: `ng test` **906 SUCCESS** y bundle
+  de ~391 kB, pero la cifra válida es la que se anote en T13.
+- **Backend:** sin cambios; `pytest` se ejecuta como regresión en T17. No se requieren tests gated
+  nuevos: no hay DDL, SQL ni API.
+- **Evidencia propia:** `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`
+  (no se mezcla con el `README.md` de §8). Debe incluir nombres de tests, conteos de suite, build,
+  capturas/registro de 4200 y 8080, y la precondición de base recreada.
+- **Recorrido 4200:** base recreada con `docker compose -f docker-compose.yml down -v` + `up -d`
+  (o `reset-db`); Bodeguero demo de Sede Maipu: 4 de 8 (#1, #4, #7, #8) y **2 / 0 / 2**;
+  Administrador: 8 y **4 / 2 / 2**; Solicitante `diego.munoz`: #1/#4; `marcela.nunez` si su
+  identidad Clerk existe: #2/#3/#5/#6 y **2 / 2 / 0**.
+- **8080:** `docker compose -f docker-compose.yml build frontend` + `up -d frontend` y humo del
+  alcance; sin reconstruir no acredita.
+- **Cierre documental (T17):** marcar AC-31…AC-40 en `spec.md` con evidencia, actualizar la fila
+  004 de `roadmap.md` y `MEMORY.md`, y ejecutar el `grep` de coherencia de `AGENTS.md` §8.7 sobre
+  `AGENTS.md`, `MEMORY.md` y `.agents/skills/`. No se toca `stack.md`.

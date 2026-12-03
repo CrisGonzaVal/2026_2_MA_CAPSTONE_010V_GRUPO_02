@@ -354,6 +354,22 @@ function ticketPeriodo(
   };
 }
 
+/**
+ * Enmienda §9 (AC-31…AC-34): copia del ticket con la instantánea de sede que
+ * publica `TicketRespuesta` desde la 011. Sin argumento, la propiedad se
+ * **omite** (`undefined`) para cubrir el pedido legado; `null` es el otro caso
+ * de «sede desconocida» (D-15). La interfaz `Ticket` declara `sede_id?`.
+ */
+function ticketConSede(ticket: Ticket, sede_id?: number | null): Ticket {
+  const copia: Ticket = { ...ticket };
+  if (sede_id === undefined) {
+    delete copia.sede_id;
+  } else {
+    copia.sede_id = sede_id;
+  }
+  return copia;
+}
+
 const TICKETS_PERIODO: Ticket[] = [
   ticketPeriodo(101, 1, fechaHaceDias(0), 1, 'Pedido de hoy'),
   ticketPeriodo(102, 2, fechaHaceDias(3), 2, 'Pedido de la semana'),
@@ -2205,6 +2221,798 @@ describe('TicketsComponent', () => {
 
       expect(otroComponente.filtroPeriodo()).toBe('todo');
       expect(otroComponente.orden()).toBe('recientes');
+    });
+  });
+
+  /**
+   * Enmienda post-cierre §9 (02/Dic/2026): alcance del tablero por sede del
+   * Bodeguero (D-13…D-20, AC-31…AC-38).
+   *
+   * El rol exacto `Bodeguero` acota la vista a su sede sobre la respuesta ya
+   * acotada por el servidor; Administrador y Solicitante conservan su vista y
+   * un pedido con `sede_id` nulo o ausente no pertenece a ninguna sede. El
+   * alcance se intersecta con periodo, prioridad y búsqueda antes de agrupar y
+   * el orden de §8 se aplica después, solo sobre lo visible. No se agrega
+   * selector de sede, parámetro, endpoint ni segunda conexión.
+   */
+  describe('alcance del tablero por sede del Bodeguero (AC-31…AC-38)', () => {
+    /**
+     * Identidad de `/auth/me` del Bodeguero demo: rol exacto `Bodeguero` y su
+     * sede operativa (`usuario.sede`). `crearIdentidad()` fija el resto de los
+     * datos; el Solicitante también recibe `sede`, así que el disparador es el
+     * rol y no la mera presencia de sede (D-14).
+     */
+    function crearIdentidadBodeguero(
+      sede_id = 1,
+      nombre = 'Sede Maipu'
+    ): IdentidadAutenticada {
+      return {
+        ...crearIdentidad(),
+        rol: 'Bodeguero',
+        sede: { sede_id, nombre },
+      };
+    }
+
+    /**
+     * Bodeguero sin sede: `sede: null` y, con `omitirSede`, la propiedad
+     * ausente (`undefined`). Ambos casos son el estado fail-closed de D-16.
+     */
+    function crearIdentidadBodegueroSinSede(omitirSede = false): IdentidadAutenticada {
+      const identidad = { ...crearIdentidadBodeguero(), sede: null };
+      if (omitirSede) {
+        delete (identidad as { sede?: unknown }).sede;
+      }
+      return identidad as IdentidadAutenticada;
+    }
+
+    /** Tarjetas de todas las columnas, aplanadas. */
+    function tarjetasVisibles() {
+      return componente.columnas().flatMap((columna) => columna.tarjetas);
+    }
+
+    function idsVisibles(): number[] {
+      return tarjetasVisibles().map((tarjeta) => tarjeta.ticket.ticket_id);
+    }
+
+    function idsDe(clave: string): number[] {
+      return (
+        componente
+          .columnas()
+          .find((columna) => columna.clave === clave)
+          ?.tarjetas.map((tarjeta) => tarjeta.ticket.ticket_id) ?? []
+      );
+    }
+
+    function contadores(): number[] {
+      return componente.columnas().map((columna) => columna.tarjetas.length);
+    }
+
+    /** Botón «Reintentar» del error del tablero, fuera del modal. */
+    function botonReintentar(): HTMLButtonElement | null {
+      return (
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'button'
+          )
+        ).find(
+          (boton) =>
+            !boton.closest('dialog') &&
+            (boton.textContent ?? '').includes('Reintentar')
+        ) ?? null
+      );
+    }
+
+    function textoNormalizado(nodo: HTMLElement | null): string {
+      return (nodo?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    /**
+     * Lote de dos sedes con `null` y propiedad omitida (AC-31…AC-34). Sin
+     * nulos, el Bodeguero 1 vería #1/#4; con el lote completo se comprueba que
+     * la sede 2 y los pedidos sin sede quedan fuera de sus columnas y
+     * contadores. Las prioridades y fechas alimentan AC-35.
+     */
+    const TICKETS_SEDE: Ticket[] = [
+      ticketConSede(
+        {
+          ...ticketPeriodo(1, 1, '2026-12-01T10:00:00', 1, 'Papel para Sede Maipu'),
+          usuario_id: 5,
+        },
+        1
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(4, 2, '2026-12-01T11:00:00', 2, 'Tóner para Sede Maipu'),
+          usuario_id: 1,
+        },
+        1
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(
+            2,
+            2,
+            '2026-12-01T12:00:00',
+            1,
+            'Resmas para Sede Providencia'
+          ),
+          usuario_id: 1,
+        },
+        2
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(
+            5,
+            3,
+            '2026-12-01T09:00:00',
+            2,
+            'Grapas para Sede Providencia',
+            '2026-12-05T09:00:00'
+          ),
+          usuario_id: 5,
+        },
+        2
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(3, 1, '2026-12-01T08:00:00', 2, 'Pedido legado sin sede'),
+          usuario_id: 5,
+        },
+        null
+      ),
+      ticketConSede({
+        ...ticketPeriodo(
+          6,
+          4,
+          '2026-12-01T07:00:00',
+          1,
+          'Pedido legado sin la propiedad de sede'
+        ),
+        usuario_id: 1,
+      }),
+    ];
+
+    /**
+     * Pedidos propios del Solicitante (todos `usuario_id` 5) repartidos entre
+     * su sede, otra sede y `null`: la vista no recorta por la sede de su
+     * identidad (AC-33/D-14).
+     */
+    const TICKETS_PROPIOS: Ticket[] = [
+      ticketConSede(
+        {
+          ...ticketPeriodo(11, 1, '2026-12-01T10:00:00', 1, 'Pedido propio de Sede Maipu'),
+          usuario_id: 5,
+        },
+        1
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(
+            12,
+            2,
+            '2026-12-01T11:00:00',
+            2,
+            'Pedido propio de Sede Providencia'
+          ),
+          usuario_id: 5,
+        },
+        2
+      ),
+      ticketConSede(
+        {
+          ...ticketPeriodo(13, 1, '2026-12-01T09:00:00', 1, 'Pedido propio sin sede'),
+          usuario_id: 5,
+        },
+        null
+      ),
+    ];
+
+    /**
+     * Fixture de AC-35 relativa al reloj fijo de la enmienda §8: la sede 1
+     * tiene un pedido de hoy (prioridad Alta, «Tóner») y otro del mes
+     * (prioridad Media, «Papel»); la sede 2 y los pedidos sin sede replican
+     * fechas y asuntos para comprobar que ninguna combinación los recupera.
+     */
+    const TICKETS_SEDE_FILTROS: Ticket[] = [
+      ticketConSede(ticketPeriodo(101, 1, fechaHaceDias(0), 1, 'Tóner de la sede'), 1),
+      ticketConSede(ticketPeriodo(102, 1, fechaHaceDias(10), 2, 'Papel de la sede'), 1),
+      ticketConSede(ticketPeriodo(103, 1, fechaHaceDias(0), 1, 'Tóner ajeno'), 2),
+      ticketConSede(ticketPeriodo(104, 2, fechaHaceDias(40), 1, 'Papel ajeno'), 2),
+      ticketConSede(ticketPeriodo(105, 1, fechaHaceDias(0), 1, 'Tóner sin sede'), null),
+      ticketConSede(ticketPeriodo(106, 2, fechaHaceDias(10), 2, 'Papel sin sede')),
+    ];
+
+    it('el Bodeguero con sede solo ve los pedidos de su sede (AC-31)', () => {
+      identidad.set(crearIdentidadBodeguero(1));
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      expect(componente.alcance()).toEqual({
+        tipo: 'sede',
+        sede: { sede_id: 1, nombre: 'Sede Maipu' },
+      });
+      expect(componente.mostrarTablero()).toBe(true);
+      expect(componente.esBodegueroSinSede()).toBe(false);
+
+      // Solo las tarjetas de la sede 1; la sede 2 no aparece ni en columnas ni
+      // en contadores (EnRevision / EnCurso / Terminados).
+      expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4]);
+      expect(idsVisibles()).not.toContain(2);
+      expect(idsVisibles()).not.toContain(5);
+      expect(contadores()).toEqual([1, 1, 0]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('a[href="/tickets/1"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/tickets/4"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/tickets/2"]')).toBeNull();
+      expect(host.querySelector('a[href="/tickets/5"]')).toBeNull();
+
+      // D-13: ningún selector de sede ni opción para ver otras sedes.
+      const selects = Array.from(
+        host.querySelectorAll<HTMLSelectElement>('select')
+      );
+      expect(
+        selects.some((select) =>
+          /sede/i.test(
+            [select.id, select.name, select.getAttribute('data-testid') ?? ''].join(' ')
+          )
+        )
+      ).toBe(false);
+      expect((host.textContent ?? '').toLowerCase()).not.toContain('todas las sedes');
+    });
+
+    it('el Bodeguero sin sede ve el aviso y ningún pedido (AC-32)', () => {
+      identidad.set(crearIdentidadBodegueroSinSede());
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      expect(componente.alcance()).toEqual({ tipo: 'sin-sede' });
+      expect(componente.esBodegueroSinSede()).toBe(true);
+      expect(componente.mostrarTablero()).toBe(false);
+
+      const host = fixture.nativeElement as HTMLElement;
+      const aviso = host.querySelector(
+        '[data-testid="aviso-sin-sede"]'
+      ) as HTMLElement | null;
+      expect(aviso).not.toBeNull();
+      if (aviso !== null) {
+        expect(textoNormalizado(aviso)).toBe(
+          'Tu usuario no tiene una sede asignada. No se muestran pedidos hasta que un administrador te asigne una sede.'
+        );
+        expect(aviso.hidden).toBe(false);
+        expect(aviso.classList.contains('sr-only')).toBe(false);
+        expect(aviso.classList.contains('hidden')).toBe(false);
+        expect(getComputedStyle(aviso).display).not.toBe('none');
+      }
+
+      // Sin tablero ni barra de filtros; el estado no se presenta como vacío.
+      expect(host.querySelector('[data-testid="tablero-pedidos"]')).toBeNull();
+      expect(host.querySelector('#filtro-prioridad')).toBeNull();
+      expect(host.querySelector('#filtro-periodo')).toBeNull();
+      expect(host.querySelector('#filtro-orden')).toBeNull();
+      expect(host.querySelectorAll('a[href^="/tickets/"]').length).toBe(0);
+      expect(host.textContent).not.toContain('Sin pedidos en esta columna');
+      expect(host.textContent).not.toContain('Ningún pedido coincide con los filtros');
+    });
+
+    it('el Bodeguero con la sede omitida también queda en el aviso (AC-32)', () => {
+      identidad.set(crearIdentidadBodegueroSinSede(true));
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      expect(componente.alcance()).toEqual({ tipo: 'sin-sede' });
+      expect(componente.esBodegueroSinSede()).toBe(true);
+      expect(idsVisibles()).toEqual([]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="aviso-sin-sede"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="tablero-pedidos"]')).toBeNull();
+    });
+
+    it('un error de carga conserva mensaje y reintento aunque no haya sede (AC-32)', () => {
+      identidad.set(crearIdentidadBodegueroSinSede());
+      // Se completa la lista y falla el catálogo: el error de carga gana al
+      // aviso y no debe sustituirse por él.
+      httpMock.expectOne(RUTA_TICKETS).flush(TICKETS_SEDE);
+      httpMock
+        .expectOne(RUTA_CATALOGOS)
+        .flush('Falla', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(componente.errorTablero()).toBe(
+        'No se pudo cargar el tablero. Revisa la conexión e inténtalo de nuevo.'
+      );
+      expect(componente.cargandoTablero()).toBe(false);
+
+      const host = fixture.nativeElement as HTMLElement;
+      const alerta = host.querySelector('[role="alert"]') as HTMLElement | null;
+      expect(alerta).not.toBeNull();
+      expect(textoNormalizado(alerta)).toContain(
+        'No se pudo cargar el tablero'
+      );
+      expect(botonReintentar()).not.toBeNull();
+      expect(host.querySelector('[data-testid="aviso-sin-sede"]')).toBeNull();
+
+      // El reintento vuelve a pedir y, al resolverse, el aviso sustituye al error.
+      botonReintentar()!.click();
+      fixture.detectChanges();
+      httpMock.expectOne(RUTA_CATALOGOS).flush(CATALOGOS_RETIRO);
+      httpMock.expectOne(RUTA_TICKETS).flush(TICKETS_SEDE);
+      fixture.detectChanges();
+
+      expect(componente.errorTablero()).toBeNull();
+      expect(host.querySelector('[data-testid="aviso-sin-sede"]')).not.toBeNull();
+    });
+
+    it('el Administrador conserva todos los pedidos de la institución (AC-33)', () => {
+      identidad.set({ ...crearIdentidad(), rol: 'Administrador' });
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      expect(componente.alcance()).toEqual({ tipo: 'todos' });
+      expect(componente.mostrarTablero()).toBe(true);
+      expect(componente.esBodegueroSinSede()).toBe(false);
+
+      // Incluye las dos sedes y conserva los pedidos con sede nula o ausente
+      // (AC-34: el mismo pedido que el Bodeguero excluye).
+      expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(idsVisibles()).toContain(3); // `sede_id: null`
+      expect(idsVisibles()).toContain(6); // propiedad omitida
+      expect(contadores()).toEqual([2, 2, 2]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('a[href="/tickets/3"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/tickets/6"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="nota-alcance-sede"]')).toBeNull();
+      expect(host.textContent).not.toContain('Solo se muestran los pedidos de tu sede');
+    });
+
+    it('el Solicitante con sede conserva su vista sin recorte por sede (AC-33)', () => {
+      identidad.set({
+        ...crearIdentidad(5),
+        sede: { sede_id: 1, nombre: 'Sede Maipu' },
+      });
+      responderArranque(CATALOGOS_RETIRO, TICKETS_PROPIOS);
+
+      // El Solicitante también recibe `sede`, pero el alcance solo se activa
+      // con el rol exacto `Bodeguero` (D-14): no hay recorte por sede.
+      expect(componente.alcance()).toEqual({ tipo: 'todos' });
+      expect(idsVisibles().sort((a, b) => a - b)).toEqual([11, 12, 13]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="nota-alcance-sede"]')).toBeNull();
+      expect(host.textContent).not.toContain('Solo se muestran los pedidos de tu sede');
+    });
+
+    it('un rol desconocido no activa el alcance del Bodeguero (AC-33)', () => {
+      // `Admin` no es `Administrador` ni existe un alias de `Bodeguero` (D-14).
+      identidad.set({
+        ...crearIdentidad(),
+        rol: 'Admin',
+        sede: { sede_id: 1, nombre: 'Sede Maipu' },
+      });
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      expect(componente.alcance()).toEqual({ tipo: 'todos' });
+      expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="nota-alcance-sede"]'
+        )
+      ).toBeNull();
+    });
+
+    it('el Bodeguero excluye los pedidos con sede nula o ausente (AC-34)', () => {
+      identidad.set(crearIdentidadBodeguero(1));
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      const ids = idsVisibles();
+      expect(ids).not.toContain(3); // `sede_id: null`
+      expect(ids).not.toContain(6); // propiedad omitida
+      expect(ids.sort((a, b) => a - b)).toEqual([1, 4]);
+      expect(contadores()).toEqual([1, 1, 0]);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('a[href="/tickets/3"]')).toBeNull();
+      expect(host.querySelector('a[href="/tickets/6"]')).toBeNull();
+    });
+
+    it('la nota de alcance muestra el nombre de la sede y solo la ve el Bodeguero (AC-36)', () => {
+      identidad.set(crearIdentidadBodeguero(1, 'Sede Maipu'));
+      responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+      const host = fixture.nativeElement as HTMLElement;
+      const nota = host.querySelector(
+        '[data-testid="nota-alcance-sede"]'
+      ) as HTMLElement | null;
+      expect(nota).not.toBeNull();
+      if (nota !== null) {
+        // Contenido visible en el flujo, no solo `textContent` de un nodo oculto.
+        expect(textoNormalizado(nota)).toBe(
+          'Solo se muestran los pedidos de tu sede: Sede Maipu.'
+        );
+        expect(nota.hidden).toBe(false);
+        expect(nota.classList.contains('sr-only')).toBe(false);
+        expect(nota.classList.contains('hidden')).toBe(false);
+        expect(nota.getAttribute('aria-hidden')).toBeNull();
+        expect(getComputedStyle(nota).display).not.toBe('none');
+        // No es un control desactivable: la nota es texto, no un `input`.
+        expect(nota.querySelector('input, select, button, textarea')).toBeNull();
+      }
+
+      // Fuente: el componente no declara `styles`/`styleUrls` y el template no
+      // incluye `<style>`; solo Tailwind (AC-36).
+      const definicion = (
+        TicketsComponent as unknown as {
+          ɵcmp?: { styles?: string[] | (() => string) };
+        }
+      ).ɵcmp;
+      const estilos = definicion?.styles;
+      const cantidadEstilos =
+        typeof estilos === 'function' ? estilos().length : (estilos?.length ?? 0);
+      expect(cantidadEstilos).toBe(0);
+      expect(host.querySelector('style')).toBeNull();
+
+      // La nota no aparece para los roles de AC-33: al dejar de ser Bodeguero…
+      identidad.set({ ...crearIdentidad(), rol: 'Administrador' });
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="nota-alcance-sede"]')).toBeNull();
+
+      // …ni el Solicitante con sede la ve, aunque su identidad traiga una (D-14).
+      identidad.set({
+        ...crearIdentidad(5),
+        sede: { sede_id: 1, nombre: 'Sede Maipu' },
+      });
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="nota-alcance-sede"]')).toBeNull();
+    });
+
+    describe('combinación con periodo, prioridad y búsqueda (AC-35)', () => {
+      beforeEach(() => {
+        jasmine.clock().install();
+        jasmine.clock().mockDate(AHORA_TABLERO);
+      });
+
+      afterEach(() => {
+        jasmine.clock().uninstall();
+      });
+
+      function cargarSedeFiltros() {
+        identidad.set(crearIdentidadBodeguero(1));
+        responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE_FILTROS);
+      }
+
+      it('el alcance se combina con periodo, prioridad y búsqueda y ajusta contadores y vacío (AC-35)', () => {
+        cargarSedeFiltros();
+
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([101, 102]);
+        expect(componente.hayFiltros()).toBe(false);
+
+        componente.cambiarPeriodo('hoy');
+        fixture.detectChanges();
+
+        expect(componente.hayFiltros()).toBe(true);
+        expect(idsVisibles()).toEqual([101]);
+        expect(contadores()).toEqual([1, 0, 0]);
+
+        // Columna vacía por filtros de usuario, no por falta de pedidos.
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.textContent).toContain('Ningún pedido coincide con los filtros');
+        expect(host.textContent).not.toContain('Sin pedidos en esta columna');
+
+        componente.cambiarPeriodo('mes');
+        componente.cambiarPrioridad('2');
+        componente.actualizarBusqueda('papel');
+        fixture.detectChanges();
+
+        expect(idsVisibles()).toEqual([102]);
+        expect(contadores()).toEqual([1, 0, 0]);
+
+        // Ninguna combinación recupera pedidos de otra sede ni sin sede.
+        for (const ajeno of [103, 104, 105, 106]) {
+          expect(idsVisibles()).withContext(`pedido ${ajeno}`).not.toContain(ajeno);
+        }
+      });
+
+      it('limpiar los filtros de usuario no amplía el alcance (AC-35)', () => {
+        cargarSedeFiltros();
+
+        componente.cambiarPeriodo('hoy');
+        componente.cambiarPrioridad('1');
+        componente.actualizarBusqueda('toner');
+        fixture.detectChanges();
+        expect(idsVisibles()).toEqual([101]);
+
+        // Volver a los valores por defecto recupera toda la sede, nunca otras.
+        componente.cambiarPeriodo('todo');
+        componente.cambiarPrioridad('');
+        componente.actualizarBusqueda('');
+        fixture.detectChanges();
+
+        expect(componente.hayFiltros()).toBe(false);
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([101, 102]);
+        expect(idsVisibles()).not.toContain(103);
+        expect(idsVisibles()).not.toContain(105);
+      });
+
+      it('el orden de §8 sigue aplicándose solo a las tarjetas visibles (AC-35)', () => {
+        cargarSedeFiltros();
+
+        // «Más recientes» por defecto: hoy (101) antes que el pedido del mes (102).
+        expect(idsDe('EnRevision')).toEqual([101, 102]);
+
+        componente.cambiarOrden('antiguos');
+        fixture.detectChanges();
+        expect(idsDe('EnRevision')).toEqual([102, 101]);
+
+        componente.cambiarOrden('recientes');
+        fixture.detectChanges();
+        expect(idsDe('EnRevision')).toEqual([101, 102]);
+
+        // El orden nunca reintroduce pedidos ajenos o sin sede.
+        expect(idsVisibles()).not.toContain(103);
+        expect(idsVisibles()).not.toContain(105);
+      });
+    });
+
+    describe('refresco del hub (AC-37)', () => {
+      /**
+       * Ids de las tarjetas realmente pintadas. El modelo (`columnas()`) puede
+       * filtrar y la plantilla volver a pintar; AC-37 habla del frame visible,
+       * así que se comprueba el DOM en cada etapa del refresco.
+       */
+      function idsEnDom(): number[] {
+        return Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+            'a[href^="/tickets/"]'
+          )
+        ).map((enlace) => Number((enlace.getAttribute('href') ?? '').split('/').pop()));
+      }
+
+      function idsEnDomOrdenados(): number[] {
+        return idsEnDom().sort((a, b) => a - b);
+      }
+
+      function vaciosDeColumna(): number {
+        return (
+          ((fixture.nativeElement as HTMLElement).textContent ?? '').match(
+            /Sin pedidos en esta columna/g
+          ) ?? []
+        ).length;
+      }
+
+      it('el refresco del hub reaplica el alcance sin perder filtros (AC-37)', fakeAsync(() => {
+        identidad.set(crearIdentidadBodeguero(1));
+        responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+        // «sede» aparece en los asuntos de las dos sedes y en los legados: sin
+        // el alcance, el filtro dejaría ver pedidos ajenos.
+        componente.actualizarBusqueda('sede');
+        componente.cambiarOrden('antiguos');
+        fixture.detectChanges();
+
+        expect(idsVisibles()).toEqual([1, 4]);
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+        expect(tiempoReal.dominiosSuscritos).toEqual([['pedidos', 'inventario']]);
+
+        const loteMixto: Ticket[] = [
+          ...TICKETS_SEDE,
+          ticketConSede(
+            ticketPeriodo(20, 1, '2026-12-02T10:00:00', 1, 'Pedido nuevo de Sede Maipu'),
+            1
+          ),
+          ticketConSede(
+            ticketPeriodo(
+              21,
+              1,
+              '2026-12-02T11:00:00',
+              1,
+              'Pedido nuevo de Sede Providencia'
+            ),
+            2
+          ),
+        ];
+
+        tiempoReal.emitirCambio(['pedidos'], 'alta');
+        tick(250);
+
+        const peticion = httpMock.expectOne(RUTA_TICKETS);
+        httpMock.expectNone(RUTA_CATALOGOS);
+
+        // En vuelo, el refresco no cuela pedidos ajenos ni enciende la carga.
+        // El frame visible conserva exactamente las tarjetas de la sede.
+        fixture.detectChanges();
+        expect(idsVisibles()).toEqual([1, 4]);
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+        expect(idsEnDom()).withContext('frame en vuelo').not.toContain(2);
+        expect(idsEnDom()).withContext('frame en vuelo').not.toContain(5);
+        expect(idsEnDom()).withContext('frame en vuelo').not.toContain(21);
+        expect(componente.cargandoTablero()).toBe(false);
+
+        peticion.flush(loteMixto);
+        tick();
+        fixture.detectChanges();
+
+        // Solo la sede del Bodeguero, con sus filtros, orden y búsqueda intactos.
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4, 20]);
+        expect(idsEnDomOrdenados()).toEqual([1, 4, 20]);
+        expect(idsVisibles()).not.toContain(2);
+        expect(idsVisibles()).not.toContain(21);
+        expect(componente.busqueda()).toBe('sede');
+        expect(componente.orden()).toBe('antiguos');
+        expect(componente.filtroPeriodo()).toBe('todo');
+        expect(componente.errorTablero()).toBeNull();
+
+        // Un frame de inventario reutiliza la misma suscripción y el alcance.
+        tiempoReal.emitirCambio(['inventario'], 'movimiento');
+        tick(250);
+        const segundoRefresco = httpMock.expectOne(RUTA_TICKETS);
+        fixture.detectChanges();
+        expect(idsEnDomOrdenados()).withContext('segundo frame en vuelo').toEqual([1, 4, 20]);
+        expect(idsEnDom()).withContext('segundo frame en vuelo').not.toContain(2);
+        expect(idsEnDom()).withContext('segundo frame en vuelo').not.toContain(21);
+        segundoRefresco.flush(loteMixto);
+        tick();
+        fixture.detectChanges();
+
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4, 20]);
+        expect(idsEnDomOrdenados()).toEqual([1, 4, 20]);
+        expect(componente.busqueda()).toBe('sede');
+        expect(componente.orden()).toBe('antiguos');
+        expect(tiempoReal.dominiosSuscritos.length).toBe(1);
+        expect(tiempoReal.suscripcionesActivas).toBe(2);
+      }));
+
+      it('un fallo del refresco conserva las tarjetas de la sede y no se presenta como «sin pedidos» (AC-37)', fakeAsync(() => {
+        identidad.set(crearIdentidadBodeguero(1));
+        responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+        const antes = componente.tickets();
+        const vaciosAntes = vaciosDeColumna();
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+
+        tiempoReal.emitirCambio(['pedidos'], 'edicion');
+        tick(250);
+        const peticion = httpMock.expectOne(RUTA_TICKETS);
+        fixture.detectChanges();
+        expect(componente.cargandoTablero()).toBe(false);
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+
+        peticion.flush('Falla', { status: 500, statusText: 'Server Error' });
+        tick();
+        fixture.detectChanges();
+
+        // El fallo silencioso no borra las tarjetas, no publica el error global,
+        // no enciende el esqueleto ni se convierte en un tablero vacío.
+        expect(componente.tickets()).toBe(antes);
+        expect(componente.alcance()).toEqual({
+          tipo: 'sede',
+          sede: { sede_id: 1, nombre: 'Sede Maipu' },
+        });
+        expect(componente.errorTablero()).toBeNull();
+        expect(componente.cargandoTablero()).toBe(false);
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4]);
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+        expect(vaciosDeColumna()).toBe(vaciosAntes);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('[data-testid="tablero-pedidos"]')).not.toBeNull();
+        expect(host.querySelector('[data-testid="aviso-sin-sede"]')).toBeNull();
+        expect(host.querySelector('app-esqueleto[data-variante="kanban"]')).toBeNull();
+        expect(host.textContent).not.toContain('No se pudo cargar el tablero');
+        expect(host.textContent).not.toContain('Ningún pedido coincide con los filtros');
+
+        // El agrupador quedó libre: la siguiente invalidación converge y el
+        // alcance se reaplica sobre la nueva respuesta.
+        tiempoReal.emitirCambio(['inventario'], 'movimiento');
+        tick(250);
+        httpMock.expectOne(RUTA_TICKETS).flush(TICKETS_SEDE);
+        tick();
+        fixture.detectChanges();
+
+        expect(componente.errorTablero()).toBeNull();
+        expect(idsEnDomOrdenados()).toEqual([1, 4]);
+        expect(tiempoReal.dominiosSuscritos.length).toBe(1);
+        expect(tiempoReal.suscripcionesActivas).toBe(2);
+      }));
+    });
+
+    describe('contrato de red sin ámbito (AC-38)', () => {
+      it('el tablero no envía parámetros de sede ni de institución (AC-38)', () => {
+        identidad.set(crearIdentidadBodeguero(1));
+        fixture.detectChanges();
+
+        expect(componente.alcance()).toEqual({
+          tipo: 'sede',
+          sede: { sede_id: 1, nombre: 'Sede Maipu' },
+        });
+
+        // Las dos lecturas del arranque son las vigentes; ninguna ruta nueva.
+        const peticiones = httpMock.match(() => true);
+        expect(peticiones.length).toBe(2);
+        expect(peticiones.map((peticion) => peticion.request.method)).toEqual([
+          'GET',
+          'GET',
+        ]);
+        expect(
+          peticiones.map((peticion) => peticion.request.url).sort()
+        ).toEqual([RUTA_CATALOGOS, RUTA_TICKETS].sort());
+
+        for (const peticion of peticiones) {
+          expect(peticion.request.params.has('sede_id')).toBe(false);
+          expect(peticion.request.params.has('institucion_id')).toBe(false);
+          expect(peticion.request.urlWithParams).toBe(peticion.request.url);
+          expect(peticion.request.headers.get('X-Sede-Id')).toBeNull();
+          expect(peticion.request.headers.get('X-Institucion-Id')).toBeNull();
+        }
+
+        for (const peticion of peticiones) {
+          if (peticion.request.url === RUTA_CATALOGOS) {
+            peticion.flush(CATALOGOS_RETIRO);
+          } else {
+            peticion.flush(TICKETS_SEDE);
+          }
+        }
+        fixture.detectChanges();
+
+        expect(componente.errorTablero()).toBeNull();
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4]);
+      });
+
+      it('el alta de pedidos tampoco envía la sede ni la institución (AC-38)', () => {
+        identidad.set({
+          ...crearIdentidad(5),
+          sede: { sede_id: 1, nombre: 'Sede Maipu' },
+        });
+        fixture.detectChanges();
+        expect(componente.alcance()).toEqual({ tipo: 'todos' });
+
+        responderArranque(CATALOGOS_RETIRO, []);
+        completarFormulario();
+        componente.enviar();
+
+        const peticion = httpMock.expectOne(RUTA_TICKETS);
+        expect(peticion.request.method).toBe('POST');
+        const cuerpo = peticion.request.body as Record<string, unknown>;
+        expect('sede_id' in cuerpo).toBe(false);
+        expect('institucion_id' in cuerpo).toBe(false);
+        expect('usuario_id' in cuerpo).toBe(false);
+
+        peticion.flush(ticketRespuesta(900));
+      });
+    });
+
+    describe('identidad perdida después del montaje (D-20)', () => {
+      it('conserva el último alcance de sede y recalcula al volver otra sede (D-20)', () => {
+        identidad.set(crearIdentidadBodeguero(1));
+        responderArranque(CATALOGOS_RETIRO, TICKETS_SEDE);
+
+        expect(componente.alcance()).toEqual({
+          tipo: 'sede',
+          sede: { sede_id: 1, nombre: 'Sede Maipu' },
+        });
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4]);
+
+        // Perder la identidad no amplía la vista a la institución (D-20).
+        identidad.set(null);
+        fixture.detectChanges();
+
+        expect(componente.alcance()).toEqual({
+          tipo: 'sede',
+          sede: { sede_id: 1, nombre: 'Sede Maipu' },
+        });
+        expect(componente.mostrarTablero()).toBe(true);
+        expect(componente.nombreSede()).toBe('Sede Maipu');
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([1, 4]);
+        expect(idsVisibles()).not.toContain(2);
+
+        // Al volver una identidad de otra sede, el alcance se recalcula.
+        identidad.set(crearIdentidadBodeguero(2, 'Sede Providencia'));
+        fixture.detectChanges();
+
+        expect(componente.alcance()).toEqual({
+          tipo: 'sede',
+          sede: { sede_id: 2, nombre: 'Sede Providencia' },
+        });
+        expect(componente.nombreSede()).toBe('Sede Providencia');
+        expect(idsVisibles().sort((a, b) => a - b)).toEqual([2, 5]);
+        expect(idsVisibles()).not.toContain(1);
+      });
     });
   });
 

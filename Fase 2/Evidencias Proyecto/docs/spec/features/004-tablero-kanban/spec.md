@@ -1,6 +1,6 @@
 # Feature 004: Tablero Kanban operativo con columnas por estados
 
-**Estado:** aprobada · **enmienda post-cierre (27/Nov/2026): filtro de periodo y orden del tablero, verificada y cerrada (28/Nov/2026)** — evidencia en [evidencia/README.md](evidencia/README.md)
+**Estado:** aprobada · **enmienda post-cierre (27/Nov/2026): filtro de periodo y orden del tablero, verificada y cerrada (28/Nov/2026)** — evidencia en [evidencia/README.md](evidencia/README.md) · **enmienda post-cierre (02/Dic/2026): alcance del tablero por sede del Bodeguero** — **aprobada (02/Dic/2026)** (§9)
 **Release:** 1.0 — Sprint 2
 **Tipo:** Valor de negocio (operación diaria del bodeguero)
 
@@ -676,3 +676,545 @@ recorte que el receptor no eligió—.
   cierre exige reconstruir la imagen y verificar los dos puertos (`AGENTS.md` §8.6).
 - **Dudas abiertas:** ninguna. La semántica de los bordes (inclusivo, sin cota superior, local y
   sin `fecha_cierre`) queda fijada en D-9 y §8.5.
+
+## 9. Enmienda post-cierre (02/Dic/2026): alcance del tablero por sede del Bodeguero
+
+> **Qué enmienda.** No crea una feature nueva ni reescribe la historia ni el cierre de la 004:
+> añade un **alcance automático de presentación** al tablero ya cerrado —el **Bodeguero** solo ve
+> los pedidos de su sede—, con decisiones **D-13…D-20** y criterios **AC-31…AC-40**. **No cambia la
+> API, el DDL, el modelo de datos, la matriz de autorización, las capacidades, Clerk ni
+> `stack.md`**: `GET /tickets/` sigue devolviendo al Bodeguero el conjunto de su institución y el
+> recorte se resuelve en el cliente sobre lo ya cargado. El tablero conserva las **tres columnas**
+> de la enmienda del 26/Nov/2026 de la 013 (`EnRevision`, `EnCurso` y «Terminados») y los
+> controles de periodo y orden de §8. **Estado:** **aprobada (02/Dic/2026)**; `plan.md` y
+> `tasks.md` de esta enmienda se redactan después de esa aprobación y no forman parte de este
+> documento.
+>
+> **Superación de §3, §7 y §8.3.** Quedan superadas **solo para el Bodeguero** por esta §9, sin
+> reescribir su texto histórico: la línea de §3 «Filtro por solicitante, departamento o sede: se ve
+> todo el sistema»; la de §7 «Autenticación decorativa hasta la Feature 006/007: no se filtra por
+> rol ni sede» (con su nota posterior); y la de §8.3 «Filtros por solicitante, departamento o sede,
+> que siguen fuera de alcance desde el cierre de la 004». Para Administrador, Solicitante y
+> cualquier otro rol esas líneas siguen vigentes tal como están escritas: no hay filtro de sede
+> para ellos ni selector de sede para ningún rol. No se edita el texto histórico de §3, §7 ni §8.
+>
+> **Relación con las features vigentes.** La 007 dejó la autorización real en la API y la
+> presentación en el cliente; la 008/010 aíslan por institución y esquema; la 011 agregó la
+> instantánea `ticket.sede_id`; la 013 acotó el retiro a la sede del Bodeguero y responde 409
+> cuando el pedido no tiene sede o es de otra; la 016 ya cuenta las acciones pendientes del
+> Bodeguero solo sobre su sede; la 018 aplicó el mismo criterio fail-closed al Bodeguero sin sede
+> en inventario; y la 028 refresca el tablero releyendo los GET existentes. **AC-9, AC-10 y AC-11
+> de la 028 se leen dentro de este alcance**: el hub sigue invalidando y el cliente relee, pero
+> presenta solo la sede del Bodeguero. Esta §9 solo hace visible en el tablero esa misma frontera
+> de sede para el Bodeguero, **en el cliente**.
+
+### 9.1 Problema
+
+«Estados de pedidos» es una vista compartida por Administrador, Bodeguero y Solicitante. El
+servidor acota la lectura de `GET /tickets/` por **institución** para Administrador y Bodeguero, y
+por **propiedad** para el Solicitante, pero no por sede. En una institución con dos sedes, el
+Bodeguero de una de ellas recibe en su tablero todos los pedidos de la institución.
+
+La semilla QA lo hace evidente: el Bodeguero demo de `INST-001` pertenece a **Sede Maipu** (nombre
+exacto de la semilla; la vista pinta el valor de `/auth/me`) y su tablero muestra los **8** pedidos
+de la institución, aunque solo **4** (#1, #4, #7 y #8) son de su sede. Los otros 4 (#2, #3, #5 y
+#6) son de **Sede Providencia**.
+
+La incoherencia ya es visible en el resto del flujo. Desde la enmienda del 26/Nov/2026 de la 013,
+el retiro de un pedido solo lo puede registrar el Bodeguero **de la sede del pedido**: si el pedido
+es de otra sede o no tiene sede, la operación responde 409. Desde la 016, la matriz de
+`accion_pendiente` devuelve `None` al Bodeguero cuando `ticket.sede_id` no coincide con
+`usuario.sede_id`, así que la tarjeta de otra sede ya **no** muestra la insignia «Pendiente de
+retiro». El tablero, en cambio, sigue presentando esa tarjeta en la cola y en los contadores de
+columna del Bodeguero: el pedido ajeno ocupa espacio y cuenta como trabajo, aunque la insignia de
+acción ya no lo invite a retirarlo y el retiro responda 409. El resultado es una cola inflada y una
+lectura engañosa de la carga de trabajo.
+
+El dato ya existe: `TicketRespuesta` publica `sede_id` desde la 011 y `GET /auth/me` entrega `sede`
+(`{ sede_id, nombre }`) para el Bodeguero, derivada de `usuario.sede`. El tablero no usa ese par
+para acotar lo que muestra. No falta información ni hace falta pedirla: falta la regla de
+presentación.
+
+### 9.2 Objetivo
+
+Que el tablero «Estados de pedidos» muestre al **Bodeguero** únicamente los pedidos de **su sede**,
+de forma automática y no desactivable, sin agregar un selector ni cambiar el contrato del servidor;
+que el **Bodeguero sin sede** quede con el tablero vacío y un aviso claro en lugar de ver pedidos de
+otras sedes; y que **Administrador y Solicitante conserven exactamente su vista actual**.
+
+Al cierre:
+
+1. Un Bodeguero con sede ve solo las tarjetas cuyo `sede_id` coincide con el de su identidad; los
+   pedidos de otras sedes y los que tienen `sede_id` nulo o ausente no aparecen ni en tarjetas ni en
+   contadores.
+2. Un Bodeguero sin sede no ve ningún pedido y recibe un aviso explícito; la vista no inventa una
+   sede ni cae a «toda la institución».
+3. Administrador y Solicitante no cambian: el primero conserva todos los pedidos que el servidor
+   le devuelve y el segundo, los suyos, aunque su identidad incluya una sede.
+4. El alcance se combina en intersección con prioridad, periodo y búsqueda, y los contadores de
+   columna describen el resultado ya acotado.
+5. El alcance es visible y accesible: el Bodeguero sabe que está viendo su sede, y el estado sin
+   sede no se confunde con «no hay pedidos».
+6. No cambian `GET /tickets/`, `TicketRespuesta`, la matriz de permisos, OpenAPI, el DDL, la
+   semilla ni el modelo de datos; el cambio es de frontend y no reabre la 007.
+
+### 9.3 Alcance de la enmienda
+
+#### Dentro
+
+- Regla de presentación del tablero «Estados de pedidos» para el rol exacto `Bodeguero`, basada en
+  `identidad.sede` y en `ticket.sede_id`, en `tickets.component.ts` y `tickets.component.html`.
+- Exclusión, para el Bodeguero, de los pedidos con `sede_id` nulo o ausente.
+- Estado fail-closed del Bodeguero sin sede, con aviso visible y sin tablero ni filtros.
+- Nota visible y accesible del alcance por sede para el Bodeguero con sede.
+- Combinación del alcance con los filtros existentes (prioridad, periodo, búsqueda) y con el orden
+  de §8; contadores de columna y vacío coherentes con el conjunto acotado.
+- Conservación de los estados de carga, error, vacío por filtros, refresco silencioso del hub de la
+  028 y accesibilidad existentes.
+- Pruebas de componente en `tickets.component.spec.ts`, `ng test`, `ng build`, contrato OpenAPI sin
+  cambios y recorrido manual en 4200 y humo en 8080 reconstruido.
+- Coherencia documental de cierre: anotación de la fila 004 en `roadmap.md`, `MEMORY.md` y
+  evidencia propia en `evidencia/enmienda-sede-bodeguero.md`, sin crear una feature nueva.
+
+#### Fuera
+
+- Cambiar `GET /tickets/`, sus parámetros, su respuesta, `TicketRespuesta` o cualquier DTO.
+- Agregar un endpoint, una operación de matriz, una capacidad, un rol, un permiso o una regla de
+  autorización. La API sigue acotando por institución y el aislamiento por esquema no se toca; **no
+  se reabre la matriz de la 007**.
+- Cambiar la vista de detalle `/tickets/:id`, el acceso por URL a un pedido de otra sede o el
+  gating de sus operaciones (013).
+- Cambiar el badge de acciones pendientes (`GET /tickets/acciones-pendientes`), la campana, el
+  dashboard, compras, inventario o informes. El KPI de pedidos activos del dashboard sigue siendo
+  institucional por diseño.
+- Acotar `GET /tickets/catalogos`, la lista de solicitantes o el catálogo de productos.
+- Agregar un selector de sede al Bodeguero, al Administrador o a cualquier otro rol; agregar una
+  opción «Todas las sedes»; persistir el alcance en URL, `localStorage`, preferencias o entre
+  pestañas; ofrecer un control para desactivarlo.
+- Reescribir, completar o migrar pedidos con `sede_id` nulo o ausente; cambiar la semilla o el DDL.
+- Cambiar el contrato del hub de la 028 (dominios, frames, reconexión) o abrir una segunda conexión.
+- Adelantar o alterar la Feature 015 (informes).
+
+### 9.4 Decisiones
+
+#### D-13 — El alcance es automático y fijo; no se agrega un selector de sede
+
+El Bodeguero no elige sede: cuando su identidad tiene rol `Bodeguero`, el tablero aplica un alcance
+fijo a la sede de su identidad. No se agrega un desplegable de sede ni una opción «Todas las
+sedes».
+
+**Por qué:** el Bodeguero opera una sola sede (`usuario.sede_id`, obligatoria desde la enmienda de
+la 012); un selector tendría una única opción real y sugeriría una capacidad de elección que no
+existe. Lo que se pidió es dejar de ver pedidos de otras sedes, no elegir entre ellas. Sin selector,
+además, el alcance no se puede desactivar por error ni confundir con un filtro de usuario.
+
+**Descartada:** un `<select>` de sede con una sola opción o con «Todas» —ofrecería una elección
+inexistente y reabriría la pregunta de qué ve el Bodeguero al elegir otra sede—.
+
+#### D-14 — El criterio es el rol exacto más la sede de la identidad, sobre la instantánea del pedido
+
+Se acota solo cuando `identidad.rol === 'Bodeguero'` y `identidad.sede` no es nula ni ausente
+(`null`/`undefined`); se conservan los pedidos con `ticket.sede_id === identidad.sede.sede_id`. La
+comparación usa el `sede_id` de la **instantánea del pedido** (011), no la sede vigente del
+departamento del solicitante ni el departamento del pedido. Un rol ausente, vacío, desconocido o
+con otra grafía no acota ni concede: la regla no tiene alias (`Admin` no es `Administrador` y
+tampoco existe un alias de `Bodeguero`).
+
+**Por qué:** el rol es el único discriminador válido. El Solicitante **también** recibe `sede` en
+`/auth/me` (la de su departamento), así que «tiene sede» no puede ser el disparador: acotar por
+sede al Solicitante cambiaría su vista y podría ocultarle pedidos propios. La instantánea es la
+misma fuente que usa el retiro de la 013 para decidir si un Bodeguero puede operar un pedido, pero
+no se afirma que tablero y retiro sean el mismo dato en todo instante: la sede del tablero sale de
+la identidad en memoria y un cambio de sede del usuario se refleja al recargar o al releer
+`/auth/me`; si mientras tanto el retiro se intenta con una sede distinta, la API responde 409.
+
+**Descartada:** acotar a cualquier identidad con `sede` no nula —el Solicitante también la tiene—;
+comparar contra la sede actual del departamento del solicitante —la instantánea es la que gobierna
+el retiro y no cambia retroactivamente—; aceptar alias de rol —contradice la 007—.
+
+#### D-15 — Un pedido con `sede_id` nulo o ausente no pertenece a ninguna sede
+
+Un pedido con `sede_id` nulo o ausente (`null`/`undefined`; la interfaz `Ticket` lo declara
+opcional) no se considera de la sede del Bodeguero y no se pinta en su tablero. Sigue visible para
+el Administrador y para el Solicitante dueño, a quienes el servidor se lo devuelva; su dato no se
+reescribe ni se completa.
+
+**Por qué:** nulo o ausente significa «sede desconocida», no «mi sede». Mostrarlo rompería la
+promesa del alcance y podría presentar como propio un pedido que el Bodeguero no puede retirar: el
+retiro de la 013 responde 409 cuando `ticket.sede_id` es nulo, y la acción pendiente de la 016 ya lo
+trata como no propio. La alternativa de mostrarlos «por si acaso» reintroduce exactamente el ruido
+que esta enmienda elimina. No hay pérdida de dato: el pedido sigue existiendo y visible para quien
+corresponde.
+
+**Descartada:** mostrar los nulos al Bodeguero con una marca «sin sede» —los volvería a poner en su
+cola de trabajo sin poder operarlos—; asignarles una sede —inventaría un dato que la 011 dejó
+deliberadamente nulo—; migrarlos en esta enmienda —fuera de alcance y sin fuente fiable—.
+
+#### D-16 — Bodeguero sin sede: vacío fail-closed con aviso
+
+Si la identidad es `Bodeguero` y `sede` es nula o ausente, el tablero no pinta pedidos ni columnas
+con tarjetas; en su lugar muestra un aviso visible. No hay una sede por defecto, no se cae a «todas
+las sedes» y no se ofrece un control para ver la institución completa. La barra de filtros deja de
+mostrarse porque no hay conjunto que filtrar.
+
+**Por qué:** sin sede no existe ningún pedido que pueda demostrarse propio. Mostrar los de la
+institución reproduciría el problema original, con apariencia de legitimidad. Es el mismo criterio
+fail-closed que la 018 aplica al Bodeguero sin sede en inventario (409) y que la 016 ya refleja en
+el contador de acciones (cero). La enmienda de la 012 exige sede al crear un Bodeguero, así que
+este estado es defensivo/legado; se cubre igual porque la identidad puede provenir de datos
+anteriores.
+
+**Descartada:** mostrar la institución completa «porque no hay filtro» —el peor resultado posible—;
+inventar una sede por defecto —ocultaría el dato faltante—; bloquear la vista con un error de carga
+—no es un fallo del servidor, es un contexto incompleto—.
+
+#### D-17 — Se filtra antes de agrupar; contadores, filtros y orden quedan coherentes
+
+El alcance se aplica sobre la respuesta de `GET /tickets/` **antes** de agrupar por estado. Los
+filtros de prioridad, periodo y búsqueda se combinan en intersección con el alcance; los contadores
+de cada columna cuentan el resultado ya acotado. El alcance **no** se agrega a `hayFiltros()`: no es
+un filtro que el usuario haya puesto y no se puede limpiar. El vacío por filtros conserva su
+mensaje actual y el vacío real conserva «Sin pedidos en esta columna». El orden de §8 se aplica
+después, dentro de cada columna, y no cambia por el alcance.
+
+**Por qué:** los contadores ya se derivan de las tarjetas y no existe una señal de contador aparte;
+filtrar después de agrupar exigiría duplicar la regla y podría desincronizar el número del
+contenido. Tratar el alcance como filtro cambiaría los textos de vacío existentes y haría creer al
+Bodeguero que aplicó un filtro que no eligió. La disposición vigente es la de **tres columnas** de
+la 013 §10/AC-62 —`EnRevision`, `EnCurso` y «Terminados»—, y se conservan aunque queden vacías; la
+única excepción es el estado sin sede de D-16, donde no hay tablero que pintar.
+
+**Descartada:** un `computed` aparte para el alcance aplicado después de agrupar —duplicaría el
+recorrido y abriría la puerta a que contadores y vacío se desincronicen—; incluir el alcance en
+`hayFiltros` —cambiaría el mensaje de vacío y sugeriría un filtro limpiable—.
+
+#### D-18 — Es presentación, no autorización; el contrato del servidor no cambia
+
+El alcance vive en la vista. `GET /tickets/` sigue devolviendo al Bodeguero los pedidos de su
+institución y la autorización sigue siendo la de la 007 (API) más el aislamiento de la 008/010; no
+se agrega parámetro, rol, capacidad ni operación. La vista de detalle (`/tickets/:id`) no se toca:
+un Bodeguero que llegue por URL a un pedido de otra sede conserva el comportamiento actual de la
+013. Esta enmienda no convierte el filtro en una frontera de seguridad ni reabre la matriz de la
+007.
+
+**Por qué:** se pidió explícitamente un cambio de frontend, y el modelo del proyecto ya separa
+presentación (cliente) de autorización (API) desde la 007. Llevar el alcance al servidor reabriría
+007/008/013, cambiaría el contrato de `GET /tickets/`, la matriz y OpenAPI, y afectaría al
+Administrador y al badge de la 016. El residual —el Bodeguero puede leer por API o abrir por URL un
+pedido de otra sede de su institución— es el comportamiento vigente y se registra como aceptado;
+si se quisiera cerrar, sería una feature de autorización aparte, no esta enmienda.
+
+**Descartada:** filtrar en el backend con un `sede_id` de la identidad —reabre la matriz y el
+contrato—; ocultar el enlace al detalle ajeno —la tarjeta ya no se pinta; la URL directa queda fuera
+de alcance—; cambiar el badge o el detalle para «compensar» —no están en el problema—.
+
+#### D-19 — El alcance es visible: nota para el Bodeguero y aviso sin sede
+
+Con sede, el Bodeguero ve junto al tablero el texto **«Solo se muestran los pedidos de tu sede:
+{nombre de la sede}.»**. Sin sede, el aviso es **«Tu usuario no tiene una sede asignada. No se
+muestran pedidos hasta que un administrador te asigne una sede.»**. Ambos son texto visible en el
+orden de lectura, no dependen solo del color y no son controles: no se pueden desactivar.
+Administrador y Solicitante no ven la nota. No se agrega una clave nueva al catálogo de iconos de
+la 029; si se usa un icono, sale de las claves existentes y se consume con `app-icono`.
+
+**Por qué:** un filtro automático que oculta filas sin explicación se percibe como pérdida de datos.
+La nota sustituye a la señal que daría un selector («estás viendo X») sin ofrecer una elección que
+no existe. El texto literal permite verificarlo en una prueba de DOM y evita que el alcance quede
+implícito. Que el mensaje no use el color como único portador evita excluir a quien no distingue
+colores, y no agregar una clave de icono evita reabrir la 029.
+
+**Descartada:** un icono nuevo en `ICONOS` —reabriría el catálogo de la 029—; un aviso solo visual
+con color —inaccesible—; explicar el filtro con jerga técnica (`sede_id`, «tenant») —el lenguaje
+visible es de negocio—.
+
+#### D-20 — La identidad sale de `/auth/me`; no hay segunda consulta ni parámetro de ámbito
+
+El rol y la sede se leen de la identidad que la aplicación ya tiene (`/auth/me`, resuelta antes de
+activar la ruta por el guard de rol). El tablero no repite la consulta de identidad, no pide la
+sede a otro endpoint y no envía `sede_id` ni `institucion_id` en sus peticiones.
+
+Una identidad `null` antes del montaje no activa ningún alcance ni se interpreta como «sin filtro»:
+el guard de rol no activa la vista y, si el componente se montara de forma defensiva sin identidad,
+no pinta pedidos (fail-closed) hasta que la identidad se resuelva; nunca cae a la institución
+completa. Si la identidad se pierde **después** del montaje (por ejemplo, un cierre de sesión o un
+fallo de `/auth/me`), el tablero no activa un alcance nuevo ni cae a la institución completa:
+**conserva el último alcance de sede conocido** y no pinta pedidos de otras sedes. Se elige
+conservar el último alcance —y no sustituir el tablero por un error— porque el riesgo relevante es
+presentar datos de otra sede, no perder la vista; una recarga o una nueva relectura de `/auth/me`
+resuelve la identidad y, si es otra sede, recalcula el alcance. Un error de red de la carga del
+tablero sí conserva su mensaje y su reintento (AC-32/AC-37).
+
+**Por qué:** la identidad ya es la fuente única de rol y contexto organizacional (008, AC-22), y
+duplicarla abriría una segunda vía que podría desincronizarse. Enviar la sede al servidor sugeriría
+que el cliente elige el ámbito, algo que la 007/008 prohíben.
+
+**Descartada:** un parámetro `sede_id` en `GET /tickets/` —contrato y autorización nuevos—; una
+consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en vuelo—.
+
+### 9.5 Reglas del flujo
+
+1. Clerk autentica y el guard de rol espera la identidad antes de activar la vista. El tablero
+   carga `GET /tickets/catalogos` y `GET /tickets/` como hoy, sin peticiones nuevas por esta
+   enmienda. Si la identidad no está disponible (`null`), el guard no activa la vista; si se pierde
+   después del montaje, se conserva el último alcance de sede conocido y no se amplía a la
+   institución (D-20).
+2. Si la identidad es `Bodeguero` y tiene sede, el tablero aplica el alcance fijo a esa sede sobre
+   la respuesta ya acotada por el servidor. No se emite ninguna petición nueva ni se agrega un
+   parámetro.
+3. Si la identidad es `Bodeguero` y no tiene sede (nula o ausente), el tablero se sustituye por el
+   aviso de D-19; no se pintan columnas con tarjetas, no se muestran filtros y no hay fallback a la
+   institución.
+4. Si la identidad es `Administrador`, la vista presenta la respuesta íntegra del servidor,
+   incluidas todas las sedes de su institución y los pedidos con `sede_id` nulo o ausente. No ve la
+   nota de alcance.
+5. Si la identidad es `Solicitante`, la vista presenta sus pedidos tal como los devuelve el
+   servidor, **sin** recortarlos por la sede de su identidad y sin nota de alcance.
+6. Un pedido con `sede_id` nulo o ausente no coincide con una sede concreta: queda fuera del tablero
+   del Bodeguero y conserva su visibilidad para Administrador y Solicitante dueño.
+7. El alcance se combina en intersección con prioridad, periodo y búsqueda, y se aplica antes de
+   agrupar; los contadores de columna cuentan solo las tarjetas visibles. El alcance no se puede
+   limpiar, no aparece en `hayFiltros()` y no altera el significado de los vacíos existentes.
+8. El orden de §8 se aplica después de agrupar, dentro de cada columna, y no cambia por el alcance:
+   «Más recientes» y «Más antiguos» siguen ordenando solo las tarjetas visibles.
+9. Las tres columnas vigentes —`EnRevision`, `EnCurso` y «Terminados»— se conservan aunque queden
+   vacías. La excepción es el estado sin sede de D-16, que no pinta tablero.
+10. El vacío de una columna muestra «Ningún pedido coincide con los filtros» si hay periodo,
+    prioridad o búsqueda activos, y «Sin pedidos en esta columna» si no hay ninguno; el estado sin
+    sede no se presenta como tablero vacío.
+11. El refresco del hub de la 028 relee la lista en silencio y el alcance se reaplica sobre la nueva
+    respuesta; se conservan filtros, orden, búsqueda, scroll y estado de carga, y no se abre una
+    segunda conexión. Ningún frame intermedio muestra pedidos de otra sede.
+12. Carga y error conservan su comportamiento: el esqueleto, el mensaje de error y el reintento no
+    cambian; un fallo del refresco no vacía las tarjetas ni se presenta como «sin pedidos». La
+    vista no envía `sede_id`, `institucion_id` ni cabeceras nuevas, y no persiste el alcance.
+
+### 9.6 Contrato de la interfaz
+
+| Elemento | Contrato |
+|---|---|
+| Sujeto del alcance | Identidad con rol exacto `Bodeguero`. Administrador, Solicitante y cualquier otro rol no se acotan. |
+| Dato de sede | `identidad.sede.sede_id` y `identidad.sede.nombre` de `/auth/me`; nula o ausente activa el estado sin sede. |
+| Predicado | Se conserva el pedido si `ticket.sede_id === identidad.sede.sede_id`; `null` y `undefined` nunca coinciden. |
+| Orden de aplicación | Servidor (institución/propiedad) → alcance de sede → filtros de usuario (periodo, prioridad, búsqueda) → agrupación por estado → orden de §8 → contadores. |
+| Nota con sede | «Solo se muestran los pedidos de tu sede: {nombre}.», visible, no desactivable y solo para el Bodeguero. |
+| Aviso sin sede | «Tu usuario no tiene una sede asignada. No se muestran pedidos hasta que un administrador te asigne una sede.»; sustituye tablero y filtros; solo para el Bodeguero. |
+| Contadores | Cuentan solo las tarjetas visibles tras el alcance y los filtros de usuario. |
+| Vacío | «Sin pedidos en esta columna» cuando no hay filtros de usuario; «Ningún pedido coincide con los filtros» cuando los hay; el estado sin sede no se presenta como tablero vacío. |
+| Contrato del backend | Sin cambios: `GET /tickets/` no gana parámetros ni campos; `TicketRespuesta` ya publica `sede_id`; no hay endpoint, DTO, matriz ni operación OpenAPI nuevos. |
+| Autorización | Sin entradas nuevas en la matriz; el alcance es presentación y no reabre la 007. El detalle y el badge conservan su comportamiento. |
+| Red | Sin `sede_id`, `institucion_id` ni cabeceras nuevas; se conservan las mismas lecturas del arranque, del refresco y del alta. |
+| Persistencia | Ninguna: el alcance no se guarda en URL, `localStorage`, preferencias ni entre pestañas, y no se puede desactivar. |
+| Estilos y accesibilidad | Textos literales visibles, no solo color; sin `styles`/`styleUrls` ni `<style>`; solo Tailwind; sin clave de icono nueva. |
+
+### 9.7 Criterios de aceptación (AC-31…AC-40)
+
+- [ ] **AC-31 — El Bodeguero con sede ve únicamente los pedidos de su sede.** DADO un Bodeguero
+  autenticado con `identidad.sede.sede_id = S` y una respuesta de `GET /tickets/` que contiene
+  pedidos de `S` y pedidos de **otra sede** de la misma institución, CUANDO abre «Estados de
+  pedidos», ENTONCES se presentan solo las tarjetas cuyo `ticket.sede_id === S`, en la columna de su
+  estado; ninguna tarjeta de otra sede aparece en el DOM; los contadores de cada columna cuentan
+  solo esas tarjetas; y no se ofrece ningún selector de sede ni una opción para ver otras. El caso
+  `sede_id` nulo o ausente se cubre en AC-34.
+  - **Evidencia prevista:** caso *«el Bodeguero con sede solo ve los pedidos de su sede»* en
+    `tickets.component.spec.ts`, con un lote de dos sedes y sin nulos (el nulo es AC-34); DOM sin
+    tarjetas ajenas y contadores por columna; recorrido manual 4200 con el Bodeguero demo.
+
+- [ ] **AC-32 — Bodeguero sin sede: vacío fail-closed con aviso.** DADO un Bodeguero con
+  `identidad.sede` nula o ausente (`null`/`undefined`), CUANDO abre el tablero aunque la respuesta
+  traiga pedidos de su institución, ENTONCES **no se pinta el tablero ni la barra de filtros**; se
+  muestra solo el aviso con el texto literal «Tu usuario no tiene una sede asignada. No se muestran
+  pedidos hasta que un administrador te asigne una sede.»; el aviso no se presenta como tablero
+  vacío ni como «Sin pedidos en esta columna»; la vista no ofrece una sede por defecto, no muestra
+  pedidos de otras sedes y no permite limpiar el estado para verlos; y un error de carga conserva
+  su mensaje y su botón de reintento, sin sustituirlos por el aviso.
+  - **Evidencia prevista:** caso *«el Bodeguero sin sede ve el aviso y ningún pedido»*; la enmienda
+    de la 012 exige sede al alta de Bodeguero, por lo que el caso es defensivo/legado y se prueba
+    con la identidad del componente, no con un usuario nuevo en la semilla. Se cubren `sede: null`
+    y `sede` omitida, y se conserva la prueba existente de error de carga con reintento.
+
+- [ ] **AC-33 — Administrador y Solicitante conservan su vista.** DADO un Administrador, CUANDO
+  abre el tablero, ENTONCES ve exactamente los pedidos que devolvió el servidor —todas las sedes de
+  su institución, incluidos los de `sede_id` nulo o ausente— y no ve la nota de alcance. DADO un
+  Solicitante con `identidad.sede` no nula, ENTONCES ve exactamente los pedidos propios que devolvió
+  el servidor, sin recorte por esa sede y sin nota. En ambos casos se conservan las peticiones
+  actuales, sin parámetros de sede ni de institución, y un rol desconocido no activa el alcance.
+  - **Evidencia prevista:** casos *«el Administrador conserva todos los pedidos de la institución»*,
+    *«el Solicitante con sede conserva su vista sin recorte por sede»* y *«un rol desconocido no
+    activa el alcance del Bodeguero»*; recorrido manual con Administrador y Solicitante.
+
+- [ ] **AC-34 — `sede_id` nulo o ausente excluido para el Bodeguero.** DADO un Bodeguero con sede
+  y un pedido legado con `sede_id` nulo o con la propiedad omitida (`null`/`undefined`; la interfaz
+  `Ticket` la declara opcional), CUANDO se pinta el tablero, ENTONCES ese pedido no aparece en
+  ninguna columna ni en los contadores del Bodeguero; el mismo pedido sigue visible para el
+  Administrador y para su Solicitante dueño, cuyas vistas no cambian. No se reescribe, completa ni
+  elimina el dato.
+  - **Evidencia prevista:** caso *«el Bodeguero excluye los pedidos con sede nula o ausente»* con
+    **dos fixtures**: uno con `sede_id: null` y otro que omite la propiedad; la semilla no contiene
+    tickets con `sede_id` nulo o ausente, así que el caso se acredita con fixture; contraste de que
+    el Administrador los conserva.
+
+- [ ] **AC-35 — Combinación con prioridad, periodo, búsqueda y orden; contadores y vacío.** DADO un
+  Bodeguero con sede, CUANDO selecciona una prioridad, un periodo o escribe una búsqueda, ENTONCES
+  el alcance de sede y los tres filtros se aplican en intersección antes de agrupar; los contadores
+  de columna reflejan el resultado; ninguna combinación recupera pedidos de otra sede ni con
+  `sede_id` nulo o ausente; y el orden de §8 se aplica después, dentro de cada columna. CUANDO los
+  filtros de usuario vuelven a su valor por defecto, ENTONCES se recuperan todos los pedidos de la
+  sede del Bodeguero, nunca los de otras. `hayFiltros()` sigue distinguiendo el vacío por filtros del
+  vacío real, y una columna vacía conserva sus dos mensajes actuales.
+  - **Evidencia prevista:** casos *«el alcance se combina con periodo, prioridad y búsqueda y ajusta
+    contadores y vacío»*, *«limpiar los filtros de usuario no amplía el alcance»* y *«el orden de
+    §8 sigue aplicándose solo a las tarjetas visibles»*.
+
+- [ ] **AC-36 — El alcance es visible y accesible (presentación de AC-33).** DADO un Bodeguero con
+  sede `S` y nombre `N`, CUANDO se pinta el tablero, ENTONCES se muestra el texto literal «Solo se
+  muestran los pedidos de tu sede: N.» como contenido visible en el flujo, no solo `textContent`:
+  el elemento no está `sr-only`, `hidden` ni con `display:none`, y no depende solo del color; no es
+  un control desactivable. DADO un Administrador o un Solicitante, ENTONCES la nota no aparece. DADO
+  el estado sin sede de AC-32, ENTONCES el aviso es visible y usa el texto literal de AC-32. La
+  vista no declara `styles`/`styleUrls` ni incluye `<style>` en el template, y no agrega una clave
+  nueva al catálogo de iconos de la 029. AC-36 verifica la presentación del alcance y la ausencia de
+  la nota en los roles de AC-33; no añade una regla funcional nueva.
+  - **Evidencia prevista:** caso *«la nota de alcance muestra el nombre de la sede y solo la ve el
+    Bodeguero»*; aserción de visibilidad real (no `sr-only`/`hidden`/`display:none`, texto en el
+    flujo) y de su ausencia por rol; comprobación de fuente: el componente no declara
+    `styles`/`styleUrls` y el template no contiene `<style>`; recorrido manual.
+
+- [ ] **AC-37 — Refresco en vivo y estados de carga/error.** DADO el hub de la 028 emitiendo
+  `pedidos` o `inventario`, CUANDO el tablero relee en silencio, ENTONCES el alcance de sede se
+  reaplica sobre la nueva respuesta, se conservan filtros, orden y búsqueda, no se abre una segunda
+  conexión y ningún frame intermedio muestra pedidos de otra sede. DADO un error de carga, la vista
+  conserva su mensaje y su botón de reintento; un fallo del refresco no vacía las tarjetas ni se
+  presenta como «sin pedidos».
+  - **Evidencia prevista:** caso *«el refresco del hub reaplica el alcance sin perder filtros»* con
+    el doble de `TiempoRealService`; las pruebas existentes de carga y error se conservan.
+
+- [ ] **AC-38 — Sin cambios de contrato, datos ni permisos; presentación y no autorización.** DADO
+  el cambio, CUANDO se revisan la red y el contrato, ENTONCES `GET /tickets/` y
+  `GET /tickets/catalogos` conservan su método, ruta, respuesta y parámetros; la vista no envía
+  `sede_id`, `institucion_id` ni cabeceras nuevas; no se agrega endpoint, campo, DTO, permiso ni
+  capacidad; `MATRIZ_PERMISOS` y `/openapi.json` conservan su cardinalidad **sin cambios respecto de
+  la línea base de la enmienda (hoy 77 y 79)**: se verifica el delta (mismas operaciones y mismas
+  claves que antes), no un absoluto aislado; no hay cambios de DDL, semilla, token de esquema ni
+  modelo de datos; y la vista de detalle y el badge de acciones pendientes conservan su
+  comportamiento. La API sigue siendo la frontera de autorización y no se reabre la matriz de la
+  007.
+  - **Evidencia prevista:** caso *«el tablero no envía parámetros de sede ni de institución»* con
+    `HttpTestingController` (`expectNone` de parámetros y cabeceras de ámbito); comparación de la
+    matriz y de OpenAPI contra la línea base registrada al iniciar la enmienda (delta 0, sin altas
+    ni bajas); `git diff` acotado a frontend y documentación. La ejecución de las suites se acredita
+    en AC-39.
+
+- [ ] **AC-39 — Pruebas automatizadas.** DADO el cambio, CUANDO se ejecuta la suite del frontend,
+  ENTONCES existen casos que cubren AC-31…AC-37 y las aserciones de red de AC-38 en
+  `tickets.component.spec.ts` (o en el spec hermano que corresponda si la regla se extrae) y
+  `ng test --watch=false --browsers=ChromeHeadless` queda en verde; `ng build` compila; y `pytest`
+  del backend permanece en verde sin cambios de producción. Los casos verifican el rol exacto
+  `Bodeguero`, la exclusión de `sede_id` nulo o ausente, la ausencia de nota para los otros roles y
+  la no emisión de parámetros de sede o institución. La comprobación de contrato (matriz/OpenAPI)
+  se acredita en AC-38; AC-39 solo ejecuta las suites y el build.
+  - **Evidencia prevista:** salida de `ng test` y `ng build`; `pytest`; nombres y resultados de los
+    casos nuevos registrados en la evidencia de cierre.
+
+- [ ] **AC-40 — Recorrido manual en 4200 y humo en 8080 reconstruido.** DADO la base **recreada con
+  la semilla canónica** (`docker compose -f docker-compose.yml down -v` + `up -d`, o `reset-db`),
+  CUANDO el Bodeguero demo de `INST-001` (Sede Maipu, nombre que devuelve `/auth/me`) abre el
+  tablero en 4200, ENTONCES ve **4 de los 8** pedidos de la institución (#1, #4, #7 y #8) y los
+  contadores **2 / 0 / 2**; el Administrador conserva los **8** (#1…#8) con **4 / 2 / 2**; y un
+  Solicitante conserva sus pedidos propios (por ejemplo, `diego.munoz`, dueño de #1 y #4).
+  CUANDO se reconstruye la imagen del frontend
+  (`docker compose -f docker-compose.yml build frontend` + `up -d frontend`), el recorrido de humo
+  en 8080 muestra el mismo alcance. No se acepta 8080 sin reconstruir como evidencia. Si la
+  identidad Clerk de `marcela.nunez` (usuario 7, rol 3, Sede Providencia) existe en el entorno, se
+  contrasta el resultado complementario esperado (**#2, #3, #5 y #6**, contadores **2 / 2 / 0**);
+  si no existe, la fila se declara no ejecutada y se acredita por componente.
+  - **Evidencia prevista:** recorrido funcional 4200 con lectura real y humo 8080 en
+    `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`; tabla de pedidos
+    visibles y contadores por rol; precondición de base recreada anotada; captura o registro del
+    aviso si se fuerza el estado sin sede.
+
+### 9.8 Verificación y evidencia esperada
+
+Los nombres de los casos son **previstos**; al aprobarse la enmienda, `plan.md` y `tasks.md`
+concretarán los archivos, el orden TDD y los comandos sin alterar el qué de estos AC. La evidencia
+de esta §9 se registra en un archivo propio,
+`docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`, y no se mezcla con el
+`evidencia/README.md` de §8.
+
+| Criterio | Tipo de prueba | Evidencia esperada |
+|---|---|---|
+| AC-31 | Componente (`ng test`) + manual | Caso con un lote de dos sedes, sin nulos (el nulo es AC-34); DOM sin tarjetas de otra sede; contadores; ausencia de selector. Manual 4200: 4 de 8 y **2 / 0 / 2**. |
+| AC-32 | Componente | Identidad `Bodeguero` con `sede: null` y con `sede` omitida; solo el aviso, sin tablero ni barra de filtros; texto literal; sin fallback; error de carga con mensaje y reintento. |
+| AC-33 | Componente + manual | Administrador con lote de dos sedes y `sede_id` nulo o ausente → todo visible y sin nota; Solicitante con `sede` no nula → solo sus pedidos y sin nota; rol desconocido no acota. Manual con Administrador y Solicitante. |
+| AC-34 | Componente | Dos fixtures: `sede_id: null` y propiedad omitida (`undefined`); excluidos para Bodeguero, conservados para Administrador y para el Solicitante dueño. |
+| AC-35 | Componente | Intersección con periodo, prioridad y búsqueda; contadores; limpiar filtros de usuario no recupera otras sedes; orden de §8 sobre lo visible; mensajes de vacío intactos. |
+| AC-36 | Componente (DOM) + fuente + manual | Texto literal de la nota con el nombre de la sede; visibilidad real (no `sr-only`/`hidden`/`display:none`); ausencia en Administrador/Solicitante (presentación de AC-33); aviso sin sede; sin `styles`/`styleUrls` ni `<style>`; sin clave de icono nueva. |
+| AC-37 | Componente (hub falso) + regresión | Emisión de `pedidos`/`inventario` y relectura con lote mixto → solo la sede; filtros conservados; sin segunda conexión; carga/error intactos. |
+| AC-38 | Red + contrato | Sin `sede_id`/`institucion_id`/cabeceras nuevas; matriz y OpenAPI con **delta 0** respecto de la línea base (hoy 77/79); `TicketRespuesta` intacta; detalle y badge sin cambios; `git diff` sin backend ni `database/`. La ejecución de suites se acredita en AC-39. |
+| AC-39 | Suites | `npx ng test --watch=false --browsers=ChromeHeadless` en verde; `ng build` limpio; `pytest` en verde sin cambios de producción. La comprobación de contrato se acredita en AC-38. |
+| AC-40 | Manual 4200 + humo 8080 | Base recreada con la semilla canónica; tabla de pedidos visibles y contadores por rol; 8080 reconstruido antes del humo; registro en `evidencia/enmienda-sede-bodeguero.md`. |
+
+#### 9.8.1 Recorrido manual previsto con la semilla QA
+
+**Precondición:** la base debe estar **recreada con la semilla canónica** (`docker compose -f
+docker-compose.yml down -v` y luego `up -d`, o `reset-db`). La base de desarrollo conserva pedidos
+de recorridos anteriores (#12 y otros) y, sin recrearla, los conteos 4/8, 2/0/2 y 4/2/2 no son
+reproducibles; en ese caso el recorrido **no acredita AC-40**. El nombre de la sede se pinta tal
+como lo devuelve `/auth/me`; en la semilla es `Sede Maipu`, sin tilde.
+
+| Rol | Sede | Pedidos visibles de `INST-001` | Contadores EnRevision / EnCurso / Terminados |
+|---|---|---|---|
+| Bodeguero demo (`bodeguero.test…`) | Sede Maipu | #1, #4, #7, #8 | 2 / 0 / 2 |
+| `marcela.nunez` (usuario 7, rol 3), si su identidad Clerk existe en el entorno | Sede Providencia | #2, #3, #5, #6 | 2 / 2 / 0 |
+| Administrador | — | #1…#8 | 4 / 2 / 2 |
+| Solicitante `diego.munoz` (dueño de #1 y #4) | — | #1, #4 | — |
+
+Los pedidos #5 y #6 son `EnCurso` de Sede Providencia: el Bodeguero de Sede Maipu debe ver la
+columna «EnCurso» vacía, no con esos dos pedidos. Los pedidos #7 y #8 son `Cerrado` de Sede Maipu y
+se agrupan en «Terminados».
+
+#### 9.8.2 Límites de la evidencia
+
+- La semilla no contiene pedidos con `sede_id` nulo o ausente: ambos casos se acreditan con las
+  **dos fixtures** de AC-34, no con el recorrido manual.
+- La enmienda de la 012 exige sede al alta de un Bodeguero; el estado sin sede se acredita con la
+  identidad del componente y no se fuerza en la semilla.
+- El contraste «sin recorte por sede» del Solicitante **solo se demuestra en componente**: en la
+  semilla sus pedidos propios pertenecen a su sede actual.
+- La fila de `marcela.nunez` depende de que su identidad Clerk exista en el entorno. Si no existe,
+  la fila se declara **no ejecutada** y el caso se acredita por componente; no se inventa una
+  cuenta.
+- El residual de D-18 (lectura directa de la API o del detalle por URL) no se corrige en esta
+  enmienda y no se presenta como una garantía de aislamiento.
+- 8080 sirve un build congelado: el humo exige reconstruir la imagen (`AGENTS.md` §8.6).
+- La base de desarrollo conserva pedidos de recorridos anteriores; sin recrearla, el recorrido no
+  acredita AC-40 (ver 9.8.1).
+
+### 9.9 Superación y cierre
+
+- **La 004 no reescribe su cierre.** El estado histórico (`aprobada`, cerrada el 13/Oct/2026), su
+  tabla de AC-1…AC-27, la evidencia de verificación, §7 y la enmienda §8 quedan **sin reescribir**:
+  esta §9 es **aditiva** y registra su propia superación.
+- **AC-2, AC-3, AC-5, AC-6, AC-7, AC-8 y AC-28…AC-30 siguen vigentes.** El alcance de sede se suma
+  como un predicado de presentación antes de agrupar; los contadores y los vacíos se leen sobre el
+  conjunto ya acotado, y el orden de §8 no cambia. No se reescribe ninguno de sus textos.
+- **§3, §7 y §8.3 quedan superados solo para el Bodeguero, sin reescribir su texto histórico.**
+  Quedan superadas las líneas «Filtro por solicitante, departamento o sede: se ve todo el sistema»
+  (§3), «no se filtra por rol ni sede» (§7) y «Filtros por solicitante, departamento o sede, que
+  siguen fuera de alcance desde el cierre de la 004» (§8.3). Para Administrador, Solicitante y
+  cualquier otro rol siguen vigentes: no hay filtro de sede para ellos; no se reabre la 007 ni se
+  cambia la matriz.
+- **Sin feature nueva.** Es una enmienda aditiva a la 004. `plan.md` y `tasks.md` de la enmienda se
+  redactan **después de la aprobación** del usuario; este documento no los incluye ni declara la
+  enmienda cerrada.
+- **Sin cambios de contrato ni de esquema:** `GET /tickets/` no gana parámetros ni campos; no hay
+  DDL, semilla, token, matriz ni `stack.md` que actualizar. Por ser un cambio de frontend, el cierre
+  exigirá reconstruir la imagen y verificar los dos puertos (`AGENTS.md` §8.6), además de
+  `ng test`, `ng build`, la evidencia propia en
+  `evidencia/enmienda-sede-bodeguero.md` (sin mezclarla con el `README.md` de §8), la anotación de
+  la fila 004 en `roadmap.md` y `MEMORY.md`.
+- **Dudas abiertas:** no quedan dudas de diseño. Se cierran en esta revisión: `sede_id` nulo o
+  ausente se trata igual (D-15/AC-34); la identidad nula antes del montaje no activa la vista y, si
+  se pierde después, se conserva el último alcance de sede (D-20/§9.5); el cambio de sede en vuelo
+  se refleja al releer `/auth/me` y el retiro responde 409 si difiere (D-14); y la 028 se lee dentro
+  del alcance de sede (párrafo de relación). La única precondición es operativa: recrear la base con
+  la semilla canónica antes de AC-40; sin eso, el recorrido no acredita el criterio.

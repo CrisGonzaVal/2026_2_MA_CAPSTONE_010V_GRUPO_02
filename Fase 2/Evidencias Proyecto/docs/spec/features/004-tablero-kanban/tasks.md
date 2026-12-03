@@ -2,7 +2,8 @@
 
 **Spec:** [`spec.md`](spec.md) (aprobada) · **Plan:** [`plan.md`](plan.md)
 
-12 tareas en orden de dependencia (T11/T12 incluidas; dentro del rango de 10-15: la spec no necesita dividirse).
+17 tareas en orden de dependencia (T11/T12 y **T13…T17** de la enmienda §9 incluidas; la enmienda
+aprobada el 02/Dic/2026 añade cinco tareas de verificación sobre las 12 históricas).
 Cada casilla se marca `[x]` solo con su `Hecho cuando:` cumplido y la evidencia dejada en la
 tarea; si algo falla, la casilla no se marca: se arregla o se documenta el bloqueo.
 
@@ -360,3 +361,275 @@ reescribir su cierre.
   **`main-KSHSOEG4.js`** (Initial 340,27 kB), 8080 con imagen `sha256:985ef…`, bundle
   nuevo 200, anteriores 404, selects con `id`/`name` y aviso de Chrome eliminado. Capturas
   `t12-01`…`t12-03` siguen vigentes; no cambió la funcionalidad de periodo/orden ni los AC.
+
+---
+
+## Enmienda §9 — alcance del tablero por sede del Bodeguero
+
+**Spec:** `spec.md` §9 (D-13…D-20, AC-31…AC-40), **aprobada el 02/Dic/2026**. **Plan:** `plan.md` §8.
+Cinco tareas (T13…T17) en orden de dependencia. Ninguna marca AC en `spec.md` hasta T17; no se
+declara la enmienda cerrada antes del cierre.
+
+Comandos de la enmienda (AGENTS.md §5):
+- Frontend: `$env:CHROME_BIN = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"; cd frontend && npx ng test --watch=false --browsers=ChromeHeadless` (añadir `--include=…tickets.component.spec.ts` en T13–T16).
+- Build: `cd frontend && npx ng build`.
+- Backend: `cd backend && .venv\Scripts\python.exe -m pytest`.
+
+## T13 — Tests rojos del alcance por sede (AC-31…AC-38)
+
+**Depende de:** aprobación de §9 (cumplida).
+**Alcance:** solo `frontend/src/app/features/tickets/tickets.component.spec.ts` y la superficie
+mínima del componente (`AlcanceTablero`, `calcularAlcance`, señal `alcance` y getters) para que el
+rojo sea de comportamiento y no de compilación.
+
+- [x] Crear el `describe('alcance del tablero por sede del Bodeguero (AC-31…AC-38)')` y los
+      helpers `crearIdentidadBodeguero(sede_id, nombre)` y `ticketConSede(ticket, sede_id?)`.
+- [x] Fixture de dos sedes: dos pedidos de la sede 1, dos de la sede 2, uno con `sede_id: null` y
+      uno **sin la propiedad** (`omitir`), repartidos entre `EnRevision`, `EnCurso` y «Terminados»
+      para comprobar contadores.
+- [x] Casos rojos de **AC-31**: Bodeguero 1 solo ve #1/#4; no ve sede 2; contadores por columna;
+      ausencia de selector de sede.
+- [x] Casos rojos de **AC-32**: Bodeguero con `sede: null` y con `sede` omitida; no hay tablero ni
+      barra de filtros; texto literal del aviso; no se presenta como vacío; un error de carga
+      conserva mensaje y reintento.
+- [x] Casos rojos de **AC-33**: Administrador ve el lote completo (incluidos `null`/`undefined`);
+      Solicitante con `sede` no nula ve solo sus pedidos y no se acota; rol desconocido no activa
+      alcance; sin parámetros nuevos.
+- [x] Casos rojos de **AC-34**: Bodeguero excluye `sede_id: null` y la propiedad omitida; el
+      Administrador los conserva.
+- [x] Casos rojos de **AC-35**: intersección con prioridad, periodo y búsqueda antes de agrupar;
+      contadores y vacíos; limpiar filtros de usuario no recupera otras sedes; orden de §8 sobre lo
+      visible; `hayFiltros()` conserva su semántica.
+- [x] Casos rojos de **AC-36**: nota literal con el nombre de la sede para el Bodeguero; ausente en
+      Administrador/Solicitante; aviso sin sede; visibilidad real (no `sr-only`/`hidden`) y
+      comprobación de fuente (sin `styles`/`styleUrls` ni `<style>`).
+- [x] Casos rojos de **AC-37**: el doble del hub emite `pedidos`/`inventario`, se relee un lote
+      mixto y solo queda la sede; se conservan filtros, orden y búsqueda; sin segunda conexión;
+      carga/error intactos.
+- [x] Casos rojos de **AC-38**: las dos peticiones del arranque no llevan `sede_id`,
+      `institucion_id` ni cabeceras de ámbito; el alta tampoco; no se agregó endpoint/DTO.
+- [x] Regresión de **D-20**: tras `identidad.set(null)` con un alcance de sede ya resuelto, el
+      tablero conserva la sede; al volver una identidad de otra sede, recalcula.
+
+**Hecho cuando:** los casos nuevos fallan por comportamiento ausente (no por imports ni
+compilación), los tests previos del tablero siguen en verde y la superficie mínima no aplica todavía
+el filtro ni la plantilla. Evidencia: salida de `ng test` con el conteo de rojos esperados.
+
+**Nota de fase (T13 ejecutada el 02/Dic/2026).** Fase roja completada.
+- **Archivos:** `frontend/src/app/features/tickets/tickets.component.spec.ts` (nuevo `describe`
+  con 16 casos, helpers `crearIdentidadBodeguero`/`crearIdentidadBodegueroSinSede`/`ticketConSede`
+  y fixtures `TICKETS_SEDE`, `TICKETS_PROPIOS`, `TICKETS_SEDE_FILTROS`) y
+  `tickets.component.ts` (superficie mínima: `AlcanceTablero`, `calcularAlcance`, señal `alcance`
+  en `sin-identidad`, `esBodegueroSinSede`, `nombreSede` y `mostrarTablero`). Sin cambios en
+  `tickets.component.html`, `ticket.service.ts`, backend ni `database/`.
+- **Comando:** `npx ng test --watch=false --browsers=ChromeHeadless
+  --include=…tickets.component.spec.ts` → **16 FAILED, 123 SUCCESS** (139 = 123 previos + 16
+  nuevos). Suite completa → **16 FAILED, 934 SUCCESS**; los 16 rojos son exclusivamente del bloque
+  T13. Los 123 tests previos del tablero y los 934 de la suite quedan en verde.
+- **Rojos por AC (16):** AC-31 «el Bodeguero con sede solo ve los pedidos de su sede»; AC-32 «el
+  Bodeguero sin sede ve el aviso y ningún pedido», «el Bodeguero con la sede omitida también queda
+  en el aviso» y «un error de carga conserva mensaje y reintento aunque no haya sede»; AC-33 «el
+  Administrador conserva todos los pedidos de la institución», «el Solicitante con sede conserva su
+  vista sin recorte por sede» y «un rol desconocido no activa el alcance del Bodeguero»; AC-34 «el
+  Bodeguero excluye los pedidos con sede nula o ausente»; AC-35 «el alcance se combina con periodo,
+  prioridad y búsqueda y ajusta contadores y vacío», «limpiar los filtros de usuario no amplía el
+  alcance» y «el orden de §8 sigue aplicándose solo a las tarjetas visibles»; AC-36 «la nota de
+  alcance muestra el nombre de la sede y solo la ve el Bodeguero»; AC-37 «el refresco del hub
+  reaplica el alcance sin perder filtros»; AC-38 «el tablero no envía parámetros de sede ni de
+  institución» y «el alta de pedidos tampoco envía la sede ni la institución»; D-20 «conserva el
+  último alcance de sede y recalcula al volver otra sede». Todos fallan por comportamiento ausente
+  (`alcance` en `sin-identidad`, columnas sin filtro, aviso/nota inexistentes), no por compilación.
+- **Desviación menor:** el contraste de AC-34 «el Administrador conserva `null`/omitida» y la
+  ausencia de nota en Administrador/Solicitante (AC-36) se verifican dentro de los casos de AC-33 y
+  AC-36 respectivamente, para que todo el bloque nuevo quede en rojo; no se añadieron casos verdes.
+  `calcularAlcance` se implementó completo en T13 (superficie mínima) y queda sin cablear a la
+  señal: inicialización desde identidad, `effect` y filtro en `columnas()` son de T14.
+
+## T14 — Implementación del alcance en el componente (AC-31, AC-33, AC-34, AC-35)
+
+**Depende de:** T13.
+**Alcance:** `tickets.component.ts` únicamente.
+
+- [x] Declarar `AlcanceTablero` y `calcularAlcance(identidad, anterior)` según `plan.md` §8.2;
+      `identidad === null` conserva el anterior; rol distinto de `Bodeguero` → `todos`; Bodeguero con
+      sede → `sede`; Bodeguero sin sede → `sin-sede`.
+- [x] Inicializar `alcance` con la identidad actual y declarar `autenticacion` **antes** de la
+      señal; añadir el `effect` de sincronización con `allowSignalWrites: true`. No tocar el
+      `effect` del `<dialog>`.
+- [x] En `columnas()`, devolver `[]` para `sin-sede`/`sin-identidad` y filtrar por
+      `ticket.sede_id === alcance.sede.sede_id` cuando es `sede`, **antes** del filtro de periodo,
+      prioridad y búsqueda. La igualdad estricta excluye `null`/`undefined`.
+- [x] Mantener `hayFiltros()` sin el alcance, los contadores como `tarjetas.length` y los mensajes
+      de vacío actuales; el orden de §8 se aplica después de agrupar.
+- [x] Añadir `esBodegueroSinSede`, `nombreSede` y `mostrarTablero` como `computed` derivados.
+- [x] Ajustar el test existente `el Bodeguero no ve el botón de alta` si su identidad con
+      `sede: null` cambia el estado de la vista; no reescribirlo si sigue verde.
+
+**Hecho cuando:** los casos de AC-31, AC-33, AC-34 y AC-35 pasan; los de AC-32, AC-36 y AC-37
+pueden seguir rojos por la plantilla/refresco; no se emite ninguna petición nueva y `hayFiltros()`
+no cambia. Evidencia: `ng test --include=…tickets.component.spec.ts` con el subconjunto verde.
+
+**Nota de fase (T14 ejecutada el 02/Dic/2026).** Alcance cableado en el componente.
+- **Archivos:** solo `frontend/src/app/features/tickets/tickets.component.ts`: `autenticacion` se
+  declara antes de `alcance` (se retiró la inyección duplicada de más abajo) e inicializa la señal
+  con `calcularAlcance(this.autenticacion.identidad(), { tipo: 'sin-identidad' })`; `effect` de
+  sincronización en el constructor con `{ allowSignalWrites: true }` (no lee `alcance()`, no escribe
+  con identidad `null` y el `effect` del `<dialog>` no se tocó); `columnas()` devuelve `[]` para
+  `sin-sede`/`sin-identidad` y aplica el alcance de sede por igualdad estricta **antes** del
+  periodo, la prioridad y la búsqueda. Sin cambios en `tickets.component.html`,
+  `ticket.service.ts`, backend ni `database/`.
+- **Comandos y conteos:** `npx ng test --watch=false --browsers=ChromeHeadless
+  --include=…tickets.component.spec.ts` → **4 FAILED, 135 SUCCESS** (139 = 123 previos + 16
+  nuevos); suite completa → **4 FAILED, 946 SUCCESS** (950); `pytest -q` → **2575 passed, 145
+  skipped** (sin cambios de producción en backend).
+- **Verde:** AC-31, AC-33, AC-34, AC-35, AC-37 y AC-38, y la regresión D-20. Los 123 tests previos
+  del tablero siguen verdes; `el Bodeguero no ve el botón de alta` (identidad Bodeguero con
+  `sede: null`) sigue verde sin ajuste: el alcance `sin-sede` deja `columnas()` en `[]`, pero el
+  caso solo comprueba la ausencia del botón de alta, que depende de `puedeCrearPedido()`.
+- **Rojos esperados (4, todos por plantilla, T15):** AC-36 «la nota de alcance muestra el nombre de
+  la sede y solo la ve el Bodeguero» y AC-32 «el Bodeguero sin sede ve el aviso y ningún pedido»,
+  «el Bodeguero con la sede omitida también queda en el aviso» y «un error de carga conserva mensaje
+  y reintento aunque no haya sede». Ningún rojo inesperado.
+- **Desviaciones:** AC-37 quedó verde ya en T14 (el refresco reaplica el alcance vía `columnas()`),
+  lo que la tarea permite; T16 lo revalidará con su propia suite. No se marcó ningún AC en
+  `spec.md` ni se tocó la plantilla.
+
+## T15 — Nota de sede, aviso sin sede y ocultación (AC-32, AC-36)
+
+**Depende de:** T14.
+**Alcance:** `tickets.component.html` y los casos de AC-32/AC-36; sin CSS embebido.
+
+- [x] Añadir la nota visible solo cuando `alcance().tipo === 'sede'`:
+      `Solo se muestran los pedidos de tu sede: {{ nombreSede() }}.` con `data-testid` estable.
+- [x] Añadir el aviso de `sin-sede` con el texto literal de §9 y `role="status"`; **no** pintar
+      tablero ni barra de filtros en ese estado.
+- [x] Respetar la precedencia: `cargandoTablero` → esqueleto; `errorTablero` → alerta y reintento;
+      `sin-sede` → solo aviso; `sin-identidad` → sin tablero ni filtros (defensivo); resto → nota
+      (si sede), barra y tablero.
+- [x] Mantener la nota/aviso como texto visible en el flujo (no `sr-only`/`hidden`/`display:none`),
+      sin depender solo del color y sin controles nuevos. Sin `styles`/`styleUrls` ni `<style>`;
+      solo Tailwind; sin clave nueva en `ICONOS`.
+- [x] Ajustar los tests de AC-32/AC-36: visibilidad real, ausencia en Administrador/Solicitante,
+      error de carga que conserva su mensaje y reintento.
+
+**Hecho cuando:** AC-32 y AC-36 pasan; el error de carga no se sustituye por el aviso; el aviso no
+se presenta como tablero vacío; la comprobación de fuente no encuentra `styles`/`styleUrls` ni
+`<style>`. Evidencia: spec del tablero y `ng build` sin CSS embebido.
+
+**Nota de fase (T15 ejecutada el 02/Dic/2026).** Nota, aviso y ocultación en la plantilla.
+- **Archivos:** solo `frontend/src/app/features/tickets/tickets.component.html` (+38/−2). No se
+  tocó `tickets.component.ts`, `tickets.component.spec.ts`, `ticket.service.ts`, backend,
+  `database/`, spec/plan, T16/T17 ni el cierre. No se agregó ninguna clave a `ICONOS`: el aviso usa
+  la clave existente `alerta` con `app-icono` (decorativa, `aria-hidden`).
+- **Plantilla:** tras `cargandoTablero()` y `errorTablero()` se intercalan `esBodegueroSinSede()`
+  (`<div data-testid="aviso-sin-sede" role="status">` con el texto literal de D-19, sin barra ni
+  tablero) y `mostrarTablero()` (nota `<p data-testid="nota-alcance-sede">` solo si
+  `alcance().tipo === 'sede'`, con `{{ nombreSede() }}`; después la barra y el tablero actuales).
+  `sin-identidad` cae sin rama: no pinta tablero ni filtros y no agrega aviso nuevo. El error de
+  carga conserva su `role="alert"` y su botón «Reintentar». Sin `styles`/`styleUrls` ni `<style>`;
+  solo clases Tailwind (nota `bg-slate-50`, aviso `bg-amber-50/text-amber-900`), texto visible en
+  el flujo y portador del mensaje (no solo color), sin controles.
+- **Tests:** no hubo que ajustar los casos de AC-32/AC-36 escritos en T13: la plantilla los cumple
+  tal cual (texto literal, visibilidad real, ausencia en Administrador/Solicitante, error con
+  mensaje y reintento y comprobación de fuente con `ɵcmp.styles` vacío y sin `<style>`).
+- **Comandos y conteos:** `npx ng test --watch=false --browsers=ChromeHeadless
+  --include=…tickets.component.spec.ts` → **139 SUCCESS, 0 FAILED** (antes 4 FAILED/135);
+  suite completa → **950 SUCCESS, 0 FAILED**; `npx ng build` → OK sin advertencias de presupuesto
+  (Initial 391,87 kB / 108,35 kB, `tickets-component` 31,04 kB, sin CSS de componente);
+  `pytest -q` → **2575 passed, 145 skipped** (sin cambios de producción en backend).
+- **AC cubiertos (sin marcar en `spec.md`):** AC-32 y AC-36. Verificada la precedencia: el aviso no
+  sustituye al error de carga y el estado sin sede no se presenta como tablero vacío.
+
+## T16 — Refresco 028 y no-regresión de carga/error (AC-37)
+
+**Depende de:** T15.
+**Alcance:** `tickets.component.spec.ts` y ajustes mínimos en el componente si el refresco no
+reaplica el alcance.
+
+- [x] Test con `TiempoRealServiceFalso`: emitir `pedidos`/`inventario`, responder `GET /tickets/`
+      con un lote mixto y comprobar que solo quedan los de la sede, que se conservan filtros, orden
+      y búsqueda, y que no hay segunda conexión.
+- [x] Comprobar que el refresco silencioso no enciende `cargandoTablero`, no borra tarjetas si
+      falla y no muestra pedidos de otra sede en ningún frame.
+- [x] Regresión de carga/error: esqueleto, alerta y reintento siguen funcionando; el error no se
+      presenta como «sin pedidos».
+- [x] Regresión de D-20: identidad perdida después del montaje conserva el último alcance; al
+      volver otra sede, recalcula.
+
+**Hecho cuando:** AC-37 pasa y las pruebas existentes de carga, error y refresco siguen en verde;
+no se modificó el contrato del hub ni se abrió una segunda conexión. Evidencia: salida focalizada
+de `ng test`.
+
+**Nota de fase (T16 ejecutada el 02/Dic/2026).** Refresco 028 y no-regresión verificados; solo se
+endureció la cobertura, sin cambios de producción.
+- **Archivos:** solo `frontend/src/app/features/tickets/tickets.component.spec.ts`. No se tocó
+  `tickets.component.ts`, `tickets.component.html`, `ticket.service.ts`, backend, `database/`,
+  spec/plan, T17 ni el cierre. Sin cambios de producción: `ng build` y `pytest` no se reejecutaron
+  y se reutilizan los conteos de T15 (Initial 391,87 kB; `pytest` 2575 passed / 145 skipped).
+- **Caso ajustado — `el refresco del hub reaplica el alcance sin perder filtros (AC-37)`:** además
+  del modelo, se comprueba el **DOM** en cada frame con `a[href^="/tickets/"]`: en vuelo y tras el
+  `flush` del lote mixto solo están #1/#4/#20 y nunca #2/#5/#21; se repite la comprobación en el
+  frame de `inventario`; se conservan búsqueda `sede`, orden `antiguos`, periodo `todo`; una sola
+  suscripción (`dominiosSuscritos.length === 1`) y dos callbacks (`suscripcionesActivas === 2`).
+- **Caso nuevo — `un fallo del refresco conserva las tarjetas de la sede y no se presenta como «sin
+  pedidos» (AC-37)`:** con Bodeguero de la sede 1, un `500` del refresco silencioso conserva la
+  misma referencia de `tickets()`, `errorTablero` en `null`, `cargandoTablero` en `false`, sin
+  esqueleto ni aviso sin sede, con #1/#4 aún en el DOM y el mismo número de vacíos de columna; no
+  aparece «No se pudo cargar el tablero» ni «Ningún pedido coincide con los filtros». Una segunda
+  invalidación converge y reaplica el alcance.
+- **Regresión de carga/error (sin cambios, verdes en la misma suite):** `AC-29: durante la carga
+  pinta el kanban de tres columnas con dos tarjetas cada una` (esqueleto), `un error de carga
+  conserva mensaje y reintento aunque no haya sede (AC-32)` (alerta `role="alert"` y reintento) y
+  `un fallo de la recarga conserva las tarjetas y no muestra el error global` (028).
+- **Regresión D-20 (sin cambios, verde):** `conserva el último alcance de sede y recalcula al volver
+  otra sede (D-20)`.
+- **Comandos y conteos:** `npx ng test --watch=false --browsers=ChromeHeadless
+  --include=…tickets.component.spec.ts` → **140 SUCCESS, 0 FAILED** (139 previos + 1 nuevo); suite
+  completa → **951 SUCCESS, 0 FAILED** (950 previos + 1 nuevo). Ningún FAILED en el log.
+- **AC cubierto (sin marcar en `spec.md`):** AC-37. `TiempoRealServiceFalso` no abrió conexión
+  nueva ni se modificó el contrato del hub (sin cambios de producción).
+
+## T17 — Contrato, suites, evidencia y cierre documental (AC-38…AC-40)
+
+**Depende de:** T13–T16.
+**Alcance:** verificación y documentación; no cambia producción salvo correcciones menores
+justificadas por un AC.
+
+- [ ] **AC-38:** comprobar que `GET /tickets/` y `GET /tickets/catalogos` no reciben `sede_id`,
+      `institucion_id` ni cabeceras nuevas; que el alta tampoco; que no hay endpoint/DTO nuevo y que
+      matriz/OpenAPI conservan **delta 0** respecto de la línea base (hoy 77/79).
+- [ ] `pytest` del backend sin cambios de producción; `ng test` completo y `ng build` en verde;
+      anotar conteos y bundle.
+- [ ] Recorrido **4200** con base recreada (`docker compose -f docker-compose.yml down -v` + `up
+      -d`, o `reset-db`): Bodeguero demo de `INST-001` (Sede Maipu) ve #1/#4/#7/#8 y **2 / 0 / 2**;
+      Administrador ve #1…#8 y **4 / 2 / 2**; `diego.munoz` ve #1/#4; `marcela.nunez` si su
+      identidad Clerk existe, #2/#3/#5/#6 y **2 / 2 / 0**. Sin recrear la base, el recorrido no
+      acredita AC-40.
+- [ ] **8080:** `docker compose -f docker-compose.yml build frontend` + `up -d frontend`; humo del
+      alcance y de la nota; sin reconstruir no se acepta.
+- [ ] Evidencia en `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`
+      (archivo propio, no el `README.md` de §8): tests, conteos, build, capturas/registro de 4200 y
+      8080, precondición de base recreada.
+- [ ] Marcar AC-31…AC-40 en `spec.md` con su evidencia y actualizar la línea `Estado:` a
+      **cerrada** solo si todos los checks están verdes; actualizar la fila 004 de `roadmap.md` y
+      `MEMORY.md`.
+- [ ] `grep` de coherencia (`AGENTS.md` §8.7) sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`:
+      sin rutas ni afirmaciones obsoletas. No se toca `stack.md`.
+
+**Hecho cuando:** AC-38, AC-39 y AC-40 tienen evidencia pegada en la tarea; las suites y el build
+están en verde; 4200 y 8080 se recorrieron; la evidencia propia existe; `roadmap.md` y `MEMORY.md`
+están actualizados; el grep no deja rutas obsoletas y la enmienda queda cerrada solo en ese momento.
+
+## Cierre de la enmienda §9
+
+- [ ] **AC-31…AC-40** marcados en `spec.md` §9 con evidencia verificable.
+- [ ] **T13…T17** con todas sus casillas en `[x]` y sus `Hecho cuando:` cumplidos.
+- [ ] `ng test` completo, `ng build` y `pytest` en verde; conteos y bundle anotados.
+- [ ] Recorrido **4200** con base recreada y los conteos de §9.8.1 confirmados.
+- [ ] **8080** reconstruido (`build frontend` + `up -d frontend`) y humo del alcance y la nota.
+- [ ] Evidencia en `evidencia/enmienda-sede-bodeguero.md` con tests, capturas y ambos puertos.
+- [ ] Fila 004 de `roadmap.md` y `MEMORY.md` actualizados; enmienda registrada sin reescribir el
+      cierre histórico de la 004.
+- [ ] `grep` de coherencia sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/` sin rutas obsoletas.
+- [ ] Confirmado que no se tocó API, DTO, DDL, semilla, matriz, OpenAPI, detalle, badge, hub,
+      dashboard, compras ni inventario.

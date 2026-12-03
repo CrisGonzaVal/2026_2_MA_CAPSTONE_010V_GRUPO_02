@@ -273,7 +273,38 @@
         Reintentar
       </button>
     </div>
-  } @else {
+  } @else if (esBodegueroSinSede()) {
+    <!-- D-16/D-19 (enmienda §9): el Bodeguero sin sede no tiene ningún pedido
+         demostrablemente propio, así que la vista es fail-closed: solo el aviso,
+         sin barra de filtros ni tablero y sin caer a la institución completa.
+         `role="status"` anuncia el estado sin ser un control; el texto literal
+         es el portador del mensaje (no depende del color). -->
+    <div
+      data-testid="aviso-sin-sede"
+      role="status"
+      class="flex items-start gap-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-4"
+    >
+      <span class="mt-0.5 shrink-0 text-amber-700">
+        <app-icono nombre="alerta" [tamano]="20" />
+      </span>
+      <p class="text-sm leading-relaxed">
+        Tu usuario no tiene una sede asignada. No se muestran pedidos hasta que un administrador te
+        asigne una sede.
+      </p>
+    </div>
+  } @else if (mostrarTablero()) {
+    <!-- D-19 (enmienda §9): el alcance por sede se explica con texto visible en
+         el flujo, antes del tablero; no es un control ni se puede desactivar. -->
+    @if (alcance().tipo === 'sede') {
+      <p
+        data-testid="nota-alcance-sede"
+        class="text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-4 py-3"
+      >
+        Solo se muestran los pedidos de tu sede:
+        <span class="font-semibold text-slate-900">{{ nombreSede() }}</span>.
+      </p>
+    }
+
     <div
       class="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-4 bg-white border border-slate-200 rounded-xl px-4 py-3"
     >

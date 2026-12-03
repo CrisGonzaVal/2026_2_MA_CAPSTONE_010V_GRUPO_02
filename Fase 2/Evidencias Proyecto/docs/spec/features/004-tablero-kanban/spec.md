@@ -1,6 +1,6 @@
 # Feature 004: Tablero Kanban operativo con columnas por estados
 
-**Estado:** aprobada · **enmienda post-cierre (27/Nov/2026): filtro de periodo y orden del tablero, verificada y cerrada (28/Nov/2026)** — evidencia en [evidencia/README.md](evidencia/README.md) · **enmienda post-cierre (02/Dic/2026): alcance del tablero por sede del Bodeguero** — **aprobada (02/Dic/2026)** (§9)
+**Estado:** aprobada · **enmienda post-cierre (27/Nov/2026): filtro de periodo y orden del tablero, verificada y cerrada (28/Nov/2026)** — evidencia en [evidencia/README.md](evidencia/README.md) · **enmienda post-cierre (02/Dic/2026): alcance del tablero por sede del Bodeguero** — **aprobada (02/Dic/2026) y verificada y cerrada (03/Dic/2026) con `@reviewer` APROBADO** (AC-31…AC-39 acreditados; AC-40 parcial aceptada) (§9)
 **Release:** 1.0 — Sprint 2
 **Tipo:** Valor de negocio (operación diaria del bodeguero)
 
@@ -686,9 +686,10 @@ recorte que el receptor no eligió—.
 > `stack.md`**: `GET /tickets/` sigue devolviendo al Bodeguero el conjunto de su institución y el
 > recorte se resuelve en el cliente sobre lo ya cargado. El tablero conserva las **tres columnas**
 > de la enmienda del 26/Nov/2026 de la 013 (`EnRevision`, `EnCurso` y «Terminados») y los
-> controles de periodo y orden de §8. **Estado:** **aprobada (02/Dic/2026)**; `plan.md` y
-> `tasks.md` de esta enmienda se redactan después de esa aprobación y no forman parte de este
-> documento.
+> controles de periodo y orden de §8. **Estado:** **aprobada (02/Dic/2026) y verificada y cerrada
+> (03/Dic/2026) con `@reviewer` APROBADO** (AC-31…AC-39 acreditados; AC-40 parcial aceptada);
+> `plan.md` y `tasks.md` de esta enmienda se redactan después de esa aprobación y no forman parte de
+> este documento.
 >
 > **Superación de §3, §7 y §8.3.** Quedan superadas **solo para el Bodeguero** por esta §9, sin
 > reescribir su texto histórico: la línea de §3 «Filtro por solicitante, departamento o sede: se ve
@@ -1008,7 +1009,14 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
 
 ### 9.7 Criterios de aceptación (AC-31…AC-40)
 
-- [ ] **AC-31 — El Bodeguero con sede ve únicamente los pedidos de su sede.** DADO un Bodeguero
+> **Registro de evidencia (03/Dic/2026).** Los diez criterios quedan `[x]`: nueve acreditados por
+> tests y/o recorrido manual, y **AC-40 parcial aceptada** (recorrido en 4200 y 8080 **sin recrear
+> la base**, por decisión explícita del usuario; los conteos canónicos de §9.8.1 no se ejecutaron).
+> **La enmienda queda verificada y cerrada el 03/Dic/2026 con `@reviewer` APROBADO** (AC-31…AC-39
+> acreditados; AC-40 parcial aceptada). Evidencia en
+> [`evidencia/enmienda-sede-bodeguero.md`](evidencia/enmienda-sede-bodeguero.md).
+
+- [x] **AC-31 — El Bodeguero con sede ve únicamente los pedidos de su sede.** DADO un Bodeguero
   autenticado con `identidad.sede.sede_id = S` y una respuesta de `GET /tickets/` que contiene
   pedidos de `S` y pedidos de **otra sede** de la misma institución, CUANDO abre «Estados de
   pedidos», ENTONCES se presentan solo las tarjetas cuyo `ticket.sede_id === S`, en la columna de su
@@ -1018,8 +1026,12 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
   - **Evidencia prevista:** caso *«el Bodeguero con sede solo ve los pedidos de su sede»* en
     `tickets.component.spec.ts`, con un lote de dos sedes y sin nulos (el nulo es AC-34); DOM sin
     tarjetas ajenas y contadores por columna; recorrido manual 4200 con el Bodeguero demo.
+  - **Evidencia (03/Dic/2026):** caso *«el Bodeguero con sede solo ve los pedidos de su sede
+    (AC-31)»* en verde; manual en 4200 y 8080 con `bodeguero.test+clerk_test@example.com` (Sede
+    Maipu): 6 tarjetas (#1, #4, #7, #8, #9, #10), ninguna de Sede Providencia y sin selector de
+    sede. `evidencia/enmienda-sede-bodeguero.md` §4 y §8.1.
 
-- [ ] **AC-32 — Bodeguero sin sede: vacío fail-closed con aviso.** DADO un Bodeguero con
+- [x] **AC-32 — Bodeguero sin sede: vacío fail-closed con aviso.** DADO un Bodeguero con
   `identidad.sede` nula o ausente (`null`/`undefined`), CUANDO abre el tablero aunque la respuesta
   traiga pedidos de su institución, ENTONCES **no se pinta el tablero ni la barra de filtros**; se
   muestra solo el aviso con el texto literal «Tu usuario no tiene una sede asignada. No se muestran
@@ -1031,8 +1043,12 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
     de la 012 exige sede al alta de Bodeguero, por lo que el caso es defensivo/legado y se prueba
     con la identidad del componente, no con un usuario nuevo en la semilla. Se cubren `sede: null`
     y `sede` omitida, y se conserva la prueba existente de error de carga con reintento.
+  - **Evidencia (03/Dic/2026):** casos *«el Bodeguero sin sede ve el aviso y ningún pedido
+    (AC-32)»*, *«el Bodeguero con la sede omitida también queda en el aviso (AC-32)»* y *«un error
+    de carga conserva mensaje y reintento aunque no haya sede (AC-32)»* en verde. El estado sin sede
+    no se forzó en el recorrido manual: se acredita por componente (§9.8.2).
 
-- [ ] **AC-33 — Administrador y Solicitante conservan su vista.** DADO un Administrador, CUANDO
+- [x] **AC-33 — Administrador y Solicitante conservan su vista.** DADO un Administrador, CUANDO
   abre el tablero, ENTONCES ve exactamente los pedidos que devolvió el servidor —todas las sedes de
   su institución, incluidos los de `sede_id` nulo o ausente— y no ve la nota de alcance. DADO un
   Solicitante con `identidad.sede` no nula, ENTONCES ve exactamente los pedidos propios que devolvió
@@ -1041,8 +1057,14 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
   - **Evidencia prevista:** casos *«el Administrador conserva todos los pedidos de la institución»*,
     *«el Solicitante con sede conserva su vista sin recorte por sede»* y *«un rol desconocido no
     activa el alcance del Bodeguero»*; recorrido manual con Administrador y Solicitante.
+  - **Evidencia (03/Dic/2026):** casos *«el Administrador conserva todos los pedidos de la
+    institución (AC-33)»*, *«el Solicitante con sede conserva su vista sin recorte por sede
+    (AC-33)»* y *«un rol desconocido no activa el alcance del Bodeguero (AC-33)»* en verde; manual
+    en 4200 y 8080 con `admin020.test+clerk_test@example.com`: 10 tarjetas y sin nota de alcance.
+    La fila del Solicitante no se registró en el recorrido y su contraste se acredita por
+    componente (§9.8.2).
 
-- [ ] **AC-34 — `sede_id` nulo o ausente excluido para el Bodeguero.** DADO un Bodeguero con sede
+- [x] **AC-34 — `sede_id` nulo o ausente excluido para el Bodeguero.** DADO un Bodeguero con sede
   y un pedido legado con `sede_id` nulo o con la propiedad omitida (`null`/`undefined`; la interfaz
   `Ticket` la declara opcional), CUANDO se pinta el tablero, ENTONCES ese pedido no aparece en
   ninguna columna ni en los contadores del Bodeguero; el mismo pedido sigue visible para el
@@ -1052,8 +1074,11 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
     **dos fixtures**: uno con `sede_id: null` y otro que omite la propiedad; la semilla no contiene
     tickets con `sede_id` nulo o ausente, así que el caso se acredita con fixture; contraste de que
     el Administrador los conserva.
+  - **Evidencia (03/Dic/2026):** caso *«el Bodeguero excluye los pedidos con sede nula o ausente
+    (AC-34)»* con las dos fixtures (`sede_id: null` y propiedad omitida) en verde; la base no
+    contiene tickets con `sede_id` nulo (§7 de la evidencia), así que el manual no aplica.
 
-- [ ] **AC-35 — Combinación con prioridad, periodo, búsqueda y orden; contadores y vacío.** DADO un
+- [x] **AC-35 — Combinación con prioridad, periodo, búsqueda y orden; contadores y vacío.** DADO un
   Bodeguero con sede, CUANDO selecciona una prioridad, un periodo o escribe una búsqueda, ENTONCES
   el alcance de sede y los tres filtros se aplican en intersección antes de agrupar; los contadores
   de columna reflejan el resultado; ninguna combinación recupera pedidos de otra sede ni con
@@ -1064,8 +1089,11 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
   - **Evidencia prevista:** casos *«el alcance se combina con periodo, prioridad y búsqueda y ajusta
     contadores y vacío»*, *«limpiar los filtros de usuario no amplía el alcance»* y *«el orden de
     §8 sigue aplicándose solo a las tarjetas visibles»*.
+  - **Evidencia (03/Dic/2026):** los tres casos en verde; el alcance combinado con periodo,
+    prioridad, búsqueda y orden se acredita por componente. No se combinaron filtros en el
+    recorrido manual confirmado.
 
-- [ ] **AC-36 — El alcance es visible y accesible (presentación de AC-33).** DADO un Bodeguero con
+- [x] **AC-36 — El alcance es visible y accesible (presentación de AC-33).** DADO un Bodeguero con
   sede `S` y nombre `N`, CUANDO se pinta el tablero, ENTONCES se muestra el texto literal «Solo se
   muestran los pedidos de tu sede: N.» como contenido visible en el flujo, no solo `textContent`:
   el elemento no está `sr-only`, `hidden` ni con `display:none`, y no depende solo del color; no es
@@ -1078,8 +1106,12 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
     Bodeguero»*; aserción de visibilidad real (no `sr-only`/`hidden`/`display:none`, texto en el
     flujo) y de su ausencia por rol; comprobación de fuente: el componente no declara
     `styles`/`styleUrls` y el template no contiene `<style>`; recorrido manual.
+  - **Evidencia (03/Dic/2026):** caso *«la nota de alcance muestra el nombre de la sede y solo la
+    ve el Bodeguero (AC-36)»* y comprobación de fuente (sin `styles`/`styleUrls` ni `<style>`) en
+    verde; manual en 4200 y 8080: nota «Solo se muestran los pedidos de tu sede: Sede Maipu» visible
+    para el Bodeguero y ausente para el Administrador.
 
-- [ ] **AC-37 — Refresco en vivo y estados de carga/error.** DADO el hub de la 028 emitiendo
+- [x] **AC-37 — Refresco en vivo y estados de carga/error.** DADO el hub de la 028 emitiendo
   `pedidos` o `inventario`, CUANDO el tablero relee en silencio, ENTONCES el alcance de sede se
   reaplica sobre la nueva respuesta, se conservan filtros, orden y búsqueda, no se abre una segunda
   conexión y ningún frame intermedio muestra pedidos de otra sede. DADO un error de carga, la vista
@@ -1087,8 +1119,11 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
   presenta como «sin pedidos».
   - **Evidencia prevista:** caso *«el refresco del hub reaplica el alcance sin perder filtros»* con
     el doble de `TiempoRealService`; las pruebas existentes de carga y error se conservan.
+  - **Evidencia (03/Dic/2026):** casos *«el refresco del hub reaplica el alcance sin perder filtros
+    (AC-37)»* y *«un fallo del refresco conserva las tarjetas de la sede y no se presenta como «sin
+    pedidos» (AC-37)»* en verde, sin segunda conexión y con las pruebas de carga/error intactas.
 
-- [ ] **AC-38 — Sin cambios de contrato, datos ni permisos; presentación y no autorización.** DADO
+- [x] **AC-38 — Sin cambios de contrato, datos ni permisos; presentación y no autorización.** DADO
   el cambio, CUANDO se revisan la red y el contrato, ENTONCES `GET /tickets/` y
   `GET /tickets/catalogos` conservan su método, ruta, respuesta y parámetros; la vista no envía
   `sede_id`, `institucion_id` ni cabeceras nuevas; no se agrega endpoint, campo, DTO, permiso ni
@@ -1103,8 +1138,12 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
     matriz y de OpenAPI contra la línea base registrada al iniciar la enmienda (delta 0, sin altas
     ni bajas); `git diff` acotado a frontend y documentación. La ejecución de las suites se acredita
     en AC-39.
+  - **Evidencia (03/Dic/2026):** casos *«el tablero no envía parámetros de sede ni de institución
+    (AC-38)»* y *«el alta de pedidos tampoco envía la sede ni la institución (AC-38)»* en verde;
+    `MATRIZ_PERMISOS` **77** y OpenAPI **79** (delta 0); `git diff` sin cambios en `backend/` ni en
+    `database/`. `evidencia/enmienda-sede-bodeguero.md` §3.
 
-- [ ] **AC-39 — Pruebas automatizadas.** DADO el cambio, CUANDO se ejecuta la suite del frontend,
+- [x] **AC-39 — Pruebas automatizadas.** DADO el cambio, CUANDO se ejecuta la suite del frontend,
   ENTONCES existen casos que cubren AC-31…AC-37 y las aserciones de red de AC-38 en
   `tickets.component.spec.ts` (o en el spec hermano que corresponda si la regla se extrae) y
   `ng test --watch=false --browsers=ChromeHeadless` queda en verde; `ng build` compila; y `pytest`
@@ -1114,8 +1153,11 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
   se acredita en AC-38; AC-39 solo ejecuta las suites y el build.
   - **Evidencia prevista:** salida de `ng test` y `ng build`; `pytest`; nombres y resultados de los
     casos nuevos registrados en la evidencia de cierre.
+  - **Evidencia (03/Dic/2026):** `ng test` **951 SUCCESS / 0 FAILED** (spec del tablero **140**);
+    `pytest` **2575 passed, 145 skipped, 0 failed**; `ng build` limpio con Initial **391,87 kB**
+    (`main-4UARFUHH.js`). `evidencia/enmienda-sede-bodeguero.md` §5.
 
-- [ ] **AC-40 — Recorrido manual en 4200 y humo en 8080 reconstruido.** DADO la base **recreada con
+- [x] **AC-40 — Recorrido manual en 4200 y humo en 8080 reconstruido.** DADO la base **recreada con
   la semilla canónica** (`docker compose -f docker-compose.yml down -v` + `up -d`, o `reset-db`),
   CUANDO el Bodeguero demo de `INST-001` (Sede Maipu, nombre que devuelve `/auth/me`) abre el
   tablero en 4200, ENTONCES ve **4 de los 8** pedidos de la institución (#1, #4, #7 y #8) y los
@@ -1131,6 +1173,13 @@ consulta adicional a `/auth/me` desde el tablero —duplicaría la identidad en 
     `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`; tabla de pedidos
     visibles y contadores por rol; precondición de base recreada anotada; captura o registro del
     aviso si se fuerza el estado sin sede.
+  - **Evidencia (03/Dic/2026) — parcial aceptada:** recorrido manual confirmado por el usuario en
+    **4200 y 8080** con la base **no recreada** (decisión explícita): Bodeguero de Sede Maipu → 6
+    tarjetas (#1, #4, #7, #8, #9, #10) y **2 / 1 / 3**, sin #2/#3/#5/#6 (Providencia), nota «Solo se
+    muestran los pedidos de tu sede: Sede Maipu» y sin selector; Administrador → 10 tarjetas y
+    **4 / 3 / 3**, sin nota. Los conteos canónicos de §9.8.1 (4 de 8 y 2/0/2; 8 y 4/2/2) **no se
+    ejecutaron**, por lo que el criterio queda **parcial aceptada**, igual que AC-20/AC-21 de la
+    016. `evidencia/enmienda-sede-bodeguero.md` §8.
 
 ### 9.8 Verificación y evidencia esperada
 
@@ -1156,10 +1205,12 @@ de esta §9 se registra en un archivo propio,
 #### 9.8.1 Recorrido manual previsto con la semilla QA
 
 **Precondición:** la base debe estar **recreada con la semilla canónica** (`docker compose -f
-docker-compose.yml down -v` y luego `up -d`, o `reset-db`). La base de desarrollo conserva pedidos
-de recorridos anteriores (#12 y otros) y, sin recrearla, los conteos 4/8, 2/0/2 y 4/2/2 no son
-reproducibles; en ese caso el recorrido **no acredita AC-40**. El nombre de la sede se pinta tal
-como lo devuelve `/auth/me`; en la semilla es `Sede Maipu`, sin tilde.
+docker-compose.yml down -v` y luego `up -d`, o `reset-db`) para la acreditación plena. La base de
+desarrollo conserva pedidos de recorridos anteriores (#12 y otros) y, sin recrearla, los conteos
+4/8, 2/0/2 y 4/2/2 no son reproducibles; en ese caso el recorrido no acredita AC-40 en pleno. La
+parcial con la base vigente se aceptó por decisión del usuario y fue ratificada por el `@reviewer`
+(AC-40 parcial aceptada). El nombre de la sede se pinta tal como lo devuelve `/auth/me`; en la
+semilla es `Sede Maipu`, sin tilde.
 
 | Rol | Sede | Pedidos visibles de `INST-001` | Contadores EnRevision / EnCurso / Terminados |
 |---|---|---|---|
@@ -1187,7 +1238,8 @@ se agrupan en «Terminados».
   enmienda y no se presenta como una garantía de aislamiento.
 - 8080 sirve un build congelado: el humo exige reconstruir la imagen (`AGENTS.md` §8.6).
 - La base de desarrollo conserva pedidos de recorridos anteriores; sin recrearla, el recorrido no
-  acredita AC-40 (ver 9.8.1).
+  acredita AC-40 en pleno (ver 9.8.1). La acreditación plena exige recrear la base, pero se aceptó la
+  parcial con la base vigente por decisión del usuario, ratificada por el `@reviewer`.
 
 ### 9.9 Superación y cierre
 
@@ -1204,8 +1256,8 @@ se agrupan en «Terminados».
   cualquier otro rol siguen vigentes: no hay filtro de sede para ellos; no se reabre la 007 ni se
   cambia la matriz.
 - **Sin feature nueva.** Es una enmienda aditiva a la 004. `plan.md` y `tasks.md` de la enmienda se
-  redactan **después de la aprobación** del usuario; este documento no los incluye ni declara la
-  enmienda cerrada.
+  redactan **después de la aprobación** del usuario; este documento no los incluye. El **cierre
+  (03/Dic/2026)** se registra al final de esta §9.
 - **Sin cambios de contrato ni de esquema:** `GET /tickets/` no gana parámetros ni campos; no hay
   DDL, semilla, token, matriz ni `stack.md` que actualizar. Por ser un cambio de frontend, el cierre
   exigirá reconstruir la imagen y verificar los dos puertos (`AGENTS.md` §8.6), además de
@@ -1216,5 +1268,14 @@ se agrupan en «Terminados».
   ausente se trata igual (D-15/AC-34); la identidad nula antes del montaje no activa la vista y, si
   se pierde después, se conserva el último alcance de sede (D-20/§9.5); el cambio de sede en vuelo
   se refleja al releer `/auth/me` y el retiro responde 409 si difiere (D-14); y la 028 se lee dentro
-  del alcance de sede (párrafo de relación). La única precondición es operativa: recrear la base con
-  la semilla canónica antes de AC-40; sin eso, el recorrido no acredita el criterio.
+  del alcance de sede (párrafo de relación). La acreditación plena de AC-40 exige recrear la base con
+  la semilla canónica; la parcial con la base vigente se aceptó por decisión del usuario y fue
+  ratificada por el `@reviewer`.
+- **Cierre (03/Dic/2026).** La enmienda queda **verificada y cerrada** con veredicto de `@reviewer`
+  **APROBADO**: AC-31…AC-39 acreditados y **AC-40 parcial aceptada** (recorrido 4200/8080 sin recrear
+  la base, decisión del usuario; los conteos canónicos de §9.8.1 no se ejecutaron). Suites `ng test`
+  **951 / 140 SUCCESS**, `pytest` **2575 passed / 145 skipped / 0 failed**, build **391,87 kB**
+  (`main-4UARFUHH.js`), matriz **77** / OpenAPI **79**. La evidencia es la **confirmación textual del
+  usuario** —**sin capturas**, excepción aceptada— y vive en
+  [`evidencia/enmienda-sede-bodeguero.md`](evidencia/enmienda-sede-bodeguero.md). `roadmap.md` y
+  `MEMORY.md` registran el cierre sin reescribir la historia de la 004.

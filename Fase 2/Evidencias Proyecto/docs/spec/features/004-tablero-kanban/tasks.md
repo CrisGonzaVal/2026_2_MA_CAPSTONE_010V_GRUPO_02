@@ -517,7 +517,8 @@ se presenta como tablero vacío; la comprobación de fuente no encuentra `styles
 `<style>`. Evidencia: spec del tablero y `ng build` sin CSS embebido.
 
 **Nota de fase (T15 ejecutada el 02/Dic/2026).** Nota, aviso y ocultación en la plantilla.
-- **Archivos:** solo `frontend/src/app/features/tickets/tickets.component.html` (+38/−2). No se
+- **Archivos:** solo `frontend/src/app/features/tickets/tickets.component.html` (numstat final en
+  `afea9b1`: +32/−1). No se
   tocó `tickets.component.ts`, `tickets.component.spec.ts`, `ticket.service.ts`, backend,
   `database/`, spec/plan, T16/T17 ni el cierre. No se agregó ninguna clave a `ICONOS`: el aviso usa
   la clave existente `alerta` con `app-icono` (decorativa, `aria-hidden`).
@@ -595,41 +596,75 @@ endureció la cobertura, sin cambios de producción.
 **Alcance:** verificación y documentación; no cambia producción salvo correcciones menores
 justificadas por un AC.
 
-- [ ] **AC-38:** comprobar que `GET /tickets/` y `GET /tickets/catalogos` no reciben `sede_id`,
+- [x] **AC-38:** comprobar que `GET /tickets/` y `GET /tickets/catalogos` no reciben `sede_id`,
       `institucion_id` ni cabeceras nuevas; que el alta tampoco; que no hay endpoint/DTO nuevo y que
       matriz/OpenAPI conservan **delta 0** respecto de la línea base (hoy 77/79).
-- [ ] `pytest` del backend sin cambios de producción; `ng test` completo y `ng build` en verde;
+- [x] `pytest` del backend sin cambios de producción; `ng test` completo y `ng build` en verde;
       anotar conteos y bundle.
-- [ ] Recorrido **4200** con base recreada (`docker compose -f docker-compose.yml down -v` + `up
-      -d`, o `reset-db`): Bodeguero demo de `INST-001` (Sede Maipu) ve #1/#4/#7/#8 y **2 / 0 / 2**;
-      Administrador ve #1…#8 y **4 / 2 / 2**; `diego.munoz` ve #1/#4; `marcela.nunez` si su
-      identidad Clerk existe, #2/#3/#5/#6 y **2 / 2 / 0**. Sin recrear la base, el recorrido no
-      acredita AC-40.
-- [ ] **8080:** `docker compose -f docker-compose.yml build frontend` + `up -d frontend`; humo del
+- [x] Recorrido **4200** con la base vigente, sin recrear (decisión del usuario; **AC-40 parcial
+      aceptada**): Bodeguero demo de `INST-001` (Sede Maipu) → 6 tarjetas (#1, #4, #7, #8, #9, #10)
+      y **2 / 1 / 3**, sin #2/#3/#5/#6; Administrador → 10 tarjetas y **4 / 3 / 3**. Los conteos
+      canónicos de §9.8.1 (4 de 8 y 2/0/2; 8 y 4/2/2) exigen recrear la base y **no se ejecutaron**.
+      *(Ejecutado y ratificado por el `@reviewer` el 03/Dic/2026 — ver nota de fase.)*
+- [x] **8080:** `docker compose -f docker-compose.yml build frontend` + `up -d frontend`; humo del
       alcance y de la nota; sin reconstruir no se acepta.
-- [ ] Evidencia en `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`
-      (archivo propio, no el `README.md` de §8): tests, conteos, build, capturas/registro de 4200 y
-      8080, precondición de base recreada.
-- [ ] Marcar AC-31…AC-40 en `spec.md` con su evidencia y actualizar la línea `Estado:` a
-      **cerrada** solo si todos los checks están verdes; actualizar la fila 004 de `roadmap.md` y
-      `MEMORY.md`.
-- [ ] `grep` de coherencia (`AGENTS.md` §8.7) sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`:
-      sin rutas ni afirmaciones obsoletas. No se toca `stack.md`.
+- [x] Evidencia en `docs/spec/features/004-tablero-kanban/evidencia/enmienda-sede-bodeguero.md`
+      (archivo propio, no el `README.md` de §8): tests, conteos, build, registro de 4200 y 8080
+      (confirmación textual del usuario, **sin capturas**), base vigente sin recrear.
+- [x] Marcar AC-31…AC-40 en `spec.md` con su evidencia y actualizar la línea `Estado:` a
+      **verificada y cerrada (03/Dic/2026) con `@reviewer` APROBADO**; actualizar la fila 004 de
+      `roadmap.md` y `MEMORY.md`. **Hecho (03/Dic/2026):** AC-31…AC-40 marcados; `Estado:` de
+      `spec.md` y de §9 cerrados; `roadmap.md` y `MEMORY.md` actualizados; AC-40 parcial aceptada.
+- [x] `grep` de coherencia (`AGENTS.md` §8.7) sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`:
+      sin rutas ni afirmaciones obsoletas. No se toca `stack.md`. **Ejecutado el 03/Dic/2026:**
+      `AGENTS.md` y `.agents/skills/` sin referencias de la 004; corregida en `MEMORY.md` y
+      `roadmap.md` la atribución de los 17 casos a la enmienda §9 de la 004; sin referencias de
+      proyecto a la feature retirada (solo coincidencias en datos SVG de `diagram-design`).
 
 **Hecho cuando:** AC-38, AC-39 y AC-40 tienen evidencia pegada en la tarea; las suites y el build
 están en verde; 4200 y 8080 se recorrieron; la evidencia propia existe; `roadmap.md` y `MEMORY.md`
 están actualizados; el grep no deja rutas obsoletas y la enmienda queda cerrada solo en ese momento.
 
+**Nota de fase (T17 — fase documental ejecutada y cerrada el 03/Dic/2026).** **La enmienda queda
+cerrada** con veredicto de `@reviewer` **APROBADO** (AC-31…AC-39 acreditados; **AC-40 parcial
+aceptada** por no recrear la base, decisión del usuario).
+- **AC-38 y AC-39 (automatizado, 02/Dic/2026):** matriz **77** / OpenAPI **79** (delta 0), dos casos
+  de red en verde; `pytest` **2575 passed / 145 skipped / 0 failed**; `ng test` **951 SUCCESS / 0
+  FAILED** (spec del tablero **140**); `ng build` limpio con Initial **391,87 kB**
+  (`main-4UARFUHH.js`). Evidencia en `evidencia/enmienda-sede-bodeguero.md` §3 y §5.
+- **4200 y 8080 (manual, confirmado por el usuario el 03/Dic/2026):** Bodeguero demo
+  `bodeguero.test+clerk_test@example.com` (Sede Maipu) → **6 tarjetas** (#1, #4, #7, #8, #9, #10),
+  contadores **2 / 1 / 3**, sin #2/#3/#5/#6 (Sede Providencia), nota «Solo se muestran los pedidos
+  de tu sede: Sede Maipu» y sin selector; Administrador
+  `admin020.test+clerk_test@example.com` → **10 tarjetas** y **4 / 3 / 3**, sin nota. 8080 sirvió la
+  imagen reconstruida (`sha256:ef048adb…`, `main-4UARFUHH.js`; evidencia §6). Sin capturas:
+  confirmación textual del usuario.
+- **La base no se recreó** (decisión explícita del usuario): los conteos canónicos de §9.8.1 (4 de 8
+  y 2/0/2; 8 y 4/2/2) **no se ejecutaron**; lo observado coincide exactamente con la proyección de
+  §7 para la base vigente. **AC-40 queda parcial aceptada**, con los conteos reales; el `@reviewer`
+  ratificó la parcial en su veredicto. Evidencia §8.
+- **Documentación de cierre (03/Dic/2026):** AC-31…AC-40 marcados en `spec.md` §9 con su evidencia;
+  el `Estado:` de `spec.md` (y de §9) queda en **aprobada (02/Dic/2026) y verificada y cerrada
+  (03/Dic/2026) con `@reviewer` APROBADO**; T17 y el bloque «Cierre de la enmienda §9» completos;
+  fila 004 de `roadmap.md` y `MEMORY.md` actualizados (incluida la atribución de los 17 casos a la
+  enmienda §9 de la 004); `grep` sin referencias obsoletas.
+- **Commit del cierre:** solo `.md` (esta evidencia, `spec.md`, `tasks.md`, `roadmap.md` y
+  `MEMORY.md`); sin cambios de código.
+
 ## Cierre de la enmienda §9
 
-- [ ] **AC-31…AC-40** marcados en `spec.md` §9 con evidencia verificable.
-- [ ] **T13…T17** con todas sus casillas en `[x]` y sus `Hecho cuando:` cumplidos.
-- [ ] `ng test` completo, `ng build` y `pytest` en verde; conteos y bundle anotados.
-- [ ] Recorrido **4200** con base recreada y los conteos de §9.8.1 confirmados.
-- [ ] **8080** reconstruido (`build frontend` + `up -d frontend`) y humo del alcance y la nota.
-- [ ] Evidencia en `evidencia/enmienda-sede-bodeguero.md` con tests, capturas y ambos puertos.
-- [ ] Fila 004 de `roadmap.md` y `MEMORY.md` actualizados; enmienda registrada sin reescribir el
+- [x] **AC-31…AC-40** marcados en `spec.md` §9 con evidencia verificable.
+- [x] **T13…T17** con todas sus casillas en `[x]` y sus `Hecho cuando:` cumplidos.
+- [x] `ng test` completo, `ng build` y `pytest` en verde; conteos y bundle anotados.
+- [x] Recorrido **4200** con la base vigente, sin recrear (decisión del usuario; **AC-40 parcial
+      aceptada**); conteos reales 6 (2/1/3) y 10 (4/3/3) registrados.
+- [x] **8080** reconstruido (`build frontend` + `up -d frontend`) y humo del alcance y la nota.
+- [x] Evidencia en `evidencia/enmienda-sede-bodeguero.md` con tests y ambos puertos; **sin capturas**
+      (confirmación textual del usuario, excepción aceptada).
+- [x] Fila 004 de `roadmap.md` y `MEMORY.md` actualizados; enmienda registrada sin reescribir el
       cierre histórico de la 004.
-- [ ] `grep` de coherencia sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/` sin rutas obsoletas.
-- [ ] Confirmado que no se tocó API, DTO, DDL, semilla, matriz, OpenAPI, detalle, badge, hub,
+- [x] `grep` de coherencia sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/` sin rutas obsoletas.
+- [x] Confirmado que no se tocó API, DTO, DDL, semilla, matriz, OpenAPI, detalle, badge, hub,
       dashboard, compras ni inventario.
+- [x] **Veredicto `@reviewer` (03/Dic/2026): APROBADO** — AC-31…AC-39 acreditados; AC-40 **parcial
+      aceptada** (base no recreada por decisión del usuario). Enmienda cerrada documentalmente.

@@ -1,21 +1,25 @@
 # Evidencia — Enmienda §9 (Feature 004): alcance del tablero por sede del Bodeguero
 
 **Fecha de ejecución:** 02/Dic/2026 (hora local; la imagen del frontend se terminó de
-construir a las `2026-12-03T02:08:32Z`).
+construir a las `2026-12-03T02:08:32Z`). **Recorrido manual: 03/Dic/2026.**
 
-**Estado:** fase **automatizada de T17** ejecutada. Este archivo **no cierra la enmienda**:
-`tasks.md` **no** marca T17, `spec.md` **no** marca AC-31…AC-40, `roadmap.md` y `MEMORY.md` no se
-tocaron, y el **recorrido manual 4200/8080 de AC-40 sigue pendiente** de que el usuario lo
-ejecute. No se inventan resultados manuales.
+**Estado:** **enmienda cerrada (03/Dic/2026)** con veredicto de `@reviewer` **APROBADO**:
+AC-31…AC-39 acreditados y **AC-40 parcial aceptada**. El recorrido se hizo **sin recrear la base**
+(decisión explícita del usuario), así que los conteos canónicos de §9.8.1 no se ejecutaron y se
+registran los conteos reales de la base vigente (§8). La evidencia es la **confirmación textual del
+usuario**: **no hay capturas**. `spec.md` §9 queda **aprobada (02/Dic/2026) y verificada y cerrada
+(03/Dic/2026)**; `tasks.md`, `roadmap.md` y `MEMORY.md` quedan actualizados.
 
 ## 1. Contexto
 
 - **Spec:** `docs/spec/features/004-tablero-kanban/spec.md` §9 — enmienda post-cierre del
-  02/Dic/2026, **aprobada**, decisiones **D-13…D-20** y criterios **AC-31…AC-40**.
+  02/Dic/2026, **aprobada (02/Dic/2026) y verificada y cerrada (03/Dic/2026)**, decisiones
+  **D-13…D-20** y criterios **AC-31…AC-40**.
 - **Plan:** `docs/spec/features/004-tablero-kanban/plan.md` §8 — inventario, señal de alcance,
   plantilla, estrategia TDD, cobertura AC → pieza y cierre.
 - **Tareas:** `docs/spec/features/004-tablero-kanban/tasks.md` T13…T17. T13–T16 ya estaban
-  ejecutadas; esta fase cubre únicamente lo automatizable de T17.
+  ejecutadas; este archivo cubre lo automatizable de T17 (02/Dic/2026) y su recorrido manual
+  (03/Dic/2026).
 - **Naturaleza del cambio:** solo frontend. El alcance por sede es una regla de **presentación**
   sobre la respuesta que ya devuelve el servidor; no cambia API, DTO, DDL, semilla, matriz de
   autorización, OpenAPI, `stack.md`, detalle ni badge.
@@ -26,9 +30,9 @@ ejecute. No se inventan resultados manuales.
 
 | Archivo | Cambio (numstat) | Contenido |
 |---|---|---|
-| `frontend/src/app/features/tickets/tickets.component.ts` | `+109 / −2` | `AlcanceTablero`, `calcularAlcance`, señal `alcance`, derivados (`esBodegueroSinSede`, `nombreSede`, `mostrarTablero`), `effect` de sincronización y filtro por sede en `columnas()` antes de periodo/prioridad/búsqueda. |
-| `frontend/src/app/features/tickets/tickets.component.html` | `+38 / −2` | Nota de alcance con sede, aviso sin sede, ocultación de filtros y tablero en el estado sin sede; esqueleto, error y reintento conservados. |
-| `frontend/src/app/features/tickets/tickets.component.spec.ts` | `+880 / −0` | Helper `ticketConSede`, `describe('alcance del tablero por sede del Bodeguero (AC-31…AC-38)')` con **17 casos** (16 de AC + regresión D-20). |
+| `frontend/src/app/features/tickets/tickets.component.ts` | `+107 / −1` | `AlcanceTablero`, `calcularAlcance`, señal `alcance`, derivados (`esBodegueroSinSede`, `nombreSede`, `mostrarTablero`), `effect` de sincronización y filtro por sede en `columnas()` antes de periodo/prioridad/búsqueda. |
+| `frontend/src/app/features/tickets/tickets.component.html` | `+32 / −1` | Nota de alcance con sede, aviso sin sede, ocultación de filtros y tablero en el estado sin sede; esqueleto, error y reintento conservados. |
+| `frontend/src/app/features/tickets/tickets.component.spec.ts` | `+808 / −0` | Helper `ticketConSede`, `describe('alcance del tablero por sede del Bodeguero (AC-31…AC-38)')` con **17 casos** (16 de AC + regresión D-20). |
 | `docs/spec/features/004-tablero-kanban/spec.md` | `+543 / −1` | §9 aditiva + línea `Estado:` con la aprobación. |
 | `docs/spec/features/004-tablero-kanban/plan.md` | `+209 / −0` | §8 aditivo. |
 | `docs/spec/features/004-tablero-kanban/tasks.md` | `+274 / −1` | Enmienda T13…T17 + cierre. |
@@ -38,37 +42,31 @@ ejecute. No se inventan resultados manuales.
 **vacíos**: no hay cambios de backend ni de base de datos. Tampoco se tocaron
 `ticket.service.ts`, las interfaces compartidas, la matriz, OpenAPI ni `stack.md`.
 
-### 2.2 Cambios preexistentes en el working tree (no son de esta enmienda)
+### 2.2 Cambios de la 029 ya publicados en `289f264` (no son de esta enmienda)
 
-El working tree ya traía cambios sin commitear de otras tareas/features. Por contenido y fecha
-(preceden a la aprobación de §9 y a T13):
+El cierre de la 029 (`289f264`, `feat(029): esqueletos de carga y cierre de marca`) publicó los
+cambios que antes cohabitaban el working tree y que no pertenecen a esta enmienda: `MEMORY.md`,
+`roadmap.md`, los documentos de `features/029-marca-e-iconografia/`, los README de
+`frontend/src/testing/`, `auth.service.ts` y los specs de login/control-login, `compras/lista-ordenes/*`,
+`dashboard/*`, `inventario/*`, `tickets/ticket-detalle.*` y el componente
+`shared/components/esqueleto/` (antes sin trackear). Esta enmienda §9 no depende de esos cambios
+salvo por el uso del esqueleto de carga ya existente.
 
-- `MEMORY.md` (02/Dic 19:05), `docs/spec/roadmap.md` (18:55) y
-  `docs/spec/features/029-marca-e-iconografia/{spec,plan,tasks}.md` (19:05–19:06).
-- `frontend/src/testing/README.md` y `frontend/src/testing/funcional/README.md` (18:55; conteo de
-  specs de la 029).
-- `frontend/src/app/core/services/auth.service.ts`, `features/auth/login.component.spec.ts`,
-  `features/control/control-login.component.spec.ts`, `features/compras/lista-ordenes/*`,
-  `features/dashboard/*`, `features/inventario/*` y `features/tickets/ticket-detalle.*`
-  (18:55; enmienda EC de esqueletos y trabajos de iconografía/autenticación).
-- **No trackeados:** `frontend/src/app/shared/components/esqueleto/` (creado 15:53–15:59; la
-  enmienda §9 lo consume vía `tickets.component.ts`, pero **no lo creó**) y
-  `docs/spec/features/031-filtro-tickets-sede-bodeguero/spec.md` (**0 bytes**, creado 18:18;
-  no se tocó).
+### 2.3 Cambios de la 029 en los tres archivos de tickets (publicados en `289f264`)
 
-### 2.3 Cambios cohabitando los tres archivos de tickets (029, no 004 §9)
-
-Los tres archivos de tickets están sin commitear y contienen, además de §9:
+La enmienda §9 se publicó en `afea9b1` (`feat(004): enmienda §9 — tablero del Bodeguero acotado a
+su sede`) y los hunks de la 029 en esos tres archivos ya venían de `289f264`; no forman parte de §9:
 
 - `tickets.component.ts`: import y registro de `EsqueletoComponent` (enmienda EC de la 029).
 - `tickets.component.html`: bloque `cargandoTablero()` con `app-esqueleto variante="kanban"`.
 - `tickets.component.spec.ts`: `describe('estados de carga del tablero (Feature 029, enmienda EC)')`
-  (72 líneas al final).
+  (72 líneas).
 
-Estos hunks **no** forman parte de la enmienda §9 y deben atribuirse a la 029. La regla de sede
-no depende de ellos salvo por el uso del esqueleto de carga ya existente. El componente no declara
-`styles` ni `styleUrls`, el template no contiene `<style>` y `shared/config/iconos.ts` no se
-modificó (la clave `alerta` ya existía).
+Estos hunks deben atribuirse a la 029. La regla de sede no depende de ellos salvo por el uso del
+esqueleto de carga ya existente. El componente no declara `styles` ni `styleUrls`, el template no
+contiene `<style>` y `shared/config/iconos.ts` no se modificó (la clave `alerta` ya existía). Tras
+`afea9b1` no hay cambios de código pendientes: solo quedan por commitear los `.md` del cierre
+documental (esta evidencia, `spec.md`, `tasks.md`, `roadmap.md` y `MEMORY.md`).
 
 ## 3. Contrato y red (AC-38)
 
@@ -81,8 +79,8 @@ modificó (la clave `alerta` ya existía).
 | OpenAPI servido por el backend en 8000 | `GET http://localhost:8000/openapi.json` | **79** operaciones |
 
 Línea base registrada al iniciar la enmienda: **77 / 79**. No hay altas ni bajas: **delta 0**.
-Como `backend/` y `database/` no tienen cambios en el working tree, el resultado es estructural,
-no una coincidencia de conteo.
+Como `backend/` y `database/` no tienen cambios en `afea9b1` ni en el working tree, el resultado es
+estructural, no una coincidencia de conteo.
 
 ### 3.2 Operaciones de tickets
 
@@ -184,8 +182,8 @@ docker compose -f docker-compose.yml up -d frontend
 | Chunk del tablero | `chunk-A4I37NGV.js`; SHA-256 del host = del nginx = `83ef4bae26d575c82d5f0e073cc206c920cf1a4f8dbcac7f9fa6a47e8ad1656f`; contiene `Solo se muestran los pedidos de tu sede`, `Tu usuario no tiene una sede asignada` y `nota-alcance-sede` |
 | Rutas | `GET /` → **200**; `GET /tickets` (fallback de Angular) → **200**; `GET /main-4UARFUHH.js` → **200** |
 
-Esto acredita que **8080 sirve el bundle nuevo** y no una caché vieja. **No acredita todavía el
-recorrido visual de AC-40**: eso lo debe ejecutar el usuario con sesión real y base recreada.
+Esto acredita que **8080 sirve el bundle nuevo** y no una caché vieja. El recorrido visual de AC-40
+se ejecutó sobre esta imagen el 03/Dic/2026 (§8), sin recrear la base.
 
 ## 7. Estado de la base para el recorrido manual
 
@@ -219,7 +217,8 @@ Esquema tenant de `INST-001`: `tenant_inst_001_038aa2a9`. Tickets actuales:
   `INST-002`). Sin recrear la base, el Bodeguero de Sede Maipu vería **6 tarjetas y 2 / 1 / 3**
   (no **4** y **2 / 0 / 2**) y el Administrador vería **10 y 4 / 3 / 3** (no **8** y
   **4 / 2 / 2**). La vista de `marcela.nunez` sí coincide hoy con **2 / 2 / 0**.
-- **Conclusión:** el recorrido manual de AC-40 exige recrear la base. Esta fase **no** lo hizo.
+- **Conclusión:** los conteos canónicos de AC-40 exigen recrear la base. En el recorrido del
+  03/Dic/2026 (§8) el usuario decidió no recrearla: AC-40 queda **parcial aceptada**.
 
 Identidades de la semilla relevantes:
 
@@ -235,56 +234,87 @@ Los usuarios 1–16 de la base actual están en `02_datos_semilla.sql` (los 14�
 recreación conserva esas identidades. Lo que no está en la semilla de `INST-001` son los tickets
 #9/#10 actuales, que son residuos de recorridos.
 
-## 8. Pendiente: recorrido manual 4200/8080
+## 8. Recorrido manual (03/Dic/2026)
 
-**Precondición inexcusable:** recrear la base con la semilla canónica. Borra datos y volumen:
+**Confirmación textual del usuario (03/Dic/2026):** recorrido ejecutado en **4200** y **8080** con
+sesión real contra la base vigente de `INST-001`. **No hay capturas.** La base **no se recreó**: fue
+una decisión explícita del usuario; no se ejecutaron `down -v`, `reset-db` ni escrituras.
 
-```
-docker compose -f docker-compose.yml down -v
-docker compose -f docker-compose.yml up -d
-```
+### 8.1 Cuentas, pedidos visibles y contadores
 
-(alternativa en Windows: `reset-db.cmd` / `reset-db.ps1`). Esperar a que `db`, `backend` y
-`frontend` estén *healthy*. La imagen de 8080 ya está reconstruida en esta fase; si no se vuelve
-a tocar el frontend, **no hace falta reconstruirla otra vez**. El `4200` se levanta con
-`cd frontend && npm start`.
+| Puerto | Cuenta (rol) | Sede | Tarjetas visibles | Contadores EnRevision / EnCurso / Terminados | Nota de alcance | Selector de sede |
+|---|---|---|---:|---|---|---|
+| 4200 y 8080 | `bodeguero.test+clerk_test@example.com` (Bodeguero, usuario 12) | Sede Maipu | **6**: #1, #4, #7, #8, #9, #10 | **2 / 1 / 3** | «Solo se muestran los pedidos de tu sede: Sede Maipu» | **No** |
+| 4200 y 8080 | `admin020.test+clerk_test@example.com` (Administrador, usuario 13) | — | **10**: #1…#10 | **4 / 3 / 3** | Ausente | No aplica |
 
-Pasos y conteos esperados (semilla canónica):
+- **Exclusión de otra sede:** el Bodeguero **no** vio #2, #3, #5 ni #6 (Sede Providencia). La
+  columna «EnCurso» mostró solo #10; #5 y #6 no aparecieron.
+- **Nota y selector:** la nota se pintó con el nombre de la sede tal como lo devuelve `/auth/me`
+  («Sede Maipu», sin tilde) y la vista **no ofreció selector de sede** ni opción para ver otras.
+- **Administrador:** conservó todo el lote de la institución (10 tarjetas) y **no** vio la nota de
+  alcance.
+- **#9 en «Terminados»:** el ticket #9 (`Anulado`) se agrupó en «Terminados» junto con #7 y #8,
+  porque esa columna terminal agrupa `Cerrado` + `Anulado`; de ahí el 3 del contador.
+- **No ejecutado en el recorrido:** el aviso de Bodeguero sin sede (AC-32) no se forzó y la fila del
+  Solicitante `diego.munoz` no se registró en esta confirmación. Ambos se acreditan por componente
+  (§9.8.2: el contraste «sin recorte por sede» del Solicitante solo se demuestra en componente).
 
-1. **Bodeguero demo** `bodeguero.test+clerk_test@example.com` (Sede Maipu):
-   - ve **#1, #4, #7 y #8** (4 de los 8 pedidos de la institución);
-   - contadores **2 / 0 / 2** (EnRevision / EnCurso / Terminados);
-   - **no** ve #2, #3, #5 ni #6; la columna «EnCurso» queda vacía;
-   - ve la nota «Solo se muestran los pedidos de tu sede: Sede Maipu.» (sin tilde en «Maipu») y
-     ningún selector de sede.
-2. **Administrador** (`admin020.test+clerk_test@example.com`, o Camila Fernández):
-   - ve **#1…#8** (8 tarjetas) y contadores **4 / 2 / 2**;
-   - no ve la nota de alcance.
-3. **Solicitante** `diego.munoz@losalpes.cl` (dueño de #1 y #4):
-   - ve **#1 y #4**; no se recorta por sede y no ve la nota.
-   - Si su identidad Clerk no existe en el entorno, la fila se declara **no ejecutada**; no se
-     inventa la cuenta.
-4. **`marcela.nunez`** (usuario 7, Bodeguero, Sede Providencia), **solo si su identidad Clerk
-   existe**:
-   - ve **#2, #3, #5 y #6**; contadores **2 / 2 / 0**; nota con «Sede Providencia».
-   - Si no existe, la fila se declara **no ejecutada** y se acredita por componente.
-5. **8080:** repetir el humo con las mismas sesiones: el alcance y la nota deben verse igual que
-   en 4200. La imagen ya sirve `main-4UARFUHH.js` y el chunk con la regla de sede (ver §6).
+### 8.2 La base no se recreó (decisión del usuario)
 
-**Registro pendiente en este archivo:** tabla de pedidos visibles y contadores por rol, capturas
-o anotación del aviso si se fuerza el estado sin sede, y confirmación de que 8080 se recorrió
-después de la recreación de la base. Nada de eso se ha ejecutado en esta fase.
+La base vigente de `INST-001` tiene **10 pedidos**: los 8 de la semilla canónica (#1…#8) más dos
+residuos posteriores de recorridos, #9 (`Anulado`, Sede Maipu) y #10 (`EnCurso`, Sede Maipu). El
+cuadro de §7 ya proyectaba exactamente lo observado. El usuario decidió **no recrear la base**, así
+que los conteos canónicos de §9.8.1 (**4 de 8** y **2 / 0 / 2** para el Bodeguero; **8** y
+**4 / 2 / 2** para el Administrador) **no se ejecutaron**.
 
-## 9. Lo que falta para cerrar la enmienda (no ejecutado aquí)
+| Rol | Proyección de §7 (base vigente) | Observado el 03/Dic/2026 |
+|---|---|---|
+| Bodeguero demo (Sede Maipu) | 6 tarjetas (#1, #4, #7, #8, #9, #10); 2 / 1 / 3 | **6**; **2 / 1 / 3** |
+| Administrador | 10 tarjetas; 4 / 3 / 3 | **10**; **4 / 3 / 3** |
 
-- Ejecutar el recorrido manual de §8 y anexar sus resultados a este archivo.
-- Marcar T17 y el bloque «Cierre de la enmienda §9» en `tasks.md`.
-- Marcar AC-31…AC-40 en `spec.md` §9 con la evidencia y actualizar la línea `Estado:` a
-  **cerrada** solo si todo está verde.
-- Actualizar la fila 004 de `roadmap.md` y `MEMORY.md`.
-- Ejecutar el `grep` de coherencia de `AGENTS.md` §8.7 sobre `AGENTS.md`, `MEMORY.md` y
-  `.agents/skills/`.
-- Resolver, fuera de esta enmienda, los cambios preexistentes del working tree que hoy
-  cohabitan los archivos de tickets (029 EC), el componente sin trackear `shared/components/esqueleto/`
-  y el `spec.md` vacío de `031-filtro-tickets-sede-bodeguero/`; el diff de §9 queda acotado a lo
-  listado en §2.1.
+Lo observado coincide **exactamente** con la proyección de §7: la regla de sede quedó demostrada
+contra datos reales (6 de 10, con las cuatro tarjetas de Providencia excluidas). Por eso **AC-40 se
+registra como parcial aceptada**: el recorrido manual de los dos puertos está hecho, pero **no se
+ejecutó la semilla canónica** y no se acreditan los números 4/8 y 2/0/2. Es el mismo tratamiento que
+la 016 dio a sus AC-20/AC-21 parciales aceptados; el `@reviewer` lo ratificó en su veredicto
+**APROBADO** (03/Dic/2026).
+
+### 8.3 Acreditación AC-31…AC-40
+
+| AC | Automatizado | Manual 03/Dic/2026 | Resultado |
+|---|---|---|---|
+| AC-31 | `el Bodeguero con sede solo ve los pedidos de su sede (AC-31)` | 6 tarjetas propias; ninguna de Providencia; sin selector | **Acreditado** |
+| AC-32 | 3 casos (`sede: null`, sede omitida y error de carga con reintento) | No forzado | Acreditado por componente |
+| AC-33 | 3 casos (Administrador, Solicitante y rol desconocido) | Administrador con 10 tarjetas y sin nota; Solicitante no registrado | Acreditado (componente + manual del Administrador) |
+| AC-34 | `el Bodeguero excluye los pedidos con sede nula o ausente (AC-34)` con dos fixtures | Sin tickets con `sede_id` nulo en la base (§7) | Acreditado por componente |
+| AC-35 | 3 casos (combinación, limpiar filtros y orden) | Sin combinación de filtros en el recorrido | Acreditado por componente |
+| AC-36 | `la nota de alcance muestra el nombre de la sede y solo la ve el Bodeguero (AC-36)` + fuente sin `styles`/`<style>` | Nota visible con «Sede Maipu» en 4200 y 8080; ausente en Administrador | **Acreditado** |
+| AC-37 | 2 casos (refresco del hub y fallo del refresco) | — | Acreditado por componente |
+| AC-38 | 2 casos de red; matriz **77** / OpenAPI **79** (delta 0); `git diff` sin `backend/` ni `database/` | — | **Acreditado** |
+| AC-39 | `ng test` **951/140 SUCCESS**; `pytest` **2575 passed / 145 skipped / 0 failed**; `ng build` **391,87 kB** | — | **Acreditado** |
+| AC-40 | — | 4200 y 8080 recorridos; conteos 6 (2/1/3) y 10 (4/3/3) sobre la base **no recreada** | **Parcial aceptada** |
+
+## 9. Coherencia documental (AGENTS.md §8.7) — cierre
+
+`grep` del patrón `031` sobre `AGENTS.md`, `MEMORY.md`, `docs/spec/roadmap.md` y `.agents/skills/`
+tras el cierre (03/Dic/2026):
+
+- **`AGENTS.md`:** sin coincidencias. Sus menciones a matriz **77** y `/openapi.json` **79** siguen
+  vigentes (delta 0 de esta enmienda).
+- **`MEMORY.md` y `roadmap.md`:** corregida la atribución de los 17 casos (ahora «17 casos de la
+  enmienda §9 de la 004»); sin referencias de proyecto a la feature retirada.
+- **`.agents/skills/`:** solo coincidencias como subcadena de datos SVG de `diagram-design`
+  (coordenadas y rutas), no documentación del proyecto.
+
+## 10. Cierre (03/Dic/2026)
+
+- **Veredicto `@reviewer`: APROBADO.** AC-31…AC-39 acreditados; **AC-40 parcial aceptada** por no
+  recrear la base (decisión del usuario, ratificada por el reviewer).
+- **Documentación cerrada:** `spec.md` §9 queda **aprobada (02/Dic/2026) y verificada y cerrada
+  (03/Dic/2026)**; `tasks.md` con T17 y el bloque «Cierre de la enmienda §9» completos; fila 004 de
+  `roadmap.md` y `MEMORY.md` actualizados; `grep` sin referencias obsoletas (§9).
+- **Commit del cierre:** solo `.md` (esta evidencia, `spec.md`, `tasks.md`, `roadmap.md` y
+  `MEMORY.md`); sin cambios de código.
+- **Límite de la evidencia:** **no hay capturas**; el registro es la **confirmación textual del
+  usuario**, excepción aceptada. No se ejecutaron los conteos canónicos de §9.8.1 y no se afirman
+  conteos no observados.

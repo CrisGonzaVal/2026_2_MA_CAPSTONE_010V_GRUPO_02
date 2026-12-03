@@ -105,7 +105,7 @@ describe('LoginComponent', () => {
     const nodo = clerk.mountSignIn.calls.mostRecent().args[0] as HTMLElement;
     const padre = nodo.parentElement as HTMLElement;
     const props = clerk.mountSignIn.calls.mostRecent().args[1] as
-      | { appearance?: { elements?: Record<string, string> } }
+      | { appearance?: { elements?: Record<string, string | Record<string, string>> } }
       | undefined;
 
     // El contenedor de Clerk no se encoge: ocupa el ancho del bloque max-w-md.
@@ -118,9 +118,24 @@ describe('LoginComponent', () => {
     expect(props?.appearance?.elements?.['cardBox']).toContain('w-full');
     expect(props?.appearance?.elements?.['card']).toContain('w-full');
 
+    // El logo interno de Clerk se oculta: la marca ya está fuera de la tarjeta.
+    expect(props?.appearance?.elements?.['logoBox']).toEqual({ display: 'none' });
+
     // El logo sigue centrado dentro del mismo bloque.
     const marca = raiz.querySelector('app-marca') as HTMLElement;
     expect(marca.closest('.flex.justify-center')).not.toBeNull();
+  });
+
+  it('usa el azul intermedio del logo como color primario del botón', async () => {
+    await montar();
+
+    const props = clerk.mountSignIn.calls.mostRecent().args[1] as
+      | { appearance?: { variables?: Record<string, string> } }
+      | undefined;
+
+    // #1a85b3 es el punto intermedio del gradiente brillante del logo. Clerk
+    // compone con él el botón primario y deriva el hover; el texto queda blanco.
+    expect(props?.appearance?.variables?.['colorPrimary']).toBe('#1a85b3');
   });
 
   it('conserva la cabecera de marca sobre el login', async () => {

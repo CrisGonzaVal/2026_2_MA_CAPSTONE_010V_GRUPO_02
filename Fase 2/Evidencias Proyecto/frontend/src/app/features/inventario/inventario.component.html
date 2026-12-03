@@ -531,9 +531,12 @@
       </div>
 
       @if (cargando()) {
-        <p class="rounded-xl border border-slate-100 bg-white p-8 text-center text-sm text-slate-500">
-          Cargando catálogo...
-        </p>
+        <app-esqueleto
+          variante="tabla"
+          [filas]="6"
+          [columnas]="6"
+          etiqueta="Cargando catálogo de insumos"
+        />
       } @else if (mensajeVacio()) {
         <p class="rounded-xl border border-slate-100 bg-white p-8 text-center text-sm text-slate-500">
           {{ mensajeVacio() }}

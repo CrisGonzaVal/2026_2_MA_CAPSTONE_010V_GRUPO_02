@@ -18,6 +18,7 @@ import { finalize, forkJoin } from 'rxjs';
 import { puedeCrearTicket } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { EsqueletoComponent } from '../../shared/components/esqueleto/esqueleto.component';
 import { IconoComponent } from '../../shared/components/icono/icono.component';
 import type { NombreIcono } from '../../shared/config/iconos';
 import {
@@ -291,7 +292,7 @@ const NOMBRE_PRIORIDAD_MEDIA = 'media';
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, RouterLink, IconoComponent],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink, IconoComponent, EsqueletoComponent],
   templateUrl: './tickets.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

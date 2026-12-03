@@ -11,6 +11,7 @@ import {
 import { finalize } from 'rxjs';
 
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { EsqueletoComponent } from '../../shared/components/esqueleto/esqueleto.component';
 import { IconoComponent } from '../../shared/components/icono/icono.component';
 import { DashboardAnalitico } from '../../shared/interfaces';
 import { crearRefrescoAgrupado } from '../../shared/utils/refresco-agrupado';
@@ -34,7 +35,7 @@ import { DashboardService } from './services/dashboard.service';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [DatePipe, IconoComponent, NgClass],
+  imports: [DatePipe, EsqueletoComponent, IconoComponent, NgClass],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

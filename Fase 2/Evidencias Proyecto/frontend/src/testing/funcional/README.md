@@ -2,8 +2,8 @@
 
 Clasificación de los specs de Angular por **tipo de prueba**.
 
-Son **50 archivos** de spec bajo `src/app/` que ejecutan **864 casos** en la
-última corrida verificada (30/Nov/2026). El índice los cubre todos; al final hay
+Son **54 archivos** de spec bajo `src/app/` que ejecutan **934 casos** en la
+última corrida verificada (02/Dic/2026). El índice los cubre todos; al final hay
 un comando para detectar si alguno queda fuera.
 
 ## Por qué hay un índice y no una mudanza
@@ -33,6 +33,7 @@ rápidos).
 | [`app/shared/utils/fecha-relativa.spec.ts`](../../app/shared/utils/fecha-relativa.spec.ts) | Fecha relativa de la campana («hace N min», «ayer») |
 | [`app/shared/utils/rut.spec.ts`](../../app/shared/utils/rut.spec.ts) | RUT: módulo 11 y forma visible |
 | [`app/shared/utils/validacion-http.spec.ts`](../../app/shared/utils/validacion-http.spec.ts) | Parser de `loc`/`type` del 422 |
+| [`app/shared/components/icono/icono.tipos.spec.ts`](../../app/shared/components/icono/icono.tipos.spec.ts) | Catálogo cerrado de iconos: 33 claves, definiciones SVG y sonda negativa de `NombreIcono` (AC-9) |
 
 ### Integración — servicios, guards, interceptores y rutas
 
@@ -66,6 +67,9 @@ rápidos).
 |---|---|
 | [`app/app.component.spec.ts`](../../app/app.component.spec.ts) | Shell: cabecera, menú lateral, contexto institucional, badges por rol, estados de la campana y badge de acciones de «Pedidos» (AC-27) |
 | [`app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts`](../../app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts) | Campana y panel `<dialog>`: badge, dos pestañas, marcar una/todas, foco/teclado, estados y móvil |
+| [`app/shared/components/icono/icono.component.spec.ts`](../../app/shared/components/icono/icono.component.spec.ts) | Wrapper de icono: `data-icono`, escala 16/20/28, trazo 2 y host decorativo |
+| [`app/shared/components/marca/marca.component.spec.ts`](../../app/shared/components/marca/marca.component.spec.ts) | Marca: ruta por variante, `alt` decorativo o descriptivo y host `inline-flex` |
+| [`app/shared/components/esqueleto/esqueleto.component.spec.ts`](../../app/shared/components/esqueleto/esqueleto.component.spec.ts) | Esqueleto de carga: seis variantes, conteos y hooks, región `status` sin `aria-busy` y sin foco (AC-22…AC-26) |
 | [`app/features/dashboard/dashboard.component.spec.ts`](../../app/features/dashboard/dashboard.component.spec.ts) | Métricas y alertas del dashboard |
 | [`app/features/inventario/inventario.component.spec.ts`](../../app/features/inventario/inventario.component.spec.ts) | Existencias y acciones del inventario |
 | [`app/features/inventario/producto-detalle.component.spec.ts`](../../app/features/inventario/producto-detalle.component.spec.ts) | Detalle de producto por alcance |

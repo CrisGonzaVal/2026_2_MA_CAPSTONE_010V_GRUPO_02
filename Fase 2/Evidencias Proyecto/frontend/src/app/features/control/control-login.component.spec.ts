@@ -135,7 +135,10 @@ describe('ControlLoginComponent', () => {
     const props = clerk.mountSignIn.calls.mostRecent().args[1] as
       | {
           forceRedirectUrl?: string;
-          appearance?: { elements?: Record<string, string> };
+          appearance?: {
+            variables?: Record<string, string>;
+            elements?: Record<string, string | Record<string, string>>;
+          };
         }
       | undefined;
 
@@ -143,9 +146,13 @@ describe('ControlLoginComponent', () => {
     expect(nodo.classList.contains('w-full')).toBeTrue();
     expect(padre.classList.contains('max-w-md')).toBeTrue();
     expect(props?.forceRedirectUrl).toBe('/control/alta');
+    expect(props?.appearance?.variables?.['colorPrimary']).toBe('#1a85b3');
     expect(props?.appearance?.elements?.['rootBox']).toContain('w-full');
     expect(props?.appearance?.elements?.['cardBox']).toContain('w-full');
     expect(props?.appearance?.elements?.['card']).toContain('w-full');
+
+    // El logo interno de Clerk se oculta: la marca ya está fuera de la tarjeta.
+    expect(props?.appearance?.elements?.['logoBox']).toEqual({ display: 'none' });
 
     // El logo sigue centrado dentro del mismo bloque.
     const marca = raiz.querySelector('app-marca') as HTMLElement;

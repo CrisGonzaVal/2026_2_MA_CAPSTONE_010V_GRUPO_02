@@ -6,6 +6,7 @@ import { forkJoin } from 'rxjs';
 
 import { puedeGestionarCatalogo, puedeVerFiltrosInventario } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
+import { EsqueletoComponent } from '../../shared/components/esqueleto/esqueleto.component';
 import {
   AmbitoInventario,
   Categoria,
@@ -97,7 +98,7 @@ export function mensajeDeErrorCatalogo(error: HttpErrorResponse): string {
 @Component({
   selector: 'app-inventario',
   standalone: true,
-  imports: [DatePipe, RouterLink, NgClass],
+  imports: [DatePipe, EsqueletoComponent, RouterLink, NgClass],
   templateUrl: './inventario.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

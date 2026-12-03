@@ -25,6 +25,7 @@ import {
 } from '../../core/auth/roles';
 import { AutenticacionService } from '../../core/services/auth.service';
 import { TiempoRealService } from '../../core/services/tiempo-real.service';
+import { EsqueletoComponent } from '../../shared/components/esqueleto/esqueleto.component';
 import { IconoComponent } from '../../shared/components/icono/icono.component';
 import {
   CatalogosTicket,
@@ -136,7 +137,14 @@ export function mensajeDeErrorTickets(error: HttpErrorResponse): string {
 @Component({
   selector: 'app-ticket-detalle',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe, RouterLink, IconoComponent, NgClass],
+  imports: [
+    ReactiveFormsModule,
+    DatePipe,
+    RouterLink,
+    IconoComponent,
+    NgClass,
+    EsqueletoComponent,
+  ],
   templateUrl: './ticket-detalle.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

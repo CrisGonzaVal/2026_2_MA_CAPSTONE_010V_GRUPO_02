@@ -1849,4 +1849,72 @@ describe('TicketDetalleComponent', () => {
       httpMock.expectNone(RUTA_HISTORIAL);
     }));
   });
+
+  /**
+   * Feature 029, enmienda EC (T18, AC-30): el detalle sustituye el marcador
+   * «Cargando pedido…» por un esqueleto `detalle` —cabecera, tres bloques en dos
+   * columnas y franja de acciones—. El enlace «Volver al tablero» vive fuera del
+   * bloque de carga y sigue visible; el refresco silencioso de la 028 no
+   * enciende `cargando` ni muestra el esqueleto (AC-33).
+   */
+  describe('estados de carga del detalle (Feature 029, enmienda EC)', () => {
+    /** Esqueleto de la ficha, o `undefined` si no está renderizado. */
+    function esqueletoDetalle(): HTMLElement | undefined {
+      return (
+        Array.from(raiz.querySelectorAll('app-esqueleto[data-variante="detalle"]')) as HTMLElement[]
+      )[0];
+    }
+
+    it('AC-30: durante la carga pinta la ficha con tres bloques y conserva «Volver al tablero»', () => {
+      // El `paramMap` ya disparó la carga; aquí solo se pinta el estado en vuelo.
+      fixture.detectChanges();
+      expect(componente.cargando()).toBe(true);
+
+      const esqueleto = esqueletoDetalle();
+      expect(esqueleto).withContext('esqueleto del detalle').toBeTruthy();
+      expect(esqueleto!.textContent).toContain('Cargando pedido');
+
+      // Tres bloques (`filas = 3`) en una rejilla de dos columnas (`columnas = 2`).
+      expect(esqueleto!.querySelectorAll('[data-esqueleto-pieza]').length).toBe(3);
+      expect(esqueleto!.querySelector('[class*="sm:grid-cols-2"]')).not.toBeNull();
+
+      // El marcador antiguo deja de existir (AC-32, parcial).
+      expect(raiz.textContent).not.toContain('Cargando pedido…');
+
+      // El enlace de vuelta sigue visible y queda fuera del esqueleto.
+      const volver = Array.from(raiz.querySelectorAll<HTMLAnchorElement>('a')).find((enlace) =>
+        (enlace.textContent ?? '').includes('Volver al tablero'),
+      );
+      expect(volver).toBeDefined();
+      expect(volver!.getAttribute('href')).toBe('/tickets');
+      expect(esqueleto!.querySelector('a')).toBeNull();
+
+      responderCarga();
+
+      // Al resolverse la lectura el esqueleto desaparece y se pinta la ficha.
+      expect(esqueletoDetalle()).toBeUndefined();
+      expect(textoPagina()).toContain('Falta de papel para el trimestre');
+      expect(raiz.textContent).not.toContain('Cargando pedido');
+    });
+
+    it('AC-30/AC-33: el refresco silencioso no enciende cargando ni muestra el esqueleto', fakeAsync(() => {
+      responderCarga(crearDetalle(2));
+      expect(esqueletoDetalle()).toBeUndefined();
+
+      tiempoReal.emitirCambio(['pedidos'], 'edicion');
+      tick(250);
+
+      const peticionDetalle = httpMock.expectOne(RUTA_DETALLE);
+      expect(componente.cargando()).toBe(false);
+      expect(esqueletoDetalle()).toBeUndefined();
+      expect(raiz.textContent).not.toContain('Cargando pedido');
+
+      peticionDetalle.flush(crearDetalle(2));
+      httpMock.expectOne(RUTA_HISTORIAL).flush(crearHistorial());
+      tick();
+      fixture.detectChanges();
+
+      expect(esqueletoDetalle()).toBeUndefined();
+    }));
+  });
 });

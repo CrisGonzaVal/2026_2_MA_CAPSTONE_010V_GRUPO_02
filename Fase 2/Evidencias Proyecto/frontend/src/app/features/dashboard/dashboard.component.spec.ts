@@ -105,7 +105,8 @@ class TiempoRealServiceFalso {
  *   - seccion «Actividad Reciente» solo si `actividad_disponible` es `true`; con
  *     `actividad_disponible=false` (Solicitante) no se pinta y **no** se consulta
  *     `/inventario/movimientos`;
- *   - durante la carga, un indicador con `role="status"`;
+ *   - durante la carga, un esqueleto `role="status"` por bloque visible (indicadores,
+ *     alertas y, si está disponible, actividad; Feature 029, enmienda EC);
  *   - ante fallo, un `[role="alert"]` con un boton «Reintentar» que repite la
  *     lectura (sin restaurar cifras ficticias);
  *   - sin datos, KPI en cero y vacios explícitos («No hay alertas de stock.»,
@@ -738,5 +739,129 @@ describe('DashboardComponent', () => {
       tick(1_000);
       httpMock.expectNone(RUTA_DASHBOARD);
     }));
+  });
+
+  /**
+   * Feature 029, enmienda EC (T15, AC-27): el dashboard sustituye el marcador
+   * «Cargando dashboard...» por tres bloques de esqueleto —indicadores, alertas
+   * de stock y actividad— con una región `role="status"` propia por bloque. La
+   * actividad solo aparece si `actividadDisponible()` es verdadero, esto es,
+   * cuando la vista ya conoce datos previos que la autorizan (tras una lectura
+   * correcta); en la primera carga el bloque no se renderiza y solo quedan los
+   * dos fijos.
+   */
+  describe('estados de carga por bloques (Feature 029, enmienda EC)', () => {
+    /** Esqueletos renderizados, en orden de plantilla. */
+    function esqueletos(): HTMLElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('app-esqueleto'),
+      ) as HTMLElement[];
+    }
+
+    /** Esqueleto de una variante concreta, o `undefined` si no está. */
+    function esqueletoDe(variante: string): HTMLElement | undefined {
+      return esqueletos().find(
+        (elemento) => elemento.getAttribute('data-variante') === variante,
+      );
+    }
+
+    /** Regiones vivas de la vista: una por esqueleto visible. */
+    function regionesEstado(): Element[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[role="status"]'),
+      );
+    }
+
+    /** Resuelve la lectura en vuelo para no dejar peticiones pendientes. */
+    function resolverCarga(dto: DashboardAnalitico = crearDashboard()): void {
+      httpMock.expectOne(RUTA_DASHBOARD).flush(dto);
+      fixture.detectChanges();
+    }
+
+    it('AC-27: durante la carga pinta indicadores y alertas de stock con sus etiquetas', () => {
+      fixture.detectChanges();
+
+      const tarjetas = esqueletoDe('tarjetas');
+      const tabla = esqueletoDe('tabla');
+      expect(tarjetas).withContext('bloque de indicadores').toBeTruthy();
+      expect(tabla).withContext('bloque de alertas').toBeTruthy();
+      expect(tarjetas!.textContent).toContain('Cargando indicadores');
+      expect(tabla!.textContent).toContain('Cargando alertas de stock');
+      // El marcador de texto anterior ya no existe (AC-32, parcial).
+      expect(texto()).not.toContain('Cargando dashboard');
+
+      resolverCarga();
+    });
+
+    it('AC-27: la primera carga no pinta la actividad, que aún no está disponible', () => {
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.actividadDisponible()).toBe(false);
+      // Los dos bloques fijos sí están: solo desaparecen ellos.
+      expect(esqueletoDe('tarjetas')).toBeTruthy();
+      expect(esqueletoDe('tabla')).toBeTruthy();
+      expect(esqueletoDe('lista'))
+        .withContext('bloque de actividad')
+        .toBeUndefined();
+      expect(texto()).not.toContain('Cargando actividad reciente');
+
+      resolverCarga();
+    });
+
+    it('AC-27: cada bloque visible es una región role="status" y ninguna sobrevive a la lectura', () => {
+      fixture.detectChanges();
+
+      // El selector del caso de la Feature 009 sigue encontrando una región por
+      // bloque visible: los esqueletos no las fusionan.
+      expect(regionesEstado().length).toBe(esqueletos().length);
+      expect(regionesEstado().length).toBe(2);
+      for (const esqueleto of esqueletos()) {
+        expect(esqueleto.getAttribute('role')).toBe('status');
+        expect(esqueleto.getAttribute('aria-live')).toBe('polite');
+      }
+
+      resolverCarga();
+
+      expect(regionesEstado()).toEqual([]);
+      expect(esqueletos()).toEqual([]);
+    });
+
+    it('AC-27: el reintento con datos previos añade el bloque de actividad reciente', () => {
+      montar();
+
+      // La lectura previa autorizó la actividad y no hay esqueleto con datos.
+      expect(fixture.componentInstance.actividadDisponible()).toBe(true);
+      expect(esqueletoDe('lista')).toBeUndefined();
+
+      fixture.componentInstance.reintentar();
+      fixture.detectChanges();
+
+      const lista = esqueletoDe('lista');
+      expect(lista).withContext('bloque de actividad').toBeTruthy();
+      expect(lista!.textContent).toContain('Cargando actividad reciente');
+      expect(esqueletoDe('tarjetas')).toBeTruthy();
+      expect(esqueletoDe('tabla')).toBeTruthy();
+      expect(regionesEstado().length).toBe(3);
+
+      resolverCarga(crearDashboardActualizado());
+    });
+
+    it('AC-27: el reintento sin actividad disponible mantiene oculto el bloque de actividad', () => {
+      montar(crearDashboardSolicitante());
+
+      expect(fixture.componentInstance.actividadDisponible()).toBe(false);
+
+      fixture.componentInstance.reintentar();
+      fixture.detectChanges();
+
+      expect(esqueletoDe('tarjetas')).toBeTruthy();
+      expect(esqueletoDe('tabla')).toBeTruthy();
+      expect(esqueletoDe('lista'))
+        .withContext('bloque de actividad')
+        .toBeUndefined();
+      expect(texto()).not.toContain('Cargando actividad reciente');
+
+      resolverCarga(crearDashboardSolicitante());
+    });
   });
 });

@@ -10,6 +10,7 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { EsqueletoComponent } from '../../../shared/components/esqueleto/esqueleto.component';
 import {
   EstadoOrdenCompra,
   FacturaCompraRegistrar,
@@ -45,7 +46,7 @@ const ESTADOS_ORDEN: readonly EstadoOrdenCompra[] = [
 @Component({
   selector: 'app-compras-lista-ordenes',
   standalone: true,
-  imports: [DatePipe, ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, EsqueletoComponent, ReactiveFormsModule, RouterLink],
   templateUrl: './lista-ordenes.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1834,4 +1834,116 @@ describe('InventarioComponent', () => {
       sinPeticionesNuevas();
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Feature 029, enmienda EC: estados de carga (T16; AC-28)
+  //
+  // El catálogo operativo sustituye «Cargando catálogo...» por un esqueleto de
+  // tabla de seis columnas (Producto, Categoría, Existencias por sede, Stock,
+  // Mín. y Estado). Los subpaneles —Gestión, filtros e historial— conservan sus
+  // marcadores de texto y no reciben esqueleto.
+  // ---------------------------------------------------------------------------
+
+  describe('estados de carga del catálogo (Feature 029, enmienda EC)', () => {
+    /** Esqueleto del catálogo, o `null` si no está renderizado. */
+    function esqueletoCatalogo(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'app-esqueleto[data-variante="tabla"]',
+      );
+    }
+
+    it('AC-28: durante la carga el catálogo es un esqueleto de tabla de seis columnas', () => {
+      fixture.detectChanges();
+
+      const esqueleto = esqueletoCatalogo();
+      expect(esqueleto).withContext('esqueleto del catálogo').toBeTruthy();
+      if (esqueleto === null) {
+        return;
+      }
+
+      expect(esqueleto.getAttribute('role')).toBe('status');
+      expect(esqueleto.textContent).toContain('Cargando catálogo de insumos');
+
+      // Seis filas y seis celdas por fila: las columnas de la tabla real.
+      const filasEsqueleto = Array.from(
+        esqueleto.querySelectorAll<HTMLElement>('[data-esqueleto-pieza]'),
+      );
+      expect(filasEsqueleto.length).toBe(6);
+      expect(filasEsqueleto[0]!.children.length).toBe(6);
+
+      // El marcador anterior desaparece y la cabecera y los filtros no se mueven.
+      const raiz = fixture.nativeElement as HTMLElement;
+      const texto = raiz.textContent ?? '';
+      expect(texto).not.toContain('Cargando catálogo...');
+      expect(texto).toContain('Catálogo de Insumos');
+      expect(raiz.querySelector('input[aria-label="Buscar insumos"]')).toBeTruthy();
+
+      // Al resolverse la lectura, el esqueleto se retira y la tabla aparece.
+      cargar(CATEGORIAS, INSUMOS);
+      expect(esqueletoCatalogo()).toBeNull();
+      expect(filas().length).toBe(3);
+    });
+
+    it('AC-28: la pestaña Gestión conserva su marcador de texto y no recibe esqueleto', () => {
+      identidad.set(crearIdentidad('Administrador'));
+      fixture.detectChanges();
+
+      // Existencias responde; Gestión y ámbito se dejan en vuelo a propósito.
+      httpMock.expectOne(RUTA_EXISTENCIAS).flush(INSUMOS);
+      httpMock.expectOne(RUTA_CATEGORIAS).flush(CATEGORIAS);
+      componente.seleccionarPestana('gestion');
+      fixture.detectChanges();
+
+      const seccion = seccionGestion();
+      expect(seccion).withContext('sección de gestión').toBeTruthy();
+      expect(textoSeccion()).toContain('Cargando el listado de gestión...');
+      expect(seccion!.querySelector('app-esqueleto')).toBeNull();
+      // Ningún esqueleto en toda la vista: el catálogo no está montado y los
+      // subpaneles conservan sus marcadores de texto.
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-esqueleto')).toBeNull();
+
+      httpMock.expectOne(RUTA_GESTION).flush(GESTION);
+      httpMock.expectOne(RUTA_AMBITO).flush(AMBITO_ADMIN);
+      fixture.detectChanges();
+
+      expect(textoSeccion()).not.toContain('Cargando el listado de gestión...');
+      expect(textoSeccion()).toContain('Papeleria');
+    });
+
+    it('AC-28: los subpaneles de filtros e historial conservan sus marcadores de texto', () => {
+      identidad.set(crearIdentidad('Administrador'));
+      fixture.detectChanges();
+
+      // Existencias y gestión se resuelven; el ámbito (filtros) sigue en vuelo.
+      httpMock.expectOne(RUTA_EXISTENCIAS).flush(INSUMOS);
+      httpMock.expectOne(RUTA_CATEGORIAS).flush(CATEGORIAS);
+      httpMock.expectOne(RUTA_GESTION).flush(GESTION);
+      fixture.detectChanges();
+
+      const raiz = fixture.nativeElement as HTMLElement;
+      expect(esqueletoCatalogo()).toBeNull();
+      expect(raiz.textContent).toContain('Cargando filtros...');
+
+      httpMock.expectOne(RUTA_AMBITO).flush(AMBITO_ADMIN);
+      fixture.detectChanges();
+      expect(raiz.textContent).not.toContain('Cargando filtros...');
+
+      // El historial del recurso conserva su marcador mientras su lectura está
+      // en vuelo, y no recibe esqueleto.
+      abrirGestion();
+      boton('Historial').click();
+      fixture.detectChanges();
+
+      const historial = raiz.querySelector<HTMLElement>(
+        'section[aria-label="Historial del recurso"]',
+      );
+      expect(historial).withContext('historial del recurso').toBeTruthy();
+      expect(historial!.textContent).toContain('Cargando historial...');
+      expect(historial!.querySelector('app-esqueleto')).toBeNull();
+
+      httpMock.expectOne(rutaHistorialCategoria(1)).flush([]);
+      fixture.detectChanges();
+      expect(historial!.textContent).not.toContain('Cargando historial...');
+    });
+  });
 });

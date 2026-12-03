@@ -256,7 +256,12 @@
   </dialog>
 
   @if (cargandoTablero()) {
-    <div class="py-16 text-center text-sm text-slate-500">Cargando tablero…</div>
+    <app-esqueleto
+      variante="kanban"
+      [columnas]="3"
+      [filas]="2"
+      etiqueta="Cargando tablero de pedidos"
+    />
   } @else if (errorTablero()) {
     <div class="bg-rose-50 border border-rose-200 rounded-xl px-6 py-8 text-center space-y-4">
       <p role="alert" class="text-sm text-rose-800">{{ errorTablero() }}</p>

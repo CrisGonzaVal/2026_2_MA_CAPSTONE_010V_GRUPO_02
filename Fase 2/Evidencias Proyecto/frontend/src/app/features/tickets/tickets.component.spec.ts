@@ -2731,6 +2731,78 @@ describe('TicketsComponent', () => {
   });
 
   /**
+   * Feature 029, enmienda EC (T17, AC-29): el tablero sustituye el marcador
+   * «Cargando tablero…» por un esqueleto `kanban` de tres columnas con dos
+   * tarjetas cada una. El modal de alta conserva su propio marcador —«Cargando
+   * catálogos…»— y no recibe esqueleto; el refresco silencioso de la 028 no lo
+   * enciende (AC-33).
+   */
+  describe('estados de carga del tablero (Feature 029, enmienda EC)', () => {
+    /** Esqueleto del tablero, o `undefined` si no está renderizado. */
+    function esqueletoTablero(): HTMLElement | undefined {
+      return (
+        Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll(
+            'app-esqueleto[data-variante="kanban"]',
+          ),
+        ) as HTMLElement[]
+      )[0];
+    }
+
+    it('AC-29: durante la carga pinta el kanban de tres columnas con dos tarjetas cada una', () => {
+      const esqueleto = esqueletoTablero();
+      expect(esqueleto).withContext('esqueleto del tablero').toBeTruthy();
+      expect(esqueleto!.textContent).toContain('Cargando tablero de pedidos');
+
+      const columnas = Array.from(
+        esqueleto!.querySelectorAll('[data-esqueleto-pieza]'),
+      );
+      expect(columnas.length).toBe(3);
+      for (const columna of columnas) {
+        expect(
+          columna.querySelectorAll('[data-esqueleto-tarjeta]').length,
+        ).toBe(2);
+      }
+
+      // El marcador antiguo deja de existir (AC-32, parcial).
+      expect(fixture.nativeElement.textContent).not.toContain('Cargando tablero…');
+
+      responderArranque();
+
+      // Al resolverse la lectura el esqueleto desaparece y se pinta el tablero.
+      expect(esqueletoTablero()).toBeUndefined();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="tablero-pedidos"]'),
+      ).not.toBeNull();
+    });
+
+    it('AC-29: el modal conserva «Cargando catálogos…» y no recibe esqueleto', () => {
+      componente.abrirModal();
+      fixture.detectChanges();
+
+      const dialogo: HTMLElement =
+        fixture.nativeElement.querySelector('dialog');
+      expect(componente.cargandoCatalogos()).toBe(true);
+      expect(dialogo.textContent).toContain('Cargando catálogos…');
+      expect(dialogo.querySelector('app-esqueleto')).toBeNull();
+      // El esqueleto del tablero convive con el modal, pero fuera del diálogo.
+      expect(esqueletoTablero()).toBeTruthy();
+
+      // Resuelve el catálogo que pidió el modal y el arranque del tablero.
+      const catalogos = httpMock.match(RUTA_CATALOGOS);
+      expect(catalogos.length).toBe(2);
+      for (const peticion of catalogos) {
+        peticion.flush(CATALOGOS);
+      }
+      httpMock.expectOne(RUTA_TICKETS).flush(TICKETS);
+      fixture.detectChanges();
+
+      expect(componente.cargandoTablero()).toBe(false);
+      expect(esqueletoTablero()).toBeUndefined();
+    });
+  });
+
+  /**
    * Feature 016, T11 (AC-13): la tarjeta presenta `accion_pendiente` con color
    * **más** texto e icono. El color es refuerzo, nunca el único portador del
    * significado; `esperar_stock` es una señal neutra de estado y no una acción

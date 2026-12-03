@@ -5,6 +5,9 @@
 **Plan:** [plan.md](plan.md) — aprobado (30/Nov/2026); enmiendas `@ng-icons` y de cierre (30/Nov/2026)
 **Hito:** 2 — 11/Dic/2026
 
+> **Estado (02/Dic/2026):** **029 cerrada** (AC-1…AC-39, T1–T21). La validación del usuario cubrió
+> la marca/iconografía original y la enmienda EC; esta última se cerró el mismo día y no se reabre.
+
 > **`pytest` no aplica.** La 029 es una feature **solo de frontend**: no toca `backend/` ni
 > `database/` y no hay cambios de API, permisos ni DDL. El implementador **no** debe ejecutar la
 > suite de backend; la verificación es `ng test`, `npx tsc --noEmit -p tsconfig.spec.json`,
@@ -179,7 +182,8 @@ y su spec está en verde.
 (3.686/5.077 B o equivalente blanco), salida de Pillow/Edge y salida de los `ng test`.
 
 > **Estado del árbol (30/Nov/2026):** el favicon actual llegó a ser transparente; T2 lo restaura
-> con fondo blanco. El sidebar conserva el badge blanco de AC-1/D-6.
+> con fondo blanco. El sidebar sigue el ajuste del 02/Dic/2026: isotipo directo sobre `slate-950`,
+> sin `bg-white`, `shadow` ni `p-1` (AC-1/D-6 y spec §13.15).
 
 ---
 
@@ -206,7 +210,8 @@ en `w-20`.
       `alt` «CompuStock ERP»; `data-icono` de los ítems de navegación, toggle y `salir`.
 - [x] Cambiar `titulo` a `'CompuStock ERP'` en `AppComponent`.
 - [x] Importar `MarcaComponent` e `IconoComponent` en la shell.
-- [x] Reemplazar el encabezado del sidebar: badge blanco `h-9 w-9` con `isotipo`; wordmark
+- [x] Reemplazar el encabezado del sidebar: contenedor transparente `h-9 w-9` (sin `bg-white`,
+      `shadow` ni `p-1`) con `isotipo`; wordmark
       `logotipo-negativo` `h-6` al expandir; `alt` por estado; `[class.px-3]` expandido /
       `[class.px-1]` colapsado; brand `min-w-0 overflow-hidden`; toggle `shrink-0`.
 - [x] Sustituir los emojis de navegación por `<app-icono nombre="…" />` (20): `panel`,
@@ -235,8 +240,8 @@ de la 016 sigue pasando.
 1024 px, y salida de los `ng test`.
 
 > **Pulido post-T13 (30/Nov/2026):** fondo de vistas `#f7faff`, paleta primaria `#1a5296` y
-> ajustes de shell ya aplicados; incorporados a D-14 y §7. El sidebar conserva el badge blanco de
-> AC-1/D-6.
+> ajustes de shell ya aplicados; incorporados a D-14 y §7. El sidebar mantiene el ajuste del
+> 02/Dic/2026: isotipo directo sobre `slate-950`, sin contenedor blanco (AC-1/D-6 y §13.15).
 
 ---
 
@@ -326,18 +331,19 @@ en el árbol.
       centrado; conservar el `h1` visible.
 - [x] Importar `MarcaComponent` en ambos componentes.
 - [x] Conservar el contenedor de Clerk, los subtítulos y la navegación por rol.
-- [x] **Verificar/ajustar la apariencia de Clerk** (enmienda de cierre): `APARIENCIA_INICIO_SESION`
-      exportada en `auth.service.ts` con `variables.colorPrimary = '#1a5296'` y
+- [x] **Verificar/ajustar la apariencia de Clerk** (enmienda de cierre + ajuste del 02/Dic/2026):
+      `APARIENCIA_INICIO_SESION` exportada en `auth.service.ts` con
+      `variables.colorPrimary = '#1a85b3'` (azul intermedio del logo), `elements.logoBox` oculto y
       `elements.rootBox/cardBox = 'w-full'`, pasada a `montarInicioSesion(nodo, { appearance })` en
-      los dos logins. Confirmar que la tarjeta ocupa el ancho y que el primario es `#1a5296`.
+      los dos logins. Confirmar que la tarjeta ocupa el ancho y que el primario es `#1a85b3`.
 
 **Pruebas:**
 
 - `npx ng test --watch=false --browsers=ChromeHeadless --include="**/login.component.spec.ts"` y
   `--include="**/control-login.component.spec.ts"` en verde; ambos deben afirmar la apariencia
-  (`colorPrimary: '#1a5296'`, `rootBox/cardBox: 'w-full'`).
+  (`colorPrimary: '#1a85b3'`, `rootBox/cardBox: 'w-full'`, `logoBox` oculto).
 - `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
-- Recorrido en 4200 de `/login` y `/control`: tarjeta al ancho, primario `#1a5296`.
+- Recorrido en 4200 de `/login` y `/control`: tarjeta al ancho, primario `#1a85b3`.
 - `pytest` **no se ejecuta**.
 
 **Hecho cuando:** los dos logins muestran el logo correcto sin emoji, el `h1` institucional sigue
@@ -347,8 +353,9 @@ satisfaciendo `toContain('CompuStock')`, el de control conserva «Portal de cont
 **Evidencia:** DOM de ambos logins, apariencia de Clerk, captura o confirmación del recorrido y
 salida de los `ng test`.
 
-> **Pulido post-T13 (30/Nov/2026):** fondo `#f7faff`, `colorPrimary #1a5296` y tarjeta `w-full` ya
-> están en el árbol; esta tarea los verifica y ajusta. Incorporados a D-7/D-14 y AC-2/AC-3.
+> **Pulido post-T13 (30/Nov/2026):** fondo `#f7faff`, la apariencia de Clerk con
+> `colorPrimary #1a85b3` y `logoBox` oculto (ajuste del 02/Dic/2026) y tarjeta `w-full` ya están en
+> el árbol; esta tarea los verifica y ajusta. Incorporados a D-7/D-14 y AC-2/AC-3.
 
 ---
 
@@ -627,11 +634,12 @@ en el árbol; medir el bundle actual.
 - [x] Ejecutar `npx ng build` y leer la tabla de bundles; registrar el hash y el Initial total;
       debe quedar **< 400 kB**. Si se excede, revisar imports antes de tocar el presupuesto.
 - [x] Confirmar que `dist/frontend-app/browser/` contiene `marca/`, `favicon.svg` y `favicon.ico`.
-- [ ] **Re-medir sobre el árbol actual** (enmienda de cierre): el build de referencia es
-      `main-MHRH5WL5.js` (34.615 B; Initial ≈390,6 kB); re-ejecutar suite, `tsc` y `ng build` y
-      registrar los valores finales, sustituyendo los históricos (`main-HN7YJSNI.js`, 390,40 kB).
-- [ ] Verificar el favicon restaurado (3.686/5.077 B o equivalente con fondo blanco) y la
-      `APARIENCIA_INICIO_SESION`/paleta `#1a5296`/`#f7faff` en el árbol.
+- [x] **Re-medir sobre el árbol actual** (enmienda de cierre): suite **951 SUCCESS / 0 failed**
+      (incluye 17 casos de la Feature 031 en curso), `tsc` verde y build de producción
+      **`main-4UARFUHH.js`** con `Initial total` **391,87 kB**.
+- [x] Verificar el favicon restaurado (`favicon.svg` 3.686 B / `favicon.ico` 6.279 B, fondo blanco),
+      la `APARIENCIA_INICIO_SESION` (Clerk `#1a85b3`, `logoBox` oculto) y la paleta general
+      `#1a5296`/`#f7faff` en el árbol.
 
 **Pruebas:**
 
@@ -671,7 +679,8 @@ leen al inicio de cada tarea.
       `iconos.ts` único importador; `NombreIcono` cerrado; `app-icono` con `NgIcon` y
       `provideIcons(ICONOS)` local (20/16/28, trazo 2, `aria-hidden`, `data-icono`); `marca.ts` y
       `app-marca`; assets en `public/marca/`; `alt` por estado del sidebar; `titulo` como nombre
-      accesible; paleta `#1a5296`/`#f7faff` y `APARIENCIA_INICIO_SESION`; y la regla «un icono
+      accesible; paleta general `#1a5296`/`#f7faff`, Clerk con `#1a85b3`/`logoBox` oculto; y la
+      regla «un icono
       nuevo se agrega al catálogo, no a la vista».
 - [x] Añadir en `AGENTS.md` §6 la misma convención, con la prohibición de importar `@ng-icons`
       fuera de `iconos.ts` y de escribir rutas de marca fuera de `marca.ts`.
@@ -710,27 +719,32 @@ la documentación sin tocar el orden de 015/016.
 
 **Pasos:**
 
-- [ ] Marcar en `tasks.md` todas las casillas de T1–T13, incluidas las de este cierre.
-- [ ] Marcar en `spec.md` AC-1…AC-21 y anotar debajo de cada uno su evidencia (spec, comando o
-      recorrido). **No cambiar la numeración ni el texto de los AC.**
-- [ ] Ejecutar la suite completa con `CHROME_BIN` apuntando a Edge; registrar el conteo final sobre
-      el **árbol actual**. El 874 previo es línea base histórica: no se asume.
-- [ ] Ejecutar `npx tsc --noEmit -p tsconfig.spec.json` y `npx ng build`; el build de referencia es
-      `main-MHRH5WL5.js` (34.615 B; Initial ≈390,6 kB). Registrar hash y bundle final (< 400 kB) y
-      sustituir `main-HN7YJSNI.js`/390,40 kB.
-- [ ] Recorrido funcional en **4200** con los cuatro roles: sidebar expandido/colapsado sin
+- [x] Marcar en `tasks.md` todas las casillas de T1–T13, incluidas las de este cierre.
+- [x] Marcar en `spec.md` AC-1…AC-21 y anotar debajo de cada uno su evidencia (spec, comando o
+      recorrido). **No cambiar la numeración ni el texto de los AC** salvo la reconciliación de
+      AC-1/D-6 con el ajuste del sidebar del 02/Dic/2026.
+- [x] Ejecutar la suite completa con `CHROME_BIN` apuntando a Edge; registrar el conteo final sobre
+      el **árbol actual**: **951 SUCCESS / 0 failed** (54 specs; 17 casos extra de la Feature 031 en
+      curso sobre los 934 del cierre EC).
+- [x] Ejecutar `npx tsc --noEmit -p tsconfig.spec.json` (verde) y el build de producción
+      (`docker compose -f docker-compose.yml build frontend`); registrar **`main-4UARFUHH.js`**
+      (34.615 B) y `Initial total` **391,87 kB** (< 400 kB).
+- [x] Recorrido funcional en **4200** con los cuatro roles: sidebar expandido/colapsado sin
       desborde, los dos logins con `APARIENCIA_INICIO_SESION`, favicon con fondo blanco y título,
       dashboard, tablero, detalle, detalle de producto, campana y acceso denegado; paleta
       `#1a5296`/`#f7faff`, sin emojis ni `&times;`/`&larr;` visibles; consola limpia.
-- [ ] Reconstruir y verificar **8080**:
+      **Confirmado por el usuario (02/Dic/2026).**
+- [x] Reconstruir y verificar **8080**:
       `docker compose -f docker-compose.yml build frontend` y
       `docker compose -f docker-compose.yml up -d --force-recreate frontend`; humo autenticado,
       bundle nuevo, `/favicon.svg` y `/favicon.ico` con 200, fondo blanco y sin caché vieja del
-      `index.html`.
-- [ ] Actualizar `MEMORY.md` (estado, decisión `@ng-icons` 31.4.0, paleta/Clerk, favicon blanco y
+      `index.html`. **Evidencia:** imagen `ef048adb0a9a`, bundle `main-4UARFUHH.js`, chunk de login
+      `chunk-SQQCQMY7.js` con `#1a85b3`/`logoBox` oculto, `/login`, `/control` y las rutas EC 200, y
+      contenedor healthy.
+- [x] Actualizar `MEMORY.md` (estado, decisión `@ng-icons` 31.4.0, paleta/Clerk, favicon blanco y
       valores finales de suite/build) y la fila de la 029 en `roadmap.md`; no cambiar el orden de
       015/016.
-- [ ] Hacer el grep de coherencia en `AGENTS.md`, `MEMORY.md` y `.agents/skills/`; corregir
+- [x] Hacer el grep de coherencia en `AGENTS.md`, `MEMORY.md` y `.agents/skills/`; corregir
       cualquier ruta o afirmación obsoleta.
 - [x] Confirmar que `pytest` **no** se ejecutó: no hay cambios de backend.
 
@@ -769,4 +783,364 @@ T1 → T6, T7, T8, T9, T10 ──────┤
 - T5 necesita T2; T6–T10 solo necesitan T1.
 - T11 no se adelanta: mide el conjunto.
 - T12 no toca `MEMORY.md` ni `roadmap.md`; eso es T13.
+- `pytest` no aplica en ninguna tarea.
+
+---
+
+## Enmienda EC — Esqueletos de carga (02/Dic/2026)
+
+> **Estado:** **T14–T21 implementadas; enmienda EC cerrada (02/Dic/2026), con AC-22…AC-39
+> acreditados y el recorrido 4200/humo 8080 confirmado por el usuario.** Añade AC-22…AC-39 y
+> D-15…D-25 (spec §13) y el plan §14. La 029 completa quedó cerrada con AC-1…AC-39; no se reabre
+> T1–T13 ni cambia el alcance de la 029.
+
+**Convenciones de la enmienda:** TDD (primero la prueba en rojo), `CHROME_BIN` a Edge, sin `pytest`,
+sin dependencias nuevas, sin tocar `backend/` ni `database/`, sin cambios en las once vistas de la
+segunda pasada ni en los subpaneles.
+
+### Orden crítico de la enmienda
+
+```text
+T14 ─→ T15, T16, T17, T18, T19 ─→ T20 ─→ T21
+```
+
+### T14 — `app-esqueleto`: spec en rojo, componente y contrato
+
+**ACs:** AC-22, AC-23, AC-24, AC-25, AC-26.
+**Depende de:** nada.
+**Estimación:** 0,75 jornada.
+
+**Objetivo:** crear el componente compartido de esqueletos con seis variantes, el contrato tipado y
+los hooks de prueba, sin CSS propio ni dependencias.
+
+**Archivos:**
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.spec.ts` (nuevo).
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.ts` (nuevo).
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.html` (nuevo).
+
+**Pasos:**
+
+- [x] Escribir primero `esqueleto.component.spec.ts` en rojo: seis variantes, `data-variante`, número
+      de `data-esqueleto-pieza` por variante (§13.6.2), `data-esqueleto-tarjeta` en `kanban`,
+      `filas`/`columnas` por defecto y explícitos, `role="status"`, `aria-live="polite"`, **ausencia
+      de `aria-busy`**, texto `sr-only` igual a `etiqueta`, subárbol `aria-hidden`, cero descendientes
+      enfocables, `animate-pulse`/`motion-reduce:animate-none` y host `data-variante`.
+- [x] Añadir la sonda de tipos con `// @ts-expect-error` sobre
+      `const varianteInvalida: VarianteEsqueleto = 'desconocida';`.
+- [x] Crear `esqueleto.ts` con `VarianteEsqueleto`, `FILAS_POR_VARIANTE`, `COLUMNAS_POR_VARIANTE` y
+      `CLASES_COLUMNAS` estático (clases completas, sin interpolación).
+- [x] Crear el componente standalone y `OnPush` con `input.required<VarianteEsqueleto>()`,
+      `input<number | null>(null)` para `filas`/`columnas`, `input.required<string>()` para
+      `etiqueta`, los `computed` de valores efectivos y el host `role="status"`/`aria-live`.
+- [x] Crear la plantilla con el `span.sr-only`, el contenedor `aria-hidden="true"` y las seis ramas;
+      cada pieza con `data-esqueleto-pieza`; el tablero con `data-esqueleto-tarjeta`.
+- [x] Verificar que no hay `styles`, `styleUrl`, `@keyframes` ni `NgModule`.
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/esqueleto.component.spec.ts"` en verde.
+- `npx tsc -p tsconfig.spec.json --noEmit` en verde; si se relaja la unión, debe fallar (TS2578).
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** el componente existe, las seis variantes se renderizan con sus conteos, la
+accesibilidad se cumple por instancia, no hay `aria-busy` ni CSS propio y el spec del componente está
+en verde.
+
+**Evidencia:** salida de los `ng test`, de `tsc`, DOM de las seis variantes y grep de `styles`/
+`@keyframes` sin resultados.
+
+---
+
+### T15 — Dashboard por bloques
+
+**ACs:** AC-27; AC-32 (parcial).
+**Depende de:** T14.
+**Estimación:** 0,5 jornada.
+
+**Objetivo:** sustituir «Cargando dashboard...» por tres bloques de esqueleto (indicadores, alertas y
+actividad condicional) y cubrir los dos caminos de `actividadDisponible()`.
+
+**Archivos:**
+- `frontend/src/app/features/dashboard/dashboard.component.ts`.
+- `frontend/src/app/features/dashboard/dashboard.component.html`.
+- `frontend/src/app/features/dashboard/dashboard.component.spec.ts`.
+
+**Pasos:**
+
+- [x] Escribir primero las aserciones en rojo: `app-esqueleto[data-variante="tarjetas"]` con «Cargando
+      indicadores» y `app-esqueleto[data-variante="tabla"]` con «Cargando alertas de stock» durante
+      `cargando()`; ausencia de `app-esqueleto[data-variante="lista"]` cuando
+      `actividadDisponible()` es falso; presencia del bloque `lista` con «Cargando actividad
+      reciente» en un reintento con datos previos; `[role="status"]` nulo tras la carga y durante el
+      refresco silencioso.
+- [x] Importar `EsqueletoComponent` en el componente.
+- [x] Sustituir el `<p>` del bloque `@if (cargando())` por las tres instancias de §13.6.3; la de
+      actividad dentro de `@if (actividadDisponible())`.
+- [x] No tocar el encabezado, los estados de error/vacío ni el refresco de la 028.
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/dashboard.component.spec.ts"` en verde.
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** el dashboard muestra los dos bloques fijos, el de actividad solo cuando está
+disponible, y las pruebas de carga, reintento y refresco silencioso están en verde.
+
+**Evidencia:** DOM de los tres bloques, caso falso de actividad y salida de los `ng test`.
+
+---
+
+### T16 — Inventario, catálogo
+
+**ACs:** AC-28; AC-32 (parcial).
+**Depende de:** T14.
+**Estimación:** 0,25 jornada.
+
+**Objetivo:** sustituir «Cargando catálogo...» por `tabla` de seis columnas sin tocar la pestaña
+Gestión, los filtros ni el historial.
+
+**Archivos:**
+- `frontend/src/app/features/inventario/inventario.component.ts`.
+- `frontend/src/app/features/inventario/inventario.component.html`.
+- `frontend/src/app/features/inventario/inventario.component.spec.ts`.
+
+**Pasos:**
+
+- [x] Escribir primero las aserciones en rojo: carga del catálogo con
+      `app-esqueleto[data-variante="tabla"]` y «Cargando catálogo de insumos»; «Gestión» conserva
+      «Cargando el listado de gestión...» y **no** contiene `app-esqueleto`.
+- [x] Importar `EsqueletoComponent`.
+- [x] Sustituir **solo** el `<p>` de `@if (cargando())` del panel de existencias; no tocar
+      `cargandoGestion`, `cargandoHistorial`, `cargandoAmbito` ni los filtros.
+- [x] Comprobar que los subpaneles conservan sus textos.
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/inventario.component.spec.ts"` en verde.
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** el catálogo muestra el esqueleto de seis columnas, Gestión conserva su marcador y
+no recibe esqueleto, y los filtros/historial siguen igual.
+
+**Evidencia:** DOM del catálogo y de Gestión, y salida de los `ng test`.
+
+---
+
+### T17 — Pedidos, tablero y modal
+
+**ACs:** AC-29; AC-32 (parcial).
+**Depende de:** T14.
+**Estimación:** 0,5 jornada.
+
+**Objetivo:** sustituir «Cargando tablero…» por `kanban` de tres columnas sin tocar el modal ni el
+refresco silencioso.
+
+**Archivos:**
+- `frontend/src/app/features/tickets/tickets.component.ts`.
+- `frontend/src/app/features/tickets/tickets.component.html`.
+- `frontend/src/app/features/tickets/tickets.component.spec.ts`.
+
+**Pasos:**
+
+- [x] Escribir primero las aserciones en rojo: `app-esqueleto[data-variante="kanban"]` con tres
+      columnas y «Cargando tablero de pedidos»; el modal conserva «Cargando catálogos…» y **no**
+      contiene `app-esqueleto`; el refresco silencioso no muestra el esqueleto.
+- [x] Importar `EsqueletoComponent`.
+- [x] Sustituir **solo** el bloque de `cargandoTablero()`; no tocar `cargandoCatalogos`, los filtros
+      ni el modal.
+- [x] Mantener la barra de filtros donde está (R-EC-4).
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/tickets.component.spec.ts"` en verde.
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** el tablero muestra el esqueleto de tres columnas, el modal conserva su texto y no
+recibe esqueleto, y el refresco silencioso sigue sin placeholder.
+
+**Evidencia:** DOM del tablero y del modal, caso de refresco y salida de los `ng test`.
+
+---
+
+### T18 — Detalle de pedido
+
+**ACs:** AC-30; AC-32 (parcial).
+**Depende de:** T14.
+**Estimación:** 0,25 jornada.
+
+**Objetivo:** sustituir «Cargando pedido…» por `detalle` conservando el enlace «Volver al tablero» y
+el refresco silencioso.
+
+**Archivos:**
+- `frontend/src/app/features/tickets/ticket-detalle.component.ts`.
+- `frontend/src/app/features/tickets/ticket-detalle.component.html`.
+- `frontend/src/app/features/tickets/ticket-detalle.component.spec.ts`.
+
+**Pasos:**
+
+- [x] Escribir primero las aserciones en rojo: `app-esqueleto[data-variante="detalle"]` con «Cargando
+      pedido»; el enlace «Volver al tablero» sigue visible; el refresco silencioso no muestra el
+      esqueleto.
+- [x] Importar `EsqueletoComponent`.
+- [x] Sustituir **solo** el `<div>` de `@if (cargando())`; no tocar el enlace, los modales, el
+      historial ni la confirmación de entrega.
+- [x] Mantener el orden del contenido final (cabecera, bloques y acciones).
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/ticket-detalle.component.spec.ts"` en verde.
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** el detalle muestra el esqueleto de ficha, el enlace sigue visible y las pruebas de
+carga y refresco están en verde.
+
+**Evidencia:** DOM del esqueleto y del enlace, caso de refresco y salida de los `ng test`.
+
+---
+
+### T19 — Compras, lista y aviso de éxito
+
+**ACs:** AC-31; AC-32 (parcial).
+**Depende de:** T14.
+**Estimación:** 0,25 jornada.
+
+**Objetivo:** sustituir «Cargando órdenes de compra...» por `tabla` de ocho columnas y demostrar que
+el aviso de éxito conserva su propia región.
+
+**Archivos:**
+- `frontend/src/app/features/compras/lista-ordenes/lista-ordenes.component.ts`.
+- `frontend/src/app/features/compras/lista-ordenes/lista-ordenes.component.html`.
+- `frontend/src/app/features/compras/lista-ordenes/lista-ordenes.component.spec.ts`.
+
+**Pasos:**
+
+- [x] Escribir primero las aserciones en rojo: `app-esqueleto[data-variante="tabla"]` con ocho
+      columnas y «Cargando órdenes de compra»; con `?exito=creada` en vuelo, dos regiones distintas
+      (aviso de éxito y esqueleto) y sus textos.
+- [x] Importar `EsqueletoComponent`.
+- [x] Sustituir **solo** el `<p>` de `@if (cargando())`; no tocar la cabecera, los filtros, el aviso de
+      éxito ni los modales.
+- [x] Confirmar que el aviso de éxito conserva `role="status"` y `aria-live="polite"`.
+
+**Pruebas:**
+
+- `npx ng test --watch=false --browsers=ChromeHeadless --include="**/lista-ordenes.component.spec.ts"` en verde.
+- `npx ng test --watch=false --browsers=ChromeHeadless` completa en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** la lista muestra el esqueleto de ocho columnas, el aviso de éxito convive con su
+propia región y las pruebas de carga y aviso están en verde.
+
+**Evidencia:** DOM de la lista y del aviso, y salida de los `ng test`.
+
+---
+
+### T20 — Índices, suite, tipos, build y contrato intacto
+
+**ACs:** AC-33, AC-34, AC-35, AC-36, AC-39 (índices).
+**Depende de:** T15–T19.
+**Estimación:** 0,5 jornada.
+
+**Objetivo:** corregir los índices de pruebas, ejecutar la suite completa, `tsc` y el build, y
+confirmar que no hay cambios fuera de `frontend/`.
+
+**Archivos:**
+- `frontend/src/testing/funcional/README.md`.
+- `frontend/src/testing/README.md`.
+- Revisión de `frontend/src/app/**/*.spec.ts`.
+
+**Pasos:**
+
+- [x] Contar los specs reales: **53 → 54** con `esqueleto.component.spec.ts`.
+- [x] Actualizar `funcional/README.md` a **54** archivos y añadir las cuatro filas:
+      `icono.tipos.spec.ts` en Unitarios; `icono.component.spec.ts`,
+      `marca.component.spec.ts` y `esqueleto.component.spec.ts` en Sistema/E2E.
+- [x] Actualizar `src/testing/README.md` de **42** a **54**.
+- [x] Ejecutar `npx ng test --watch=false --browsers=ChromeHeadless` y registrar el conteo final
+      (línea base 906; el índice aún declara 864).
+- [x] Ejecutar `npx tsc -p tsconfig.spec.json --noEmit`.
+- [x] Ejecutar `npx ng build`, leer `Initial Total` (< 400 kB) y registrar el hash.
+- [x] `git diff --stat`: solo `frontend/` y documentos; `backend/`, `database/`, `package.json` y
+      `package-lock.json` sin cambios.
+- [x] Confirmar `/openapi.json` con **79** operaciones.
+
+**Pruebas:**
+
+- Suite completa en verde; `tsc` en verde; build limpio.
+- Casos de refresco silencioso de dashboard, tickets y detalle en verde (AC-33).
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** ambos índices dicen 54, la suite y `tsc` están en verde, el build queda por debajo
+de 400 kB y no hay cambios de contrato.
+
+**Evidencia:** conteo de specs, diff de los índices, salida de `ng test`/`tsc`/`ng build`, tabla de
+bundles e `git diff --stat`.
+
+---
+
+### T21 — Cierre 4200/8080, memoria y roadmap
+
+**ACs:** AC-37, AC-38, AC-39 (cierre).
+**Depende de:** T20.
+**Estimación:** 0,5 jornada.
+
+**Objetivo:** recorrer la enmienda en los dos puertos, registrar la evidencia y cerrar la
+documentación sin alterar el orden de 015/016/030.
+
+**Archivos:**
+- `docs/spec/features/029-marca-e-iconografia/spec.md` (marcas de AC-22…AC-39 y evidencia).
+- `docs/spec/features/029-marca-e-iconografia/tasks.md`.
+- `docs/spec/roadmap.md`.
+- `MEMORY.md`.
+
+**Pasos:**
+
+- [x] Recorrido en **4200** con la matriz de §13.9.4: dashboard, inventario, tickets y detalle con
+      Administrador, Bodeguero y Solicitante; `/compras` solo con Administrador; el Superadmin no
+      recorre ninguna. A 1366, 1024 y 320 px, con Slow 3G y `prefers-reduced-motion: reduce`; sin
+      foco dentro del esqueleto y consola limpia. **Confirmado por el usuario (02/Dic/2026):** cinco
+      esqueletos capturados, 0 enfocables y `animationName: none` con movimiento reducido.
+- [x] Reconstruir **8080**: `docker compose -f docker-compose.yml build frontend` y
+      `up -d --force-recreate frontend`; confirmar el hash del bundle y el ID de la imagen; humo
+      autenticado. **Confirmado (02/Dic/2026):** imagen `144e591a3727`, bundle
+      `main-CZNKOMAE.js`; humo como Administrador con las cinco vistas mostrando su esqueleto
+      (dashboard con dos bloques, inventario, tickets, detalle y compras).
+- [x] Marcar en `spec.md` AC-22…AC-39 con su evidencia (spec, comando o recorrido); no cambiar el
+      texto ni la numeración. AC-37/AC-38 cerrados con el recorrido del usuario.
+- [x] Marcar en `tasks.md` las casillas de T14–T21. T14–T20 ya estaban marcadas; T21 se cierra con
+      este recorrido.
+- [x] Actualizar `MEMORY.md` (estado, conteo de suite, build y hallazgos) y la fila de la 029 en
+      `roadmap.md`; no cambiar el orden de 015/016/030.
+- [x] Hacer el grep de coherencia en `AGENTS.md`, `MEMORY.md` y `.agents/skills/`; no debe quedar
+      ninguna referencia a una feature de esqueletos separada.
+- [x] Confirmar que `pytest` **no** se ejecutó.
+
+**Pruebas:**
+
+- Recorrido 4200 y humo 8080.
+- `npx ng test --watch=false --browsers=ChromeHeadless` en verde.
+- `pytest` **no se ejecuta**.
+
+**Hecho cuando:** la enmienda se ve en 4200 y 8080, los AC-22…AC-39 tienen evidencia, las casillas
+T14–T21 están marcadas y `MEMORY.md`/`roadmap.md` quedan sincronizados.
+
+**Evidencia:** conteo final de `ng test`, hash del build, ID de imagen del 8080, confirmación del
+recorrido y diff de los documentos.
+
+---
+
+## Dependencias de la enmienda
+
+```text
+T14 ─→ T15, T16, T17, T18, T19 ─→ T20 ─→ T21
+```
+
+- T14 es la base; T15–T19 son independientes entre sí.
+- T20 no se adelanta: mide el conjunto y corrige los índices.
+- T21 cierra; no se ejecuta antes de T20.
 - `pytest` no aplica en ninguna tarea.

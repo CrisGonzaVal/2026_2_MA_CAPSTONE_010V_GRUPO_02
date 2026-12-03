@@ -1,6 +1,7 @@
 # Feature 029: Marca e iconografía de CompuStock ERP
 
-**Estado:** aprobada (30/Nov/2026); enmienda de librería (30/Nov/2026); enmienda de cierre (30/Nov/2026)
+**Estado:** aprobada (30/Nov/2026); enmienda de librería (30/Nov/2026); enmienda de cierre (30/Nov/2026); **enmienda de estados de carga (02/Dic/2026)**
+**ACs:** **39** — AC-1…AC-21 originales + AC-22…AC-39 de la enmienda de estados de carga
 **Release:** 2.0 — Sprint 7 (incremento visual transversal; no altera el orden de 015/016)
 **Tipo:** Identidad de marca + biblioteca de iconos + limpieza del shell; sin cambios de API, modelo de datos ni permisos
 **Sucede a:** Feature 028 (cerrada el 28/Nov/2026); la 016 está cerrada (30/Nov/2026) y no se reabre
@@ -11,6 +12,17 @@
 > campana) y se **restaura el favicon con fondo blanco redondeado** (`rect rx=14`), revirtiendo la
 > composición transparente que llegó a estar en el árbol. No se añaden AC nuevos: se ajustan
 > AC-2/AC-3/AC-4 y se revalida la suite, `tsc` y el build sobre el árbol actual.
+
+> **Enmienda de estados de carga (02/Dic/2026).** La 029 incorpora los **esqueletos de carga** de
+> cinco vistas (dashboard, catálogo de inventario, tablero de pedidos, detalle de pedido y lista de
+> órdenes de compra) y el componente compartido `app-esqueleto` con seis variantes. Añade
+> **AC-22…AC-39** y **D-15…D-25**, y deja una segunda pasada de once vistas declarada y fuera de
+> esta entrega. No reabre la 029: no cambia marca, iconografía, paleta, shell, API, modelo de datos,
+> permisos ni dependencias. La relación con la 015 y la 030 se conserva: no altera su orden ni el
+> contrato de despliegue.
+>
+> **Estado (02/Dic/2026):** **029 cerrada** (AC-1…AC-39, T1–T21) con la validación y el recorrido
+> autenticado del usuario; la enmienda EC se cerró el mismo día y no se reabre.
 
 > **Enmienda de librería (30/Nov/2026).** Se descarta `@lucide/angular@1.84.0` (la última
 > publicada): su plantilla usa `@for (...; track child[1]['key'] ?? $index)` y el compilador de
@@ -129,9 +141,9 @@ Al cierre:
   `favicon.svg` y `favicon.ico` derivados del isotipo.
 - **Login institucional:** logo completo a color centrado y `<h1 class="sr-only">CompuStock ERP</h1>`.
 - **Login de control:** logo completo azul centrado y `<h1>Portal de control</h1>` conservado.
-- **Sidebar:** badge blanco redondeado con el isotipo a color; al expandir, wordmark negativo;
-  colapsado, solo el badge. El encabezado del sidebar ajusta padding/ancho para que el badge y el
-  botón de alternancia quepan en `w-20`.
+- **Sidebar:** isotipo directo sobre `slate-950` (sin contenedor blanco) y, al expandir, wordmark
+  negativo; colapsado, solo el isotipo. El encabezado del sidebar ajusta padding/ancho para que el
+  contenedor del isotipo y el botón de alternancia quepan en `w-20` (ajuste del 02/Dic/2026).
 - **Sustitución de todos los emojis de UI y de los glifos tipográficos usados como icono**
   (`&times;` en `tickets` y `ticket-detalle`, `&larr;` en `ticket-detalle` y `producto-detalle`)
   por claves semánticas en: shell, dashboard, tablero, detalle del pedido, detalle del producto,
@@ -153,9 +165,9 @@ Al cierre:
   **código** fuera de `frontend/`; solo se actualiza la documentación de cierre indicada
   (`stack.md`, `AGENTS.md`, `MEMORY.md`, `roadmap.md`).
 - **Rediseño del layout, la navegación o las rutas.** No hay cambios de layout general; solo el
-  encabezado del sidebar ajusta padding/ancho para que el badge y el botón de alternancia quepan
-  en `w-20`. No se agregan, quitan ni reordenan ítems del menú; no cambian los `title` de ruta de
-  Angular (solo el `<title>` base de `index.html`).
+  encabezado del sidebar ajusta padding/ancho para que el contenedor del isotipo y el botón de
+  alternancia quepan en `w-20`. No se agregan, quitan ni reordenan ítems del menú; no cambian los
+  `title` de ruta de Angular (solo el `<title>` base de `index.html`).
 - **Nuevas vistas, modales, animaciones, modo oscuro o temas.** No se introduce un sistema de
   theming.
 - **Diseño de un logo nuevo o conversión del wordmark a curvas.** Los SVG se usan tal como están;
@@ -324,24 +336,25 @@ muertos y un `docs/imagenes/` que no es un directorio de assets de la SPA.
 favicon y para una ruta que debe ser estable); copiar los doce archivos (peso y confusión);
 favicon transparente (se pierde sobre pestañas oscuras, ver R-2).
 
-### D-6 — Sidebar: badge blanco con el isotipo y wordmark negativo al expandir
+### D-6 — Sidebar: isotipo directo sobre el fondo y wordmark negativo al expandir
 
-- **Expandido (`w-64`):** badge blanco redondeado con el isotipo a color + `logotipo-negativo` a
-  su lado. Una sola unidad expone el nombre accesible «CompuStock ERP»; el resto es decorativo.
-- **Colapsado (`w-20`):** solo el badge; el isotipo conserva el nombre accesible.
-- Tamaños: badge de `h-9` (36 px) con el isotipo dentro; wordmark de `h-6` (24 px).
-- El encabezado del sidebar se ajusta para que badge y botón de alternancia quepan en `w-20` sin
-  recorte, solapamiento ni scroll horizontal; el botón de alternancia nunca se oculta.
+- **Expandido (`w-64`):** contenedor transparente de `h-9 w-9` con el isotipo a color directamente
+  sobre el fondo `slate-950` (sin `bg-white`, `shadow` ni `p-1`) + `logotipo-negativo` a su lado.
+  Una sola unidad expone el nombre accesible «CompuStock ERP»; el resto es decorativo.
+- **Colapsado (`w-20`):** solo el isotipo; conserva el nombre accesible. El contenedor de 36 px se
+  mantiene para alinear con el wordmark y el botón de alternancia.
+- Tamaños: contenedor de `h-9` (36 px); wordmark de `h-6` (24 px).
+- El encabezado del sidebar se ajusta para que el contenedor y el botón de alternancia quepan en
+  `w-20` sin recorte, solapamiento ni scroll horizontal; el botón de alternancia nunca se oculta.
 
-**Por qué:** el sidebar es `bg-slate-900`; el isotipo a color necesita un fondo claro para
-conservar contraste y el wordmark negativo está diseñado para fondo oscuro. El lockup completo
-(460×300) es vertical y no cabe en una barra de 64 px de alto; el wordmark horizontal negativo es
-la pieza correcta. A `h-6`, el wordmark mide ~145 px y entra en el ancho útil de `w-64` junto al
-badge y al botón.
+**Por qué:** el usuario validó el isotipo directo sobre `slate-950` (02/Dic/2026); el contenedor
+blanco se retiró y el contraste se comprobó visualmente en 4200/8080. El wordmark negativo está
+diseñado para fondo oscuro. A `h-6`, el wordmark mide ~145 px y entra en el ancho útil de `w-64`
+junto al isotipo y al botón.
 
-**Alternativas descartadas:** isotipo a color directamente sobre el slate (contraste insuficiente);
-logo completo en la barra (vertical y desproporcionado); texto «CompuStock» junto al isotipo (no es
-la marca oficial y no resuelve el rediseño).
+**Alternativas descartadas:** contenedor blanco (`bg-white`/`shadow`/`p-1`) —descartado por el
+usuario en el ajuste del 02/Dic/2026—; logo completo en la barra (vertical y desproporcionado);
+texto «CompuStock» junto al isotipo (no es la marca oficial y no resuelve el rediseño).
 
 ### D-7 — Logins: logo completo y un `h1` que conserva la semántica
 
@@ -353,8 +366,9 @@ la marca oficial y no resuelve el rediseño).
   `alt="CompuStock ERP"`.
 - **Apariencia de Clerk:** ambos logins pasan `APARIENCIA_INICIO_SESION` (exportada por
   `core/services/auth.service.ts`) a `montarInicioSesion(nodo, { appearance })`, con
-  `variables.colorPrimary = '#1a5296'` y `elements.rootBox/cardBox = 'w-full'`; la tarjeta ocupa el
-  ancho y el primario coincide con la marca.
+  `variables.colorPrimary = '#1a85b3'` (azul intermedio del logo; ver §13.14), `elements.logoBox`
+  oculto y `elements.rootBox/cardBox = 'w-full'`; la tarjeta ocupa el ancho y el botón primario usa
+  ese azul.
 - En ambos se conservan el contenedor de Clerk y el subtítulo.
 
 **Por qué:** el lockup completo es la pieza de marca para una pantalla de entrada; la variante azul
@@ -414,7 +428,7 @@ Todos los iconos de esta feature son **decorativos**: acompañan un texto visibl
 `aria-label`, no son la única fuente de información. El wrapper mantiene `aria-hidden="true"` y no
 ofrece una etiqueta propia. La marca expone **un solo nombre accesible** por unidad: el `h1` en el
 login institucional y el `alt` del logo en el de control. En el sidebar, expandido, el
-`logotipo-negativo` lleva `alt="CompuStock ERP"` (`[alt]="titulo"`) y el isotipo del badge
+`logotipo-negativo` lleva `alt="CompuStock ERP"` (`[alt]="titulo"`) y el isotipo del contenedor
 `alt=""`; colapsado, el isotipo lleva `alt="CompuStock ERP"` (`[alt]="titulo"`). Nunca dos
 imágenes con el mismo `alt` en el mismo bloque ni dos nombres accesibles simultáneos.
 
@@ -430,9 +444,9 @@ producto en el sidebar colapsado).
 
 La feature es **exclusivamente de frontend visual**. No toca `backend/`, `database/`, la matriz de
 permisos, los contratos, las rutas, los guards ni la navegación. Sin cambios de layout general:
-solo el encabezado del sidebar ajusta padding/ancho para que el badge y el botón de alternancia
-quepan en `w-20`. No agrega, quita ni reordena ítems del menú; solo cambia el glifo que los
-acompaña.
+solo el encabezado del sidebar ajusta padding/ancho para que el contenedor del isotipo y el botón
+de alternancia quepan en `w-20`. No agrega, quita ni reordena ítems del menú; solo cambia el glifo
+que los acompaña.
 
 **Por qué:** es un incremento transversal de identidad, no una feature de negocio; mantenerlo
 acotado reduce el riesgo antes del Hito 2 y evita reabrir contratos ya cerrados.
@@ -471,8 +485,9 @@ implementación concreta.
 La identidad visual usa una paleta cerrada: **primario `#1a5296`** y **superficie `#f7faff`**. El
 primario se aplica a botones, pestañas, focus rings, enlaces y tintes de estado; la superficie, a
 fondos de vistas y logins. Las superficies afectadas son dashboard, inventario, tickets, compras,
-administración, control y shell. La apariencia de Clerk de D-7 usa el mismo primario
-(`colorPrimary: '#1a5296'`).
+administración, control y shell. La apariencia de Clerk de D-7 es la excepción acotada: usa el azul
+intermedio del logo (`colorPrimary: '#1a85b3'`) y oculta `logoBox` (ver §13.14); el primario general
+no cambia.
 
 El pulido ya está presente en el árbol posterior a T13; esta decisión lo incorpora a la spec como
 requisito. No cambia la estructura, la navegación, los permisos ni el layout general.
@@ -492,30 +507,37 @@ etc.) para trazabilidad.
 
 ### Bloque A — Marca
 
-- [ ] **AC-1 (A1)** DADO un usuario autenticado con el sidebar expandido (`w-64`), CUANDO se
-      renderiza el encabezado del sidebar, ENTONCES se ve un badge blanco redondeado con el
-      isotipo a color y, a su lado, el wordmark `logotipo-negativo`; CUANDO el sidebar se colapsa
-      (`w-20`), ENTONCES se ve solo el badge, sin wordmark. En ambos estados el badge y el botón de
-      alternancia caben dentro del ancho del aside sin recorte, solapamiento ni scroll horizontal
-      (`scrollWidth <= clientWidth`), y la unidad de marca expone un único nombre accesible
-      «CompuStock ERP», que es el valor de `AppComponent.titulo` (wordmark en expandido, isotipo
-      en colapsado).
+- [x] **AC-1 (A1)** DADO un usuario autenticado con el sidebar expandido (`w-64`), CUANDO se
+      renderiza el encabezado del sidebar, ENTONCES se ve el isotipo a color directamente sobre el
+      fondo `slate-950`, dentro de un contenedor transparente `h-9 w-9` sin `bg-white`, `shadow` ni
+      `p-1` (ajuste del 02/Dic/2026, §13.15), y, a su lado, el wordmark `logotipo-negativo`; CUANDO
+      el sidebar se colapsa (`w-20`), ENTONCES se ve solo el isotipo, sin wordmark. En ambos estados
+      el contenedor del isotipo y el botón de alternancia caben dentro del ancho del aside sin
+      recorte, solapamiento ni scroll horizontal (`scrollWidth <= clientWidth`), y la unidad de
+      marca expone un único nombre accesible «CompuStock ERP», que es el valor de
+      `AppComponent.titulo` (wordmark en expandido, isotipo en colapsado).
   - **Verificación prevista:** spec de `AppComponent` con los dos estados y con
     `expect(component.titulo).toEqual('CompuStock ERP')`; inspección de
     `scrollWidth`/`clientWidth` del `<aside>`; recorrido visual a 1366 y 1024 px.
+  - **Evidencia (02/Dic/2026):** `app.component.spec.ts` cubre isotipo en ambos estados, wordmark
+    solo expandido, contenedor sin `bg-white`/`shadow`/`p-1` (ajuste §13.15), `titulo` y nombre
+    accesible; recorrido 4200/8080 validado por el usuario a 1366 y 1024 px.
 
-- [ ] **AC-2 (A2)** DADO el login institucional, CUANDO se abre `/login`, ENTONCES se muestra
+- [x] **AC-2 (A2)** DADO el login institucional, CUANDO se abre `/login`, ENTONCES se muestra
       `logo-completo` a color, centrado y con host `h-28`, sin el emoji; el `<h1>` es `sr-only` y
       su texto es exactamente «CompuStock ERP»; el logo es decorativo (`alt=""`) porque el `h1`
       ya nombra el producto; el contenedor de Clerk y el subtítulo «Inicia sesión para continuar»
-      se conservan; Clerk recibe `APARIENCIA_INICIO_SESION` (`colorPrimary: '#1a5296'`,
-      `rootBox/cardBox: 'w-full'`).
+      se conservan; Clerk recibe `APARIENCIA_INICIO_SESION` (`colorPrimary: '#1a85b3'`,
+      `rootBox/cardBox: 'w-full'` y `logoBox` oculto; ver §13.14).
   - **Verificación prevista:** DOM del `LoginComponent`; `login.component.spec.ts` **debe afirmar**
     `app-marca[data-variante="logo-completo"]`, el `h1` sr-only «CompuStock ERP» y la apariencia de
-    Clerk (`colorPrimary` y `rootBox/cardBox`); la prueba existente sigue pasando
+    Clerk (`colorPrimary`, `rootBox/cardBox` y `logoBox` oculto); la prueba existente sigue pasando
     (`toContain('CompuStock')`); recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `login.component.spec.ts` afirma `logo-completo`, `h1` sr-only,
+    `colorPrimary '#1a85b3'`, `rootBox/cardBox w-full` y `logoBox` oculto; `/login` validado en
+    4200 y 8080.
 
-- [ ] **AC-3 (A3)** DADO el login de control, CUANDO se abre `/control`, ENTONCES se muestra
+- [x] **AC-3 (A3)** DADO el login de control, CUANDO se abre `/control`, ENTONCES se muestra
       `logo-completo-azul` centrado y con host `h-28`, sin el emoji; el `<h1>` visible sigue siendo
       «Portal de control»; el logo expone `alt="CompuStock ERP"` (el `h1` nombra el portal, no el
       producto); el contenedor de Clerk y el subtítulo se conservan; Clerk recibe la misma
@@ -523,8 +545,10 @@ etc.) para trazabilidad.
   - **Verificación prevista:** DOM del `ControlLoginComponent`; `control-login.component.spec.ts`
     **debe afirmar** `app-marca[data-variante="logo-completo-azul"]`, el `h1` «Portal de control» y
     la apariencia de Clerk; recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `control-login.component.spec.ts` afirma `logo-completo-azul`, el
+    `h1`, `logoBox` oculto y `colorPrimary '#1a85b3'`; `/control` validado en 4200 y 8080.
 
-- [ ] **AC-4 (A4)** DADO el archivo `index.html` y una pestaña abierta en la aplicación, CUANDO se
+- [x] **AC-4 (A4)** DADO el archivo `index.html` y una pestaña abierta en la aplicación, CUANDO se
       inspecciona el documento, ENTONCES `index.html` declara `lang="es"`, contiene
       `<title>CompuStock ERP</title>` y `<meta name="theme-color" content="#1a5296">`; la pestaña
       muestra el isotipo sobre **fondo blanco redondeado (`rect rx=14`)** en tema claro y oscuro (la
@@ -533,8 +557,11 @@ etc.) para trazabilidad.
   - **Verificación prevista:** lectura de `index.html` (no de los `title` de ruta); pestaña en Edge
     con tema claro y oscuro; pestañas de red sin 404; `dist/` contiene ambos favicons; tamaños de
     referencia 3.686 B (SVG) y 5.077 B (ICO), o el equivalente con el mismo fondo blanco.
+  - **Evidencia (02/Dic/2026):** `index.html` con `lang="es"`, título y `theme-color`; `favicon.svg`
+    (3.686 B) y `favicon.ico` (6.279 B) servidos sin 404 y con fondo blanco; pestaña validada por el
+    usuario en tema claro y oscuro.
 
-- [ ] **AC-5 (A5)** El sidebar y los dos logins pintan la marca con `<app-marca>`; las únicas
+- [x] **AC-5 (A5)** El sidebar y los dos logins pintan la marca con `<app-marca>`; las únicas
       rutas de marca de las vistas viven en `MARCAS` (`marca.ts`) y las únicas rutas literales de
       favicon viven en `index.html`. No hay `<img>` de marca en las plantillas de las vistas y
       features: el único `<img>` de marca es el interno de `app-marca`; en
@@ -542,10 +569,13 @@ etc.) para trazabilidad.
   - **Verificación prevista:** grep de `<img>` de marca **fuera** del wrapper (`app-marca`), y de
     `public/marca`, `isotipo.svg`, `logo-completo` y `logotipo-negativo` fuera de `marca.ts` e
     `index.html`; listado del directorio.
+  - **Evidencia (02/Dic/2026):** grep sin `<img>` de marca fuera de `app-marca` y sin rutas
+    literales fuera de `marca.ts`/`index.html` en vistas; `public/marca/` contiene los cuatro
+    assets usados.
 
 ### Bloque B — Iconografía
 
-- [ ] **AC-6 (B1)** Existe un único catálogo semántico `ICONOS` con todas las claves que usa la
+- [x] **AC-6 (B1)** Existe un único catálogo semántico `ICONOS` con todas las claves que usa la
       aplicación; `NombreIcono` se deriva de sus claves y cada valor es una definición de icono de
       `@ng-icons/lucide` (`as const satisfies Record<string, IconDefinition>`, donde
       `IconDefinition` es el tipo de definición que exporte `@ng-icons/core`). No hay un segundo
@@ -553,37 +583,48 @@ etc.) para trazabilidad.
   - **Verificación prevista:** lectura de `iconos.ts`; grep de `@ng-icons/core` y
     `@ng-icons/lucide` (solo `iconos.ts`); grep de `provideLucideIcons` (sin resultados); spec del
     wrapper.
+  - **Evidencia (02/Dic/2026):** `iconos.ts` es el único importador de `@ng-icons` (33 claves,
+    `as const satisfies`), `NombreIcono` se deriva del catálogo y no hay `provideLucideIcons`.
 
-- [ ] **AC-7 (B2)** `<app-icono>` acepta `nombre` (`NombreIcono`), `tamano` (número, 20 por
+- [x] **AC-7 (B2)** `<app-icono>` acepta `nombre` (`NombreIcono`), `tamano` (número, 20 por
       defecto) y `grosor` (número, 2 por defecto); renderiza un `<ng-icon>` con `name`, `size`
       (`'<n>px'`) y `strokeWidth`; declara `NgIcon` en `imports` y `provideIcons(ICONOS)` en
       `providers`; el host es `inline-flex shrink-0`, el color se hereda de `currentColor` y tanto
       el host como el icono quedan `aria-hidden="true"`. No importa `@ng-icons` fuera del catálogo.
   - **Verificación prevista:** `icono.component.spec.ts`: clave válida, tamaño por defecto y
     explícito, grosor, `aria-hidden`, host, `data-icono` y `ng-icon`.
+  - **Evidencia (02/Dic/2026):** `icono.component.spec.ts` en verde: `name`, `size` `'20px'`/`'28px'`,
+    `strokeWidth`, `aria-hidden` en host e icono, `data-icono` y host `inline-flex shrink-0`.
 
-- [ ] **AC-8 (B3)** Ninguna feature importa `@ng-icons/core` ni `@ng-icons/lucide`, ningún
+- [x] **AC-8 (B3)** Ninguna feature importa `@ng-icons/core` ni `@ng-icons/lucide`, ningún
       componente fuera de `shared/config/iconos.ts` importa definiciones sueltas y ninguna
       plantilla escribe rutas de `public/marca/`. Las features consumen `app-icono` y `app-marca`;
       no hay `provideLucideIcons` ni un registro global de iconos.
   - **Verificación prevista:** grep de `@ng-icons` (solo `iconos.ts`); grep de `provideLucideIcons`
     (sin resultados); grep de rutas de marca (solo `marca.ts` e `index.html`); revisión de imports
     en `features/`.
+  - **Evidencia (02/Dic/2026):** grep de `@ng-icons` solo en `iconos.ts`; sin
+    `provideLucideIcons`; rutas de marca solo en `marca.ts`/`index.html`; las features consumen
+    `app-icono`/`app-marca`.
 
-- [ ] **AC-9 (B4)** SI se usa un `nombre` que no pertenece a `NombreIcono`, ENTONCES la compilación
+- [x] **AC-9 (B4)** SI se usa un `nombre` que no pertenece a `NombreIcono`, ENTONCES la compilación
       falla; no se admite `string` ni un icono por defecto silencioso. La comprobación negativa
       queda acreditada sin dejar código inválido en la suite.
   - **Verificación prevista:** sonda de compilación negativa en el plan (fixture temporal o
     `// @ts-expect-error` que falla si el tipo se relaja); `ng build` y `ng test`.
+  - **Evidencia (02/Dic/2026):** `icono.tipos.spec.ts` mantiene la sonda negativa y
+    `npx tsc -p tsconfig.spec.json --noEmit` pasa; `ng build` falla si la unión se relaja.
 
-- [ ] **AC-10 (B5)** Todos los iconos de la UI son decorativos: el host de `app-icono` y el
+- [x] **AC-10 (B5)** Todos los iconos de la UI son decorativos: el host de `app-icono` y el
       `<ng-icon>` renderizado llevan `aria-hidden="true"` (la librería v31 lo pone por defecto y
       el wrapper lo refuerza) y el nombre accesible de cada control sigue en su texto visible o en
       su `aria-label`. Ningún icono introduce texto para el lector de pantalla.
   - **Verificación prevista:** DOM de las vistas tocadas; specs de wrapper y de los componentes;
     revisión de `aria-label` existentes.
+  - **Evidencia (02/Dic/2026):** `icono.component.spec.ts` afirma `aria-hidden` en host e icono; los
+    controles conservan texto visible o `aria-label` y ningún icono aporta texto accesible.
 
-- [ ] **AC-11 (B6)** La escala es coherente: 20 px en navegación, menú, campana, filas de
+- [x] **AC-11 (B6)** La escala es coherente: 20 px en navegación, menú, campana, filas de
       notificación, cierre de sesión y cierre de los modales de pedido; 16 px en iconos inline de
       insignias, avisos, botones secundarios, cierre del panel de notificaciones y volver; 28 px en
       los KPI del dashboard y en el glifo de acceso denegado; grosor 2. No quedan
@@ -594,13 +635,18 @@ etc.) para trazabilidad.
     del dashboard, tablero, detalle, campana, acceso denegado y producto-detalle; la paleta
     `#1a5296`/`#f7faff` y la apariencia de Clerk se revisan en 4200/8080; grep de emojis y de
     `&times;`/`&larr;`.
+  - **Evidencia (02/Dic/2026):** `dashboard.component.spec.ts` y
+    `acceso-denegado.component.spec.ts` afirman `data-icono`; escala 16/20/28 y trazo 2 en los
+    wrappers; recorrido 4200/8080 validado sin emojis ni glifos tipográficos visibles.
 
-- [ ] **AC-12 (B7)** Existen specs nuevos de ambos wrappers: `icono.component.spec.ts` (`ng-icon`,
+- [x] **AC-12 (B7)** Existen specs nuevos de ambos wrappers: `icono.component.spec.ts` (`ng-icon`,
       clave válida, `size` `'20px'`/`'28px'`, `strokeWidth`, `aria-hidden`, host y `data-icono`) y
       `marca.component.spec.ts` (variante, ruta, `alt`, clases del `img`, host y `data-variante`).
   - **Verificación prevista:** `ng test` con ambos archivos; revisión de las aserciones.
+  - **Evidencia (02/Dic/2026):** `icono.component.spec.ts`, `icono.tipos.spec.ts` y
+    `marca.component.spec.ts` en verde, con 54 specs bajo `frontend/src/app`.
 
-- [ ] **AC-13 (B8)** Las aserciones de emoji se sustituyen por aserciones de clave semántica:
+- [x] **AC-13 (B8)** Las aserciones de emoji se sustituyen por aserciones de clave semántica:
       `tickets.component.spec.ts` (4 casos de presentación —`aprobar`, `retirar`,
       `confirmar_entrega`, `esperar_stock`— con 6 líneas de aserción, incluida la de la franja) y
       `campana-notificaciones.component.spec.ts` (2 líneas: `🆕` y `🤝`). Ningún spec conserva un
@@ -609,62 +655,88 @@ etc.) para trazabilidad.
   - **Verificación prevista:** `ng test`; grep de emojis por rangos Unicode
     (`[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]`, con PCRE2) y de `&times;`/`&larr;` en `*.html`; las
     flechas `→`/`←` de textos y comentarios no cuentan; DOM con `app-icono[data-icono="…"]`.
+  - **Evidencia (02/Dic/2026):** specs de tickets y campana afirman `data-icono`; grep sin emojis de
+    UI ni `&times;`/`&larr;` en `*.html`; ningún spec conserva un emoji de UI.
 
 ### Bloque C — Limpieza del shell
 
-- [ ] **AC-14 (C1)** DADO el shell autenticado, ENTONCES el texto «SaaS Multi-tenant Activo» no
+- [x] **AC-14 (C1)** DADO el shell autenticado, ENTONCES el texto «SaaS Multi-tenant Activo» no
       existe en el DOM y no hay ningún elemento que lo reemplace como píldora estática.
   - **Verificación prevista:** aserción DOM en `app.component.spec.ts`; recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `app.component.spec.ts` («retira la píldora SaaS del DOM») en
+    verde; recorrido 4200/8080 confirmado por el usuario.
 
-- [ ] **AC-15 (C2)** DADO el shell autenticado con el sidebar expandido, ENTONCES el bloque de
+- [x] **AC-15 (C2)** DADO el shell autenticado con el sidebar expandido, ENTONCES el bloque de
       identidad muestra, en este orden, nombre completo, correo local y rol («Rol: …») como tercera
       línea; el rol **no** aparece en la cabecera. Con el sidebar colapsado, el bloque completo no
       se muestra. `rolLegible()` no cambia y no se agrega lógica de identidad.
   - **Verificación prevista:** aserción DOM con `data-testid` del bloque; comparación de índices de
     nombre, correo y rol; `expect(header.textContent).not.toContain('Rol:')`; spec de
     `AppComponent`.
+  - **Evidencia (02/Dic/2026):** `app.component.spec.ts` cubre orden nombre/correo/rol, ausencia de
+    «Rol:» en cabecera y bloque oculto con sidebar colapsado; recorrido 4200/8080 validado.
 
-- [ ] **AC-16 (C3)** Los badges «Institución:», «Sede:» y «Departamento:» siguen renderizándose
+- [x] **AC-16 (C3)** Los badges «Institución:», «Sede:» y «Departamento:» siguen renderizándose
       según el rol, el `<h1>` de la cabecera sigue siendo «Sistema de Gestión de Insumos» y la
       campana sigue siendo el **último hijo** de `header div.justify-end`; la prueba de la 016
       (`lastElementChild === 'APP-CAMPANA-NOTIFICACIONES'`) sigue pasando.
   - **Verificación prevista:** `app.component.spec.ts`; recorrido con los cuatro roles; revisión
     del DOM del header.
+  - **Evidencia (02/Dic/2026):** `app.component.spec.ts` conserva badges por rol, `<h1>` «Sistema de
+    Gestión de Insumos» y campana como `lastElementChild`; recorrido con los cuatro roles validado.
 
 ### Bloque D — Cierre
 
-- [ ] **AC-17 (D1)** La suite completa de frontend termina en verde con los specs nuevos y las
+- [x] **AC-17 (D1)** La suite completa de frontend termina en verde con los specs nuevos y las
       aserciones actualizadas: `ng test --watch=false --browsers=ChromeHeadless` (con
       `CHROME_BIN` apuntando a Edge en esta máquina), sin fallos ni specs omitidos por error.
   - **Verificación prevista:** salida completa de `ng test`; conteo de `SUCCESS` y `FAILED`.
+  - **Evidencia (02/Dic/2026):** `npx ng test --watch=false --browsers=ChromeHeadless` con Edge:
+    **951 SUCCESS / 0 failed** (54 specs). Los **17** casos por encima de los **934** del cierre EC
+    corresponden a la Feature 031 en curso; no son de la 029.
 
-- [ ] **AC-18 (D2)** `ng build` compila sin errores ni advertencias de presupuesto y el bundle
+- [x] **AC-18 (D2)** `ng build` compila sin errores ni advertencias de presupuesto y el bundle
       inicial queda **por debajo de 400 kB** (línea base 372,32 kB). Las únicas dependencias nuevas
       son `@ng-icons/core@31.4.0` (MIT) y `@ng-icons/lucide@31.4.0` (ISC); no se instala
       `lucide-angular` ni otra librería de iconos.
   - **Verificación prevista:** `ng build`; lectura de la tabla de bundles; `git diff` de
     `package.json` y `package-lock.json`; `npm ls @ng-icons/core @ng-icons/lucide`.
+  - **Evidencia (02/Dic/2026):** build de producción limpio, `Initial total` **391,87 kB** y bundle
+    **`main-4UARFUHH.js`** (34.615 B); solo `@ng-icons/core@31.4.0` y
+    `@ng-icons/lucide@31.4.0` como dependencias nuevas.
 
-- [ ] **AC-19 (D3)** El recorrido funcional en **4200** cubre: sidebar expandido y colapsado sin
+- [x] **AC-19 (D3)** El recorrido funcional en **4200** cubre: sidebar expandido y colapsado sin
       desborde, los dos logins, favicon y título, dashboard, tablero, detalle, campana y acceso
       denegado; no quedan emojis ni glifos usados como icono visibles y la consola no muestra
       errores.
   - **Verificación prevista:** recorrido manual del usuario con los cuatro roles; captura o
     confirmación; consola limpia.
+  - **Evidencia (02/Dic/2026):** recorrido del usuario en 4200 con los cuatro roles: sidebar
+    expandido/colapsado sin desborde, `/login` y `/control`, favicon y título, dashboard, tablero,
+    detalle, campana y acceso denegado; sin emojis ni glifos usados como icono y consola limpia.
 
-- [ ] **AC-20 (D4)** El **8080** refleja la feature tras reconstruir la imagen
+- [x] **AC-20 (D4)** El **8080** refleja la feature tras reconstruir la imagen
       (`docker compose -f docker-compose.yml build frontend` + `up -d --force-recreate frontend`):
       la marca, los iconos, el favicon y el título se sirven desde el build de producción y el
       flujo básico responde.
   - **Verificación prevista:** reconstrucción de la imagen; hash del bundle e id de la imagen en la
     evidencia; humo autenticado en 8080.
+  - **Evidencia (02/Dic/2026):** imagen **`ef048adb0a9a`**, bundle **`main-4UARFUHH.js`** (34.615 B,
+    SHA-256 `83d53d82e4496e0fe6263bc819deffd3d2eac0774fec1b934ff93de869e02e78`) e `Initial total`
+    **391,87 kB**; contenedor healthy. El chunk del login **`chunk-SQQCQMY7.js`** (SHA-256
+    `fc547727abe56deb25189946b47c9b7b7633fce1b4a2b01f594b19735e887f97`) contiene
+    `colorPrimary '#1a85b3'` y `logoBox` oculto; `/login`, `/control`, `/dashboard`, `/inventario`,
+    `/tickets`, `/tickets/1`, `/compras`, `favicon.svg` y `favicon.ico` responden **200**.
 
-- [ ] **AC-21 (D5)** `docs/spec/stack.md` y `AGENTS.md` §6 documentan la convención «iconos y
+- [x] **AC-21 (D5)** `docs/spec/stack.md` y `AGENTS.md` §6 documentan la convención «iconos y
       marca solo vía catálogo + wrapper» (`iconos.ts` único importador de `@ng-icons`, `marca.ts`
       única fuente de rutas, features solo con `app-icono`/`app-marca`). Al cerrar se actualizan
       `MEMORY.md` y `roadmap.md`; la 029 no reabre la 016 ni altera el orden de la 015.
   - **Verificación prevista:** grep de la convención en ambos documentos; revisión del diff de
     `MEMORY.md` y `roadmap.md` en el cierre.
+  - **Evidencia (02/Dic/2026):** `docs/spec/stack.md` §1.5 y `AGENTS.md` §6 documentan la
+    convención; `MEMORY.md` y `roadmap.md` actualizados con la 029 cerrada, sin reabrir la 016 ni
+    alterar el orden de la 015/030.
 
 ## 6. Contratos de UI
 
@@ -809,14 +881,14 @@ Contrato:
   `[alt]="alt()"`.
 - Tamaño por clases del host (`h-9`, `h-6`, `h-28`); nunca por `width`/`height` inline ni por
   estilos quemados.
-- No define sombras, fondos ni bordes: eso pertenece a la vista que lo contiene (el badge blanco
-  del sidebar es de la vista, no del wrapper).
+- No define sombras, fondos ni bordes: eso pertenece a la vista que lo contiene (el contenedor
+  transparente del sidebar es de la vista, no del wrapper).
 
 ### 6.4 Assets, favicon e `index.html`
 
 | Asset público | Composición | Uso |
 |---|---|---|
-| `marca/isotipo.svg` | Copia de `compustock_erp_icono.svg` | Badge del sidebar y favicon |
+| `marca/isotipo.svg` | Copia de `compustock_erp_icono.svg` | Isotipo del sidebar y favicon |
 | `marca/logotipo-negativo.svg` | Copia de `compustock_erp_nombre_negativo.svg` | Sidebar expandido |
 | `marca/logo-completo.svg` | Copia de `compustock_erp_logo_completo_svg.svg` | Login institucional |
 | `marca/logo-completo-azul.svg` | Copia de `compustock_erp_logo_completo_azul.svg` | Login de control |
@@ -904,7 +976,7 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
 
 | Superficie | Archivo(s) | Marca / iconos | Tamaño |
 |---|---|---|---|
-| Marca del sidebar | `app.component.html` | `isotipo`, `logotipo-negativo` | Badge `h-9`; wordmark `h-6` |
+| Marca del sidebar | `app.component.html` | `isotipo`, `logotipo-negativo` | Contenedor `h-9`; wordmark `h-6` |
 | Navegación del sidebar | `app.component.html` | `menu`, `panel`, `inventario`, `compras`, `ordenes`, `recepcion`, `pedidos`, `administracion`, `instituciones`, `salir` | 20 |
 | Cabecera | `app.component.html` | Sin píldora ni rol; campana intacta | — |
 | Login institucional | `features/auth/login.component.html` | `logo-completo` | `h-28` |
@@ -925,8 +997,8 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
 - **Bloque de identidad del sidebar:** dentro de `@if (sidebarAbierto())`, en orden:
   `nombreCompleto`, `correoLocal`, `Rol: {{ rolLegible() ?? '—' }}`. Lleva
   `data-testid="identidad-sidebar"` para la prueba DOM.
-- **Marca del sidebar:** `app-marca` con `isotipo` dentro del badge blanco y `app-marca` con
-  `logotipo-negativo` al expandir. Expandido: `logotipo-negativo` con `alt="CompuStock ERP"`
+- **Marca del sidebar:** `app-marca` con `isotipo` dentro del contenedor transparente y `app-marca`
+  con `logotipo-negativo` al expandir. Expandido: `logotipo-negativo` con `alt="CompuStock ERP"`
   (`[alt]="titulo"`) e isotipo con `alt=""`; colapsado: isotipo con `alt="CompuStock ERP"`.
   Nunca hay dos imágenes con el mismo `alt` en el mismo bloque.
 - **Toggle:** el botón con `aria-label="Mostrar u ocultar el menu lateral"` y `app-icono
@@ -959,9 +1031,9 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
 11. **Paleta de marca y apariencia de Clerk.** El primario es `#1a5296` y la superficie `#f7faff`;
     botones, pestañas, focus rings, dashboard, inventario, tickets, compras, administración, control
     y shell usan esa paleta. Los dos logins pasan `APARIENCIA_INICIO_SESION` a Clerk
-    (`colorPrimary: '#1a5296'`, `rootBox/cardBox: 'w-full'`). No se introducen colores nuevos para
-    esas superficies fuera de la paleta sin spec; los acentos puntuales ya existentes no se
-    generalizan.
+    (`colorPrimary: '#1a85b3'`, `rootBox/cardBox: 'w-full'` y `logoBox` oculto; ver §13.14). No se
+    introducen colores nuevos para esas superficies fuera de la paleta sin spec; los acentos
+    puntuales ya existentes no se generalizan.
 
 ## 8. Restricciones
 
@@ -969,8 +1041,8 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
   permisos, las capacidades ni la autenticación; fuera de `frontend/` solo se actualiza la
   documentación de cierre indicada (`stack.md`, `AGENTS.md`, `MEMORY.md`, `roadmap.md`).
 - **Sin cambios de layout general, rutas ni navegación.** Solo el encabezado del sidebar ajusta
-  padding/ancho para que el badge y el botón de alternancia quepan en `w-20`; el `<h1>` de la
-  cabecera y los badges se conservan; no se reescriben los `title` de ruta.
+  padding/ancho para que el contenedor del isotipo y el botón de alternancia quepan en `w-20`; el
+  `<h1>` de la cabecera y los badges se conservan; no se reescriben los `title` de ruta.
 - **Dos paquetes nuevos de la misma familia:** `@ng-icons/core@31.4.0` (MIT) y
   `@ng-icons/lucide@31.4.0` (ISC); no se instala `lucide-angular`, `@angular/material`, una fuente
   de iconos, un paquete de animaciones ni se mantiene la librería anterior en paralelo.
@@ -1001,9 +1073,9 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
 |---|---|---|---|
 | El wordmark SVG usa `<text>` y la fuente Inter no está instalada; el fallback cambia métricas y aspecto | Media | Medio | La cadena `'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif` cubre Windows/macOS/Linux; verificar a `h-6` y `h-28`; si el resultado es inaceptable, convertir a curvas queda como deuda explícita, no como cambio silencioso |
 | El favicon con esquinas transparentes pierde contraste en pestañas oscuras | Media | Medio | Se descarta la composición transparente: `rect` blanco `rx=14` + isotipo embebido; T2 restaura SVG/ICO y T13 verifica 16/32/48 en tema claro y oscuro |
-| La apariencia de Clerk no se aplica o rompe el ancho de la tarjeta | Media | Bajo | `APARIENCIA_INICIO_SESION` con `colorPrimary: '#1a5296'` y `rootBox/cardBox: 'w-full'` en los dos logins; T5 y el recorrido 4200/8080 lo verifican |
+| La apariencia de Clerk no se aplica o rompe el ancho de la tarjeta | Media | Bajo | `APARIENCIA_INICIO_SESION` con `colorPrimary: '#1a85b3'`, `logoBox` oculto y `rootBox/cardBox: 'w-full'` en los dos logins; T5 y el recorrido 4200/8080 lo verifican |
 | Deriva post-T13 no registrada o build de referencia caducado | Media | Medio | La revalidación se hace sobre el árbol actual (`main-MHRH5WL5.js`, Initial ≈390,6 kB); T13 re-mide suite, `tsc` y build |
-| El badge del sidebar no cabe en `w-20` y se recorta o pisa el botón de alternancia | Alta | Medio | Badge de tamaño fijo, wordmark oculto al colapsar y ajuste del padding del encabezado; prueba de `scrollWidth <= clientWidth` y revisión visual; el botón de alternancia nunca se oculta |
+| El contenedor del isotipo no cabe en `w-20` y se recorta o pisa el botón de alternancia | Alta | Medio | Contenedor de tamaño fijo, wordmark oculto al colapsar y ajuste del padding del encabezado; prueba de `scrollWidth <= clientWidth` y revisión visual; el botón de alternancia nunca se oculta |
 | Cambiar el `text-2xl` de los KPI por un icono de 28 px altera la altura o el alineado de las tarjetas | Media | Bajo | Mantener el contenedor `p-3` y una caja de icono fija; las cuatro tarjetas comparten grid y altura; revisión visual |
 | El cambio de `AppComponent.titulo` a «CompuStock ERP» (único cambio de TS) rompe la prueba existente | Alta | Bajo | Actualizar `app.component.spec.ts` en la misma tarea que el cambio; AC-1 y AC-17 |
 | Mover elementos de la cabecera rompe la prueba de la campana como último hijo | Media | Medio | Solo se retiran la píldora y el rol; la campana se deja como último hijo; AC-16 |
@@ -1054,7 +1126,8 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
    registro global (D-2/D-3).
 3. **Marca:** catálogo de cuatro variantes + wrapper, assets en `public/marca/` y favicon con fondo
    blanco redondeado (`rect rx=14`), sin composición transparente (D-4/D-5).
-4. **Sidebar:** badge blanco + wordmark negativo; colapsado solo badge (D-6).
+4. **Sidebar:** isotipo directo sobre `slate-950` (sin contenedor blanco) + wordmark negativo;
+   colapsado solo isotipo (D-6 y §13.15).
 5. **Logins:** `logo-completo` con `h1` sr-only, `logo-completo-azul` con «Portal de control» y
    `APARIENCIA_INICIO_SESION` en Clerk (D-7).
 6. **Shell:** sin píldora SaaS; rol como tercera línea del bloque de identidad del sidebar (D-8).
@@ -1074,7 +1147,7 @@ icono nuevo, se agrega aquí y a `ICONOS` con su justificación.
 | Archivo | Cambio |
 |---|---|
 | `app.component.spec.ts` | `titulo` → «CompuStock ERP» (literal de TS); nueva aserción de ausencia de la píldora, rol en `[data-testid="identidad-sidebar"]` y ausencia de «Rol:» en la cabecera; se conservan la cabecera, los badges y la campana como último hijo |
-| `login.component.spec.ts` | El `h1` sr-only «CompuStock ERP» sigue satisfaciendo `toContain('CompuStock')`; **debe afirmar** `app-marca[data-variante="logo-completo"]`, el `h1` y la apariencia de Clerk (`colorPrimary: '#1a5296'`, `rootBox/cardBox: 'w-full'`) |
+| `login.component.spec.ts` | El `h1` sr-only «CompuStock ERP» sigue satisfaciendo `toContain('CompuStock')`; **debe afirmar** `app-marca[data-variante="logo-completo"]`, el `h1` y la apariencia de Clerk (`colorPrimary: '#1a85b3'`, `rootBox/cardBox: 'w-full'` y `logoBox` oculto; ver §13.14) |
 | `control-login.component.spec.ts` | **Debe afirmar** `app-marca[data-variante="logo-completo-azul"]`, el `h1` «Portal de control» y la apariencia de Clerk |
 | `dashboard.component.spec.ts` | Las etiquetas KPI no cambian; **debe afirmar** al menos un `data-icono` de los KPI |
 | `tickets.component.spec.ts` | Se sustituyen las 6 líneas de emoji (⏳×2, 📦×2, ✅, ⏱) por claves semánticas y `app-icono[data-icono]`; `iconoAccion` deja de ser un glifo |
@@ -1110,11 +1183,891 @@ aserciones.
   `iconos.ts` y no escribir rutas de marca fuera de `marca.ts`.
 - `MEMORY.md` y `roadmap.md`: al cerrar, con la fila de la 029 y sin reabrir la 016.
 
+### 12.4 Enmienda de estados de carga (02/Dic/2026)
+
+| Archivo | Cambio |
+|---|---|
+| `shared/components/esqueleto/esqueleto.component.spec.ts` | **Nuevo.** Seis variantes, `filas`/`columnas`, hooks, región `role="status"`, etiqueta `sr-only`, formas `aria-hidden`, sin foco, `animate-pulse`/`motion-reduce` y sonda `@ts-expect-error`. |
+| `dashboard.component.spec.ts` | Esqueleto por bloques: `tarjetas` (KPI), `tabla` (alertas) y `lista` (actividad, solo con `actividadDisponible()`); caso con `actividadDisponible()` falso que afirma la ausencia de `lista`. |
+| `inventario.component.spec.ts` | Carga del catálogo con `tabla`; «Gestión» conserva su marcador y no recibe esqueleto. |
+| `tickets.component.spec.ts` | Carga del tablero con `kanban`; el modal conserva «Cargando catálogos…»; refresco silencioso sin esqueleto. |
+| `ticket-detalle.component.spec.ts` | Carga del detalle con `detalle`; refresco silencioso sin esqueleto. |
+| `lista-ordenes.component.spec.ts` | Carga de la lista con `tabla` de ocho columnas; aviso de éxito con su propia región. |
+| `frontend/src/testing/funcional/README.md` | 50 → **54** archivos: los tres specs de la 029 que faltaban (`icono.tipos.spec.ts` en Unitarios; `icono.component.spec.ts` y `marca.component.spec.ts` en Sistema/E2E) y `esqueleto.component.spec.ts` en Sistema/E2E. |
+| `frontend/src/testing/README.md` | 42 → **54**. |
+
+El detalle completo, las decisiones D-15…D-25 y los AC-22…AC-39 viven en §13. El conteo de casos
+se re-mide al cerrar: la spec parte de **906** `SUCCESS` y el índice aún declara **864**.
+
+## 13. Enmienda de estados de carga (02/Dic/2026)
+
+> **Alcance de la enmienda.** Esta sección añade a la 029 los **esqueletos de carga** de cinco
+> vistas y el componente compartido `app-esqueleto`; no reabre la marca, la iconografía, la paleta
+> ni el shell. Añade **AC-22…AC-39** y **D-15…D-25**. La segunda pasada de once vistas queda
+> declarada y fuera de esta entrega. No hay cambios de API, backend, modelo de datos, permisos ni
+> dependencias.
+
+### 13.1 Problema
+
+#### 13.1.1 «Cargando…» es el único estado de carga de las vistas
+
+Hoy la carga inicial de las cinco vistas principales se anuncia con una línea de texto centrada en
+una tarjeta blanca. La tabla siguiente es el inventario literal del árbol:
+
+| Vista (ruta) | Marcador actual | ARIA actual |
+|---|---|---|
+| Dashboard (`/dashboard`) | `Cargando dashboard...` | `role="status"` + `aria-live="polite"` |
+| Inventario, pestaña catálogo (`/inventario`) | `Cargando catálogo...` | sin rol |
+| Pedidos, tablero (`/tickets`) | `Cargando tablero…` | sin rol |
+| Detalle de pedido (`/tickets/:id`) | `Cargando pedido…` | sin rol |
+| Compras, lista (`/compras`) | `Cargando órdenes de compra...` | `role="status"` + `aria-live="polite"` |
+
+El problema no es el texto en sí, sino lo que el texto **no** hace:
+
+- **No informa de la forma del contenido.** Una línea no dice si va a llegar una tabla, un tablero de
+  tres columnas o una ficha con cabecera e historial. El usuario no sabe qué está esperando.
+- **No reserva espacio.** El marcador ocupa una línea; el contenido final ocupa una rejilla de KPI,
+  una tabla de alertas y una lista de actividad (dashboard), una tabla de seis u ocho columnas
+  (catálogo y compras), tres columnas de tarjetas (tablero) o una ficha completa (detalle). Al llegar
+  la respuesta, la página da un salto vertical y el foco visual se mueve.
+- **No es consistente entre vistas.** Dos de cinco anuncian con ARIA; tres no. El mismo estado del
+  sistema se comunica de cinco maneras distintas.
+- **No está factorizado.** Cada vista decide su padding, su borde y su tipografía. Mejorar el estado
+  de carga obliga a tocar cinco plantillas y, en la segunda pasada, once más.
+
+#### 13.1.2 Lo que ya existe y hace viable la solución
+
+- Las cinco vistas ya tienen un indicador booleano de carga (`cargando`, `cargandoTablero`) que se
+  enciende en la carga inicial, en el reintento manual y en las recargas bloqueantes de la propia
+  vista. Ejemplo real: en **compras** un cambio de filtro vuelve a pedir la lista y enciende
+  `cargando`; en **inventario** los filtros son locales y `cargando` solo se enciende en la carga y
+  tras una transición del catálogo. El refresco silencioso de la 028 **no** lo enciende. La nueva
+  pieza se engancha exactamente donde ya está el texto.
+- `shared/components/` aloja los wrappers de la 029 (`app-icono`, `app-marca`), con el patrón
+  standalone + `OnPush` + `input()` + hooks `data-*` que esta enmienda reutiliza.
+- Tailwind 3.4 trae `animate-pulse` y la variante `motion-reduce` sin configuración adicional; no
+  hace falta una librería de esqueletos ni CSS propio.
+- La suite de frontend ya cubre las cinco vistas, el refresco silencioso de la 028 y el dashboard
+  busca su indicador de carga por `[role="status"]`; el cambio puede conservar esos contratos.
+- El proyecto ya usa `sr-only` y `aria-live="polite"` en varios puntos (shell, campana, avisos de
+  éxito), así que la pauta de accesibilidad no es nueva.
+
+#### 13.1.3 Lo que no se toca
+
+Esta enmienda **no** es una reescritura de la carga: no hay cambios de contrato, de rutas ni de
+lógica. Los estados vacíos, los errores, los reintentos, los filtros y los avisos de éxito se
+conservan tal como están. Solo cambia **qué se pinta mientras el indicador de carga de una vista está
+encendido**.
+
+### 13.2 Objetivo
+
+Que la carga inicial de las cinco vistas principales se perciba como la llegada del contenido y no
+como una espera a ciegas, con una sola pieza compartida y accesible.
+
+Al cierre:
+
+1. **Las cinco vistas muestran un esqueleto** con la silueta del contenido que va a llegar (rejilla de
+   tarjetas, tabla, tablero, ficha y lista; `formulario` queda para la segunda pasada), en el mismo
+   lugar donde hoy está el texto. El dashboard se compone de **un bloque por sección**: KPI, alertas
+   y actividad (esta última solo cuando la vista ya sabe que está disponible).
+2. **Existe un componente compartido** `app-esqueleto` con seis variantes (`tarjetas`, `tabla`,
+   `lista`, `detalle`, `formulario` y `kanban`), tipado y sin CSS propio; ninguna vista define su
+   propio marcador para el bloque principal.
+3. **Accesibilidad:** **cada instancia** expone **una** región `role="status"` con `aria-live="polite"`
+   y la etiqueta `sr-only` del bloque; la unidad es el bloque, no la vista. Las cajas son decorativas
+   y no se leen; el esqueleto no recibe foco y respeta `prefers-reduced-motion`. El anuncio efectivo
+   al montar depende del lector: es un riesgo aceptado (R-EC-6) y la información queda disponible en
+   el árbol de accesibilidad y en la navegación.
+4. **Menos salto de layout:** el bloque de contenido deja de colapsar a una línea; la cabecera y los
+   controles que ya están fuera del bloque de carga no se mueven.
+5. **Sin efectos colaterales:** no cambia el contrato, no hay dependencias nuevas, la suite y el
+   build quedan verdes y el 8080 reconstruido refleja la enmienda.
+6. **La segunda pasada es aditiva:** las once vistas restantes podrán cubrirse reutilizando
+   `app-esqueleto` y sus variantes, sin rehacer el componente.
+
+### 13.3 Alcance
+
+#### 13.3.1 Dentro de alcance
+
+- **Componente compartido `app-esqueleto`** en `frontend/src/app/shared/components/esqueleto/`
+  (`esqueleto.component.ts`, `esqueleto.component.html` y `esqueleto.component.spec.ts`): standalone,
+  `ChangeDetectionStrategy.OnPush`, `input()`/`computed()`, solo Tailwind, sin `NgModule` y sin
+  `styles`/`styleUrl`.
+- **Contrato de entradas:** `variante` (unión cerrada de seis valores), `filas`, `columnas` y
+  `etiqueta` (obligatoria); hooks `data-variante` y `data-esqueleto-pieza` (y
+  `data-esqueleto-tarjeta` para las tarjetas internas del tablero) para las pruebas.
+- **Reemplazo del marcador de carga** en las cinco vistas de la primera pasada:
+
+  | Vista | Archivos |
+  |---|---|
+  | Dashboard | `frontend/src/app/features/dashboard/dashboard.component.{ts,html}` |
+  | Inventario (pestaña catálogo) | `frontend/src/app/features/inventario/inventario.component.{ts,html}` |
+  | Pedidos (tablero) | `frontend/src/app/features/tickets/tickets.component.{ts,html}` |
+  | Detalle de pedido | `frontend/src/app/features/tickets/ticket-detalle.component.{ts,html}` |
+  | Compras (lista de órdenes) | `frontend/src/app/features/compras/lista-ordenes/lista-ordenes.component.{ts,html}` |
+
+- **Pruebas:** spec nuevo del componente y actualización de los cinco specs de vista; actualización
+  de los índices de `frontend/src/testing/`.
+- **Documentación de cierre:** `MEMORY.md` y la fila de la 029 en `roadmap.md`, al cerrar.
+
+#### 13.3.2 Fuera de alcance de esta pasada
+
+- **Las once vistas restantes**, que quedan para la segunda pasada (§13.12): sedes, departamentos,
+  usuarios, dashboard SaaS, instituciones, capacidades, administradores del panel SaaS, necesidades
+  de compra, nueva orden de compra, recepción de bodega y detalle de producto.
+- **Los subpaneles pequeños**, que conservan su texto actual: «Cargando el listado de gestión...»
+  (pestaña Gestión de inventario), «Cargando filtros...» y «Cargando historial...» (inventario),
+  «Cargando catálogos…» (modal de alta del tablero), «Cargando notificaciones…» (campana) y
+  «Cargando identidad» (shell).
+- **El login** (institucional y de control): su estado de carga lo resuelve la UI prebuilt de Clerk;
+  no hay marcador propio que sustituir.
+- **Los estados vacíos, los errores, los reintentos y los avisos de éxito.** Conservan sus
+  componentes y su semántica actuales; no se convierten en esqueletos.
+- **Cambios de layout, navegación, rutas, guards o filtros.** La barra de filtros del tablero sigue
+  renderizándose con el contenido cargado, como hoy.
+- **Animaciones nuevas, barras de progreso globales, spinners de ruta o un sistema de theming.** Solo
+  se usa `animate-pulse` de Tailwind.
+- **Backend, base de datos, API, matriz de permisos, capacidades y autenticación.** No se toca código
+  fuera de `frontend/`; solo la documentación de cierre indicada.
+- **Dependencias nuevas.** El esqueleto se escribe con Tailwind; no se instala una librería de
+  esqueletos, un paquete de animaciones ni iconos.
+- **La segunda pasada.** No se planifica ni se ejecuta aquí.
+
+### 13.4 Decisiones (D-15…D-25)
+
+#### D-15 — Un componente compartido con seis variantes, no un marcador por vista
+
+Se crea `app-esqueleto` en `shared/components/esqueleto/` con las variantes `tarjetas`, `tabla`,
+`lista`, `detalle`, `formulario` y `kanban`. Las vistas consumen la variante que corresponde a su
+contenido y ajustan `filas`/`columnas`; no escriben divs, paddings ni grises propios.
+
+**Por qué:** el estado de carga es el mismo problema en todas las vistas y se resuelve una vez. La
+segunda pasada agrega consumidores, no código nuevo. Un marcador por vista repetiría la misma
+estructura con clases distintas y volvería a dispersar el rediseño de la carga.
+
+**Alternativas descartadas:** un único esqueleto genérico de líneas para todas las vistas — no
+representa la forma del contenido y el salto de layout persiste; un esqueleto por vista — duplicación
+y cinco lugares que corregir.
+
+#### D-16 — Contrato tipado: variante cerrada, contadores, etiqueta obligatoria y hooks estables
+
+`app-esqueleto` expone:
+
+- `variante`: unión cerrada `'tarjetas' | 'tabla' | 'lista' | 'detalle' | 'formulario' | 'kanban'`,
+  obligatoria; un valor fuera de la unión no compila.
+- `filas`: número de piezas repetidas (tarjetas, filas de tabla, filas de lista, bloques de detalle,
+  pares del formulario, tarjetas por columna del tablero). Tiene valor por defecto por variante.
+- `columnas`: número de columnas de la rejilla, de la tabla o del tablero; se ignora en las variantes
+  que no la usan. Tiene valor por defecto por variante (incluida `lista`, que la ignora).
+- `etiqueta`: texto obligatorio que describe **qué bloque se está cargando**.
+
+El host publica `data-variante`; cada pieza repetida lleva `data-esqueleto-pieza` y el tablero usa
+además `data-esqueleto-tarjeta` en las tarjetas internas. Los conteos esperados por variante se fijan
+en §13.6.2, para que las pruebas no dependan de la geometría.
+
+**Por qué:** la unión cerrada evita variantes inventadas y errores que solo aparecen en runtime. La
+etiqueta obligatoria impide un esqueleto mudo para lectores de pantalla. Los contadores permiten
+adaptar la silueta a la vista sin duplicar plantillas. Los hooks `data-*` repiten la decisión D-13 de
+la 029: la prueba afirma el contrato, no el dibujo.
+
+**Alternativas descartadas:** `variante: string` — cualquier texto compila y el error se descubre al
+renderizar; un `config` libre por vista — más superficie y sin valores por defecto.
+
+#### D-17 — Esqueleto propio con Tailwind; sin librería, sin CSS quemado y con mapa estático de clases
+
+Las formas se construyen con `div`s y clases utilitarias de Tailwind (`animate-pulse`,
+`motion-reduce:animate-none`, `rounded`, `bg-slate-200`/`bg-slate-300`). No se instala
+`ngx-skeleton-loader` ni una librería de animaciones, y no se escribe un `@keyframes` nuevo. El
+mapeo de `columnas` a clases de rejilla es un **mapa estático con las clases completas**
+(`md:grid-cols-2`, `md:grid-cols-3`, `md:grid-cols-4`, …): nunca se construye por interpolación
+(`md:grid-cols-${n}`), porque el JIT de Tailwind no ve las clases dinámicas y las purga del build.
+
+**Por qué:** la pieza es pequeña, debe cumplir la accesibilidad del proyecto y no justifica una
+dependencia; además el proyecto prohíbe CSS quemado en templates y `styles: []`. Tailwind ya trae el
+pulso y la variante de movimiento reducido. El mapa estático garantiza que el build de producción
+conserve las clases que la vista usa.
+
+**Alternativas descartadas:** una librería de esqueletos — peso, API ajena y un `aria` que habría que
+corregir igual; un shimmer con CSS propio — sale de Tailwind y añade una animación que el sistema no
+tiene.
+
+#### D-18 — Sustitución en el mismo bloque, sin overlay ni spinner, con una instancia por bloque
+
+El esqueleto ocupa **el mismo lugar** y el mismo contenedor que el marcador de texto: dentro del
+`@if` de carga de cada vista, con el ancho disponible y, cuando existe, la misma rejilla que el
+contenido final. No se superpone al contenido, no se muestra encima de datos previos y no convive con
+un spinner.
+
+La unidad es el **bloque de contenido**, no la vista: una vista con varias secciones compone **una
+instancia por bloque**. El dashboard usa tres: `tarjetas` para los 4 KPI, `tabla` para las alertas de
+stock y `lista` para la actividad reciente (esta última solo si la vista ya conoce que la sección
+está disponible). Inventario, tablero, detalle y compras usan una instancia cada uno.
+
+**Por qué:** el objetivo es que cada bloque no colapse; un overlay complica el foco, el scroll y la
+accesibilidad, y un spinner vuelve a ser una línea. Una sola instancia de `tarjetas` de seis piezas
+no representa el dashboard real (KPI + tabla ancha + lista). La sustitución por bloque mantiene el
+cambio acotado y reversible.
+
+**Alternativas descartadas:** un overlay translúcido sobre el contenido anterior — no aplica a la
+carga inicial (no hay contenido anterior) y ensucia el refresco; una instancia única para todo el
+dashboard — no representa la tabla de alertas ni la lista de actividad.
+
+#### D-19 — Solo con la carga que enciende el indicador; nunca con el refresco silencioso de la 028
+
+El esqueleto se muestra mientras el indicador de la vista esté encendido (`cargando`,
+`cargandoTablero`). El refresco silencioso que introdujo la 028 **no** enciende ese indicador, así
+que no muestra esqueleto ni hace parpadear la vista.
+
+**Por qué:** la 028 estableció que una invalidación silenciosa conserva datos, filtros, orden, scroll y
+diálogos sin estado de carga. Un esqueleto en ese camino rompería la norma y produciría parpadeos en
+cada evento SSE. No se cambia ningún signal ni el comportamiento de refresco; solo se cambia lo que
+se pinta cuando el indicador ya está encendido.
+
+**Alternativas descartadas:** mostrar el esqueleto durante cualquier relectura — parpadeo y pérdida
+de contexto; un tiempo mínimo artificial — añade espera y no está pedido.
+
+#### D-20 — Accesibilidad: una región de estado por instancia, etiqueta propia y cajas decorativas
+
+**Cada instancia** de `app-esqueleto` es una **única** región `role="status"` con
+`aria-live="polite"`. Su único contenido accesible es un texto `sr-only` igual a `etiqueta`. Todas
+las formas viven dentro de un subárbol `aria-hidden="true"`. No hay descendientes enfocables: ni
+enlaces, ni botones, ni campos, ni `tabindex`.
+
+**No se usa `aria-busy` en la región viva.** Un `aria-busy="true"` en una región viva puede diferir
+su anuncio hasta que pase a `false`; como el componente se destruye al terminar la carga, ese `false`
+nunca llega y el anuncio podría no producirse. Si en el futuro hace falta `aria-busy`, irá en un
+contenedor decorativo **no vivo**, nunca en la región que debe anunciar. **Cambio respecto de la
+primera redacción:** se retira `aria-busy` de la región viva por esta razón.
+
+Una vista puede tener **varias instancias** (una por bloque) y **otras regiones legítimas** (por
+ejemplo, el aviso de éxito de compras); cada una anuncia lo suyo y no se fusionan.
+
+**Por qué:** un esqueleto con cien cajas no debe generar cien anuncios. La etiqueta específica
+(«Cargando alertas de stock») informa qué bloque llega; las cajas son decoración y se ocultan al
+lector. Al no haber foco dentro, el orden de tabulación no cambia. La unidad de anuncio es el bloque
+porque el dashboard tiene tres secciones con contenidos distintos.
+
+**Alternativas descartadas:** un `aria-label` por pieza — ruido y atributos inventados; ocultar todo
+el esqueleto a los lectores — se pierde el anuncio de carga.
+
+#### D-21 — Movimiento reducido y paleta neutra
+
+Las formas usan `animate-pulse` y `motion-reduce:animate-none`; con `prefers-reduced-motion: reduce`
+no hay pulso. Los tonos son neutros (`bg-slate-200` para superficies y `bg-slate-300` para barras de
+texto) sobre fondo blanco o `bg-slate-50`; no se introducen colores de marca nuevos.
+
+**Por qué:** el pulso no es información imprescindible y debe poder apagarse. La paleta neutra evita
+que el esqueleto compita con los colores de estado de la vista y garantiza que se distinga del fondo
+sin depender del color para comunicar la carga (lo hace la etiqueta). El contraste de las formas no
+es un requisito de WCAG 1.4.11 porque el esqueleto es decorativo y la información la porta la
+etiqueta; aun así no se usan tonos más claros que `slate-200`, para que las formas se vean sobre el
+fondo blanco y `slate-50`.
+
+**Alternativas descartadas:** animar con `animate-bounce` o `animate-spin` — más movimiento y fuera
+de la escala visual; grises más claros (`slate-100`) — se pierden sobre el fondo blanco.
+
+#### D-22 — La etiqueta conserva la base del texto actual y añade el objeto del bloque
+
+Las etiquetas nuevas son «Cargando indicadores», «Cargando alertas de stock», «Cargando actividad
+reciente», «Cargando catálogo de insumos», «Cargando tablero de pedidos», «Cargando pedido» y
+«Cargando órdenes de compra». **«Cargando dashboard...» es el marcador antiguo que desaparece
+(§13.6.4), no una etiqueta nueva.** Conservan la base del texto que el usuario ya conoce; donde el
+texto era genérico se añade el objeto («de insumos», «de pedidos») para que el anuncio sea
+inequívoco. No se inventa vocabulario nuevo y se eliminan los puntos suspensivos, que en un lector de
+pantalla se leen como pausas.
+
+**Por qué:** no cambia el significado para quien usa el producto, el mensaje sigue siendo específico
+y las aserciones existentes que buscan «Cargando tablero» o «Cargando pedido» para comprobar que el
+refresco silencioso no muestra el marcador siguen siendo válidas.
+
+**Alternativas descartadas:** textos nuevos («Preparando el tablero») — cambio de vocabulario no
+pedido; una etiqueta genérica «Cargando» — no distingue qué bloque llega.
+
+#### D-23 — Sin cambios de contrato ni de dependencias; la segunda pasada no rehace el componente
+
+La enmienda es exclusivamente de `frontend/`. No toca `backend/`, `database/`, la API, la matriz de
+permisos, las rutas, los guards ni `package.json`. Las seis variantes se entregan en esta pasada
+aunque solo cinco se consuman ahora (el dashboard usa `tarjetas`, `tabla` y `lista`): `formulario`
+queda cubierta por el spec del componente y es el contrato que la segunda pasada necesitará.
+
+**Por qué:** es un incremento de accesibilidad y de presentación; mantenerlo acotado reduce el riesgo
+antes del Hito 2 y evita reabrir contratos cerrados. Entregar las seis variantes evita reabrir el
+componente en la segunda pasada y no agrega dependencias: son ramas de la misma plantilla. Las
+variantes sin consumidor se prueban en el spec del wrapper, así que no quedan como código muerto sin
+cobertura.
+
+**Alternativas descartadas:** entregar solo las variantes usadas y añadir dos después — más cercano
+al alcance mínimo, pero reabre el componente y su contrato en la segunda pasada; aprovechar para
+rediseñar los estados vacíos o la navegación — alcance no pedido y superficie de regresión.
+
+#### D-24 — La convención vive en la spec y en los índices; no se declara norma con la migración a medias
+
+En esta pasada no se agrega la convención a `docs/spec/stack.md` ni a `AGENTS.md`. Queda documentada
+en esta enmienda y en los índices de pruebas; al cerrar la segunda pasada, si la cobertura es
+completa, se propone su promoción a `stack.md` §1.6 y `AGENTS.md` §6.
+
+**Por qué:** declarar norma «toda carga inicial usa `app-esqueleto`» mientras once vistas siguen con
+texto produciría una norma que el propio árbol incumple. La 029 pudo declarar su convención de marca
+porque el reemplazo fue completo; aquí la migración es por pasadas.
+
+**Alternativas descartadas:** declararla ahora — un agente o una skill la leería como obligación y
+encontraría once excepciones no documentadas.
+
+#### D-25 — Las pruebas afirman la variante y las piezas, no la geometría
+
+Los specs verifican `data-variante`, la etiqueta, la región de estado y el número de
+`data-esqueleto-pieza`; no afirman alturas, colores exactos ni el dibujo de cada caja.
+
+**Por qué:** si mañana se ajusta el pulso o el tono, la prueba sigue midiendo el contrato. Afirmar
+píxeles ata la suite a una implementación y la vuelve frágil.
+
+**Alternativas descartadas:** snapshots de DOM o capturas — ruidosos y ajenos al comportamiento.
+
+### 13.5 Criterios de aceptación (AC-22…AC-39)
+
+> **Revisión `@reviewer` (02/Dic/2026):** **APROBADO** para AC-22…AC-36. **Enmienda EC cerrada**
+> (02/Dic/2026) con AC-37 (recorrido 4200) y AC-38 (humo 8080) confirmados por el usuario; AC-39 se
+> acredita con los índices y el cierre documental. **029 cerrada** con AC-1…AC-21 validados por el
+> usuario y AC-22…AC-39 completos.
+
+#### Bloque EC-A — Componente compartido
+
+- [x] **AC-22 (EC-1)** DADO el frontend, ENTONCES existe `app-esqueleto` en
+      `frontend/src/app/shared/components/esqueleto/` como componente standalone con
+      `ChangeDetectionStrategy.OnPush`, `input()`/`computed()` y plantilla resuelta **solo con
+      Tailwind**; no hay `NgModule`, no hay `styles`/`styleUrl`. Ninguna de las cinco vistas define su
+      propio marcador para el **bloque principal** de §13.6.4; los subpaneles (Gestión, filtros,
+      historial y catálogos del modal) conservan los suyos.
+  - **Verificación prevista:** lectura de los tres archivos del componente; grep de `@NgModule`,
+    `styles` y `styleUrl` en `shared/components/esqueleto/`; `git diff` de las cinco plantillas para
+    confirmar que los subpaneles no cambian; `ng build`.
+  - **Evidencia (02/Dic/2026):** `esqueleto.component.ts`, `esqueleto.component.html` y `esqueleto.ts`
+    en `shared/components/esqueleto/`; standalone y `OnPush`, `input()`/`computed()`, plantilla solo
+    con Tailwind; decorador sin `@NgModule`, `styles` ni `styleUrl`; `ng build` limpio y specs de
+    las cinco vistas en verde (T14–T19).
+
+- [x] **AC-23 (EC-2)** DADO `<app-esqueleto>`, ENTONCES acepta `variante` (seis valores, obligatoria),
+      `filas` y `columnas` (numéricas, con valor por defecto por variante) y `etiqueta` (texto
+      obligatorio); el host expone `data-variante`, las piezas repetidas `data-esqueleto-pieza` y el
+      tablero `data-esqueleto-tarjeta`; una `variante` fuera de la unión **no compila**.
+  - **Verificación prevista:** `esqueleto.component.spec.ts` con las seis variantes, valores por
+    defecto y explícitos; sonda negativa con `// @ts-expect-error` sobre
+    `const varianteInvalida: VarianteEsqueleto = 'desconocida';`; `npx tsc -p tsconfig.spec.json
+    --noEmit` debe pasar y **falla** si la unión se relaja (la directiva queda sin usar).
+  - **Evidencia (02/Dic/2026):** `esqueleto.component.spec.ts` cubre las seis variantes, valores por
+    defecto y explícitos, los hooks y la sonda `@ts-expect-error`;
+    `npx tsc -p tsconfig.spec.json --noEmit` en verde (T14).
+
+- [x] **AC-24 (EC-3)** DADO **una instancia** de `app-esqueleto` renderizada, ENTONCES su host es
+      **una** región `role="status"` con `aria-live="polite"` y **sin** `aria-busy`; su único
+      contenido accesible es un texto `sr-only` exactamente igual a `etiqueta`; todas las formas
+      están dentro de un subárbol `aria-hidden="true"`; no hay otra región `role="status"` anidada ni
+      descendientes enfocables (`a`, `button`, `input`, `select`, `textarea`, `[tabindex]`), y no hay
+      texto visible. La vista puede tener otras regiones legítimas (avisos de éxito) y varias
+      instancias, una por bloque.
+  - **Verificación prevista:** spec por instancia con `host.matches('[role="status"]')`,
+    `host.hasAttribute('aria-busy') === false`, `querySelectorAll('[role="status"]')` dentro del host
+    igual a 0 (no anidadas), comparación del texto `sr-only`, recorrido del subárbol `aria-hidden` y
+    conteo de descendientes enfocables; recorrido de teclado en 4200.
+  - **Evidencia (02/Dic/2026):** spec por instancia en verde: host `role="status"` sin `aria-busy`,
+    `aria-live="polite"`, texto `sr-only` igual a `etiqueta`, subárbol `aria-hidden` y cero
+    descendientes enfocables. El recorrido de teclado quedó confirmado en AC-37.
+
+- [x] **AC-25 (EC-4)** DADO el esqueleto, ENTONCES las formas usan `animate-pulse` y
+      `motion-reduce:animate-none`; no se agrega `@keyframes` ni una animación propia. Con
+      `prefers-reduced-motion: reduce` emulado en DevTools, no hay pulso.
+  - **Verificación prevista:** DOM de clases; DevTools → Rendering → «Emulate CSS media feature
+    prefers-reduced-motion: reduce»; grep de `@keyframes` en `styles.scss` y en el componente.
+  - **Evidencia (02/Dic/2026):** spec del componente afirma `animate-pulse` y
+    `motion-reduce:animate-none`; sin `@keyframes` propio. La emulación de movimiento reducido quedó
+    confirmada en AC-37.
+
+- [x] **AC-26 (EC-5)** DADO cada variante de §13.6.2, ENTONCES reproduce la rejilla y el número de
+      piezas del contenido que sustituye: `tarjetas` en rejilla; `tabla` con cabecera y filas del
+      número de columnas declarado; `lista` con filas de línea principal y secundaria; `detalle` con
+      cabecera, bloques y franja; `formulario` con pares etiqueta+campo; y `kanban` con columnas y
+      tarjetas. Las formas son neutras (`bg-slate-200`/`bg-slate-300` sobre blanco o `slate-50`), sin
+      tonos más claros ni colores nuevos, y a 320 px no hay desborde horizontal de la página.
+  - **Verificación prevista:** spec de conteo de piezas por variante y por hook; inspección visual a
+    320, 768 y 1366 px; inspector de estilos.
+  - **Evidencia (02/Dic/2026):** spec de conteo por variante y hooks en verde; formas
+    `bg-slate-200`/`bg-slate-300` y sin colores nuevos. La inspección a 320/768/1366 px quedó
+    confirmada en AC-37.
+
+#### Bloque EC-B — Vistas
+
+- [x] **AC-27 (EC-6)** DADO `/dashboard` con `cargando()` verdadero, ENTONCES se ven
+      `app-esqueleto[data-variante="tarjetas"]` con etiqueta «Cargando indicadores» y
+      `app-esqueleto[data-variante="tabla"]` con etiqueta «Cargando alertas de stock». Si
+      `actividadDisponible()` es verdadero (por ejemplo, en un reintento con datos previos), también
+      `app-esqueleto[data-variante="lista"]` con «Cargando actividad reciente»; si es **falso**, **no**
+      se renderiza el bloque `lista` y solo desaparecen los dos fijos. Al resolverse la lectura
+      desaparecen los esqueletos que estén; el selector `[role="status"]` del caso «AC-15: durante la
+      carga identifica el estado pendiente» de la Feature 009 sigue encontrando **al menos una región
+      por bloque visible** durante la carga y ninguna después; el refresco silencioso de la 028 no
+      los muestra.
+  - **Verificación prevista:** `dashboard.component.spec.ts` (caso de la Feature 009 actualizado; caso
+    nuevo de reintento con datos previos que afirma el bloque `lista`; caso de primera carga con
+    `actividadDisponible()` falso que afirma la ausencia de
+    `app-esqueleto[data-variante="lista"]`); recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `dashboard.component.spec.ts` cubre los bloques `tarjetas`, `tabla`
+    y `lista` condicional, la ausencia de `lista` con `actividadDisponible()` falso y la desaparición
+    tras la carga; suite completa en verde (T15). El recorrido visual quedó confirmado en AC-37.
+
+- [x] **AC-28 (EC-7)** DADO `/inventario` en la pestaña «Existencias» con `cargando()` verdadero,
+      ENTONCES `app-esqueleto[data-variante="tabla"]` con seis columnas y etiqueta «Cargando catálogo
+      de insumos» ocupa el lugar de la tabla; los filtros y la cabecera no cambian. La pestaña
+      «Gestión» conserva «Cargando el listado de gestión...» y **no** recibe esqueleto; los filtros y
+      el historial conservan sus marcadores.
+  - **Verificación prevista:** `inventario.component.spec.ts` (caso nuevo de carga del catálogo y caso
+    nuevo «Gestión conserva su marcador de texto y no recibe esqueleto»); recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `inventario.component.spec.ts` cubre catálogo con `tabla` de seis
+    columnas y «Gestión» sin esqueleto; suite en verde (T16). El recorrido visual quedó confirmado en
+    AC-37.
+
+- [x] **AC-29 (EC-8)** DADO `/tickets` con `cargandoTablero()` verdadero, ENTONCES se ve
+      `app-esqueleto[data-variante="kanban"]` con tres columnas y etiqueta «Cargando tablero de
+      pedidos»; el modal de alta conserva «Cargando catálogos…» y no recibe esqueleto; el refresco
+      silencioso no lo muestra.
+  - **Verificación prevista:** `tickets.component.spec.ts` (caso de carga inicial con `kanban`; caso
+    o aserción de que el modal conserva «Cargando catálogos…» y no contiene `app-esqueleto`; caso de
+    refresco silencioso existente en verde); recorrido en 4200 con el modal abierto.
+  - **Evidencia (02/Dic/2026):** `tickets.component.spec.ts` cubre tablero `kanban`, modal sin
+    esqueleto y refresco silencioso; suite en verde (T17). El recorrido visual quedó confirmado en
+    AC-37.
+
+- [x] **AC-30 (EC-9)** DADO `/tickets/:id` con `cargando()` verdadero, ENTONCES se ve
+      `app-esqueleto[data-variante="detalle"]` con etiqueta «Cargando pedido»; el enlace «Volver al
+      tablero» sigue visible; el refresco silencioso no lo muestra.
+  - **Verificación prevista:** `ticket-detalle.component.spec.ts` (caso de carga inicial y caso de
+    refresco existente en verde); recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `ticket-detalle.component.spec.ts` cubre detalle con `detalle` y
+    refresco silencioso; suite en verde (T18). El recorrido visual quedó confirmado en AC-37.
+
+- [x] **AC-31 (EC-10)** DADO `/compras` con `cargando()` verdadero, ENTONCES se ve
+      `app-esqueleto[data-variante="tabla"]` con ocho columnas y etiqueta «Cargando órdenes de
+      compra»; la cabecera y los filtros conservan su comportamiento. El aviso de éxito de `?exito=`
+      mantiene **su propia** región `role="status"` y puede convivir con el esqueleto sin fusionarse:
+      cada uno anuncia lo suyo.
+  - **Verificación prevista:** `lista-ordenes.component.spec.ts` (caso de carga inicial; caso con
+    `?exito=creada` en vuelo que afirma dos regiones distintas —aviso y esqueleto— y sus textos);
+    recorrido en 4200.
+  - **Evidencia (02/Dic/2026):** `lista-ordenes.component.spec.ts` cubre tabla de ocho columnas y las
+    dos regiones (`?exito=creada` + esqueleto); suite en verde (T19). El recorrido visual quedó
+    confirmado en AC-37.
+
+- [x] **AC-32 (EC-11)** DADO el árbol, ENTONCES los cinco **literales antiguos** de §13.6.4 ya no
+      aparecen en las cinco plantillas; las **etiquetas nuevas** de §13.6.4 aparecen en la plantilla
+      que corresponde; las once vistas restantes y los subpaneles conservan sus textos y **no**
+      reciben esqueleto.
+  - **Verificación prevista:** grep negativo de los cinco literales exactos **solo sobre las cinco
+    plantillas** de §13.6.4 (no sobre todo el repo, porque la tabla de §13.6.4 contiene los
+    literales): («Cargando dashboard...», «Cargando catálogo...», «Cargando tablero…», «Cargando
+    pedido…», «Cargando órdenes de compra...»); grep positivo de las etiquetas nuevas («Cargando
+    indicadores», «Cargando alertas de stock», «Cargando actividad reciente», «Cargando catálogo de
+    insumos», «Cargando tablero de pedidos», «Cargando pedido», «Cargando órdenes de compra»); grep
+    de «Cargando» contra la lista permitida de §13.13.3.
+  - **Evidencia (02/Dic/2026):** grep negativo de los cinco literales **solo** sobre las cinco
+    plantillas sin resultados; etiquetas nuevas presentes; las once vistas restantes y los
+    subpaneles conservan sus textos (T20).
+
+#### Bloque EC-C — Integridad y cierre
+
+- [x] **AC-33 (EC-12)** DADO un frame de la 028, ENTONCES las vistas que se refrescan con el hub
+      (dashboard, tablero y detalle) no encienden su indicador ni muestran el esqueleto; inventario y
+      compras, que no tienen refresco silencioso, conservan su comportamiento actual. Las pruebas
+      que afirman `cargando() === false` y `not.toContain('Cargando …')` siguen verdes sin cambios de
+      comportamiento.
+  - **Verificación prevista:** `ng test` de `dashboard.component.spec.ts`,
+    `tickets.component.spec.ts` y `ticket-detalle.component.spec.ts`.
+  - **Evidencia (02/Dic/2026):** `ng test` completo **934 SUCCESS / 0 failed**; los casos de refresco
+    silencioso de dashboard, tablero y detalle siguen verdes sin cambios de comportamiento (T20).
+
+- [x] **AC-34 (EC-13)** DADO el cambio, ENTONCES `backend/`, `database/`, `package.json`,
+      `package-lock.json`, la matriz de permisos y `/openapi.json` no cambian; no hay dependencias
+      nuevas.
+  - **Verificación prevista:** `git diff --stat`, `git status` y `/openapi.json` con **79**
+    operaciones.
+  - **Evidencia (02/Dic/2026):** `git diff --stat` sin cambios en `backend/`, `database/`,
+    `package.json` ni `package-lock.json`; `/openapi.json` con **79** operaciones (T20).
+
+- [x] **AC-35 (EC-14)** `ng test --watch=false --browsers=ChromeHeadless` (con `CHROME_BIN` apuntando a
+      Edge) termina en verde, con el spec nuevo del componente y las actualizaciones de las cinco
+      vistas; sin fallos ni specs omitidos por error.
+  - **Verificación prevista:** salida completa de `ng test`; conteo de `SUCCESS` y `FAILED`.
+  - **Evidencia (02/Dic/2026):** `npx ng test --watch=false --browsers=ChromeHeadless` con
+    `CHROME_BIN` a Edge: **934 SUCCESS / 0 failed** (54 specs), sin specs omitidos por error.
+
+- [x] **AC-36 (EC-15)** `ng build` compila sin errores ni advertencias de presupuesto; la fila
+      **`Initial Total`** de la tabla de bundles se mantiene por debajo de **400 kB** (línea base
+      **391,34 kB** del build del 02/Dic/2026, cuyo chunk principal es `main-D5N37BYW.js`) y el hash
+      resultante se registra. El umbral se mide sobre el total inicial, no sobre `main` aislado.
+  - **Verificación prevista:** `ng build`; tabla de bundles (columna `Initial Total`); `git diff` de
+    `package.json` y `package-lock.json`.
+  - **Evidencia (02/Dic/2026):** `ng build` limpio; `main-CZNKOMAE.js` y `Initial Total`
+    **391,83 kB** (< 400 kB); `package.json`/`package-lock.json` sin cambios (T20).
+
+- [x] **AC-37 (EC-16)** El recorrido funcional en **4200** cubre la matriz de §13.9.4 —dashboard,
+      inventario, tickets y detalle con Administrador, Bodeguero y Solicitante; `/compras` solo con
+      Administrador; el Superadmin no recorre ninguna de las cinco— a 1366, 1024 y 320 px, con red
+      limitada (Slow 3G) y movimiento reducido emulado. El esqueleto aparece en cada bloque, sin
+      elementos enfocables dentro, sin errores en consola y sin un salto perceptible de la cabecera de
+      la vista.
+  - **Verificación prevista:** recorrido manual del usuario con la matriz de §13.9.4; confirmación y
+    capturas o video; consola limpia.
+  - **Evidencia (02/Dic/2026):** recorrido del usuario confirmado en **4200 y 8080** (sesión Admin
+    `admin020.test+clerk_test@example.com` en 8080), con los roles de §13.9.4 (`/compras` solo con
+    Administrador; el Superadmin no recorre las cinco) y viewports **320×800, 1024×768 y
+    1366×768**. Sin overflow horizontal (`scrollWidth == clientWidth` en 320, 1024 y 1366), **0**
+    elementos enfocables dentro del esqueleto y `animationName: none` con
+    `prefers-reduced-motion: reduce`. Capturas e inspección con Slow 3G: dashboard `tarjetas`
+    («Cargando indicadores») + `tabla` («Cargando alertas de stock»), sin `lista` en la primera
+    carga; inventario «Cargando catálogo de insumos»; tickets «Cargando tablero de pedidos»; detalle
+    «Cargando pedido» con «Volver al tablero» fuera; compras «Cargando órdenes de compra». Consola
+    limpia.
+
+- [x] **AC-38 (EC-17)** Tras `docker compose -f docker-compose.yml build frontend` y
+      `up -d --force-recreate frontend`, el **8080** sirve el build nuevo (hash del bundle registrado)
+      y el esqueleto aparece en las cinco vistas; humo autenticado básico.
+  - **Verificación prevista:** ID de imagen, hash del bundle y confirmación del recorrido de humo.
+  - **Evidencia (02/Dic/2026):** imagen **`144e591a3727`**, `index.html` 200, bundle
+    **`main-CZNKOMAE.js`** servido (34.615 B, SHA-256
+    `9a67db0b248bf91aeaaed42c0f0bc456a3672ae1fe89186f037e960dbab4cd1b`) y contenedor healthy. Humo
+    autenticado en 8080 como Administrador: las cinco vistas muestran su esqueleto —dashboard con
+    dos bloques (`tarjetas` + `tabla`, sin `lista`), inventario, tickets, detalle `/tickets/1` y
+    compras— sobre el bundle nuevo, con 0 elementos enfocables y sin overflow horizontal a
+    320/1024/1366.
+
+- [x] **AC-39 (EC-18)** Hoy hay **53** specs bajo `frontend/src/app`; con
+      `esqueleto.component.spec.ts` pasan a **54**. `frontend/src/testing/funcional/README.md` declara
+      **50** (le faltan los tres specs de la 029: `icono.component.spec.ts`, `icono.tipos.spec.ts` y
+      `marca.component.spec.ts`) y debe pasar a **54** con las cuatro filas nuevas:
+      `icono.tipos.spec.ts` en **Unitarios**; `icono.component.spec.ts`,
+      `marca.component.spec.ts` y `esqueleto.component.spec.ts` en **Sistema/E2E** (specs de
+      componente con DOM). `frontend/src/testing/README.md` declara **42** y debe pasar a **54**. El
+      conteo de casos se re-mide al cerrar: la spec parte de **906** `SUCCESS` y el índice aún declara
+      **864**; se registra el valor final en ambos. Al cerrar se actualizan `MEMORY.md` y
+      `roadmap.md`, y la §13.5 queda con la evidencia de cada AC. La segunda pasada (§13.12) queda
+      declarada y no se ejecuta aquí.
+  - **Verificación prevista:** conteo de `*.spec.ts` bajo `frontend/src/app` (53 → 54); diff de los
+    dos índices; salida de `ng test` con el conteo final.
+  - **Evidencia (02/Dic/2026):** **54** specs bajo `frontend/src/app` (conteo directo); **934**
+    casos al cerrar EC, declarados en `funcional/README.md` y `src/testing/README.md`. La corrida
+    actual suma **951** (17 casos de la Feature 031 en curso). `MEMORY.md` y `roadmap.md`
+    actualizados en este cierre. La segunda pasada (§13.12) queda declarada.
+
+### 13.6 Contratos de UI
+
+#### 13.6.1 Componente `<app-esqueleto>`
+
+| Entrada | Tipo | Obligatoria | Valor por defecto | Efecto |
+|---|---|---|---|---|
+| `variante` | `tarjetas` \| `tabla` \| `lista` \| `detalle` \| `formulario` \| `kanban` | Sí | — | Elige la silueta |
+| `filas` | `number` | No | por variante | Piezas repetidas del bloque |
+| `columnas` | `number` | No | por variante | Columnas de rejilla, tabla o tablero |
+| `etiqueta` | `string` | Sí | — | Texto `sr-only` de la región de estado |
+
+Reglas del contrato:
+
+1. Componente standalone, `ChangeDetectionStrategy.OnPush`, `input()`/`computed()`.
+2. Host `block`, `[attr.data-variante]="variante()"`, `role="status"` y `aria-live="polite"`;
+   **sin `aria-busy`** (D-20).
+3. Único contenido accesible: `<span class="sr-only">{{ etiqueta() }}</span>`.
+4. Todas las formas dentro de un contenedor `aria-hidden="true"`.
+5. Sin descendientes enfocables y sin texto visible.
+6. Solo Tailwind: sin `styles`, `styleUrl` ni `@keyframes` nuevo; el mapa de `columnas` a clases es
+   estático y usa clases completas (D-17).
+7. Hooks de prueba: `data-variante` en el host, `data-esqueleto-pieza` en cada pieza repetida y
+   `data-esqueleto-tarjeta` en las tarjetas internas del tablero.
+
+#### 13.6.2 Variantes, conteos y hooks
+
+| Variante | Silueta | Elemento que lleva `data-esqueleto-pieza` | Nº esperado | `filas` por defecto | `columnas` por defecto |
+|---|---|---|---|---|---|
+| `tarjetas` | Rejilla de tarjetas con barra de título, valor y caja | Cada tarjeta | `filas` | 4 | 4 |
+| `tabla` | Cabecera y filas de celdas, con el ancho mínimo de la tabla real | Cada fila del cuerpo (la cabecera no cuenta) | `filas` | 6 | 4 |
+| `lista` | Filas verticales con línea principal y secundaria | Cada fila | `filas` | 6 | 1 (ignorada) |
+| `detalle` | Cabecera, bloques de contenido y franja de acciones | Cada bloque | `filas` | 3 | 2 |
+| `formulario` | Pares de etiqueta y campo en rejilla | Cada par etiqueta+campo | `filas` | 4 | 2 |
+| `kanban` | Columnas con cabecera y tarjetas | Cada columna; las tarjetas internas llevan `data-esqueleto-tarjeta` | `columnas` columnas y `filas` tarjetas por columna | 2 | 3 |
+
+`formulario` no se consume en esta pasada: queda como contrato para la segunda (§13.12) y se cubre en
+el spec del componente. `lista` **sí** se consume en el dashboard para la actividad (§13.6.3 y
+AC-27). `columnas` en `lista` tiene valor por defecto **1**, la plantilla la ignora y el spec **no**
+la afirma.
+
+#### 13.6.3 Vista → bloques y variantes (primera pasada)
+
+| Vista (ruta) | Bloque | Variante | `columnas` | `filas` | Etiqueta |
+|---|---|---|---|---|---|
+| Dashboard (`/dashboard`) | Indicadores (4 KPI) | `tarjetas` | 4 | 4 | «Cargando indicadores» |
+| Dashboard (`/dashboard`) | Alertas de stock (tabla ancha) | `tabla` | 5 | 4 | «Cargando alertas de stock» |
+| Dashboard (`/dashboard`) | Actividad reciente (solo si `actividadDisponible()`) | `lista` | 1 (ignorada) | 4 | «Cargando actividad reciente» |
+| Inventario, catálogo (`/inventario`) | Catálogo | `tabla` | 6 | 6 | «Cargando catálogo de insumos» |
+| Pedidos, tablero (`/tickets`) | Tablero | `kanban` | 3 | 2 | «Cargando tablero de pedidos» |
+| Detalle de pedido (`/tickets/:id`) | Ficha | `detalle` | 2 | 3 | «Cargando pedido» |
+| Compras, lista (`/compras`) | Lista | `tabla` | 8 | 5 | «Cargando órdenes de compra» |
+
+Cada vista usa **una instancia por bloque de contenido**. El dashboard compone dos instancias fijas
+(indicadores y alertas) y una tercera condicional (actividad, solo cuando la vista ya conoce que la
+sección está disponible). No se anidan esqueletos ni se usa una instancia para dos bloques.
+
+#### 13.6.4 Marcadores antiguos y etiquetas nuevas
+
+| Vista | Marcador antiguo (debe desaparecer) | Etiqueta(s) nueva(s) (deben existir) |
+|---|---|---|
+| Dashboard | `Cargando dashboard...` | «Cargando indicadores» · «Cargando alertas de stock» · «Cargando actividad reciente» |
+| Inventario, catálogo | `Cargando catálogo...` | «Cargando catálogo de insumos» |
+| Pedidos, tablero | `Cargando tablero…` | «Cargando tablero de pedidos» |
+| Detalle de pedido | `Cargando pedido…` | «Cargando pedido» |
+| Compras, lista | `Cargando órdenes de compra...` | «Cargando órdenes de compra» |
+
+### 13.7 Reglas de los estados de carga
+
+1. **Sustitución, no adorno.** El esqueleto ocupa el lugar del marcador de texto dentro del mismo
+   `@if`; no se superpone al contenido ni se muestra junto a datos previos.
+2. **Una instancia por bloque.** Una vista con varios bloques (el dashboard) usa una instancia por
+   bloque; no se anidan esqueletos ni se usa una instancia para dos secciones.
+3. **Un anuncio por instancia.** Cada esqueleto es una región `role="status"` con su etiqueta; las
+   cajas son `aria-hidden`. La vista puede tener otras regiones legítimas (por ejemplo, el aviso de
+   éxito de compras) y varias instancias; no se fusionan ni se duplican.
+4. **Sin foco.** El esqueleto no contiene elementos enfocables; el orden de tabulación no cambia.
+5. **Solo carga con indicador.** Se muestra cuando el indicador de la vista está encendido; el
+   refresco silencioso de la 028 no lo enciende y no muestra esqueleto.
+6. **Sin retraso artificial.** No se añade un tiempo mínimo de exhibición: si la respuesta llega
+   rápido, el esqueleto apenas se ve (R-EC-5).
+7. **Estados vacíos y errores intactos.** El vacío, el error y el reintento conservan sus componentes
+   y su semántica; el esqueleto no los reemplaza.
+8. **La composición de la vista no cambia.** El esqueleto no mueve controles de sitio: los filtros
+   que hoy se renderizan con el contenido cargado siguen igual (ver R-EC-4).
+9. **Clases estáticas.** El número de columnas se resuelve con un mapa de clases Tailwind completas;
+   nunca con interpolación, para que el JIT no las purgue (D-17).
+
+### 13.8 Restricciones
+
+- **Solo `frontend/`.** No se modifica `backend/`, `database/`, la API, la matriz de permisos, las
+  capacidades ni la autenticación; fuera de `frontend/` solo se actualiza la documentación de cierre
+  indicada (`MEMORY.md`, `roadmap.md`).
+- **Sin dependencias nuevas.** No se instala una librería de esqueletos, de animaciones ni de iconos;
+  `package.json` y `package-lock.json` no cambian.
+- **Sin `NgModule`, sin CSS quemado y sin `styles`.** Solo Tailwind y la plantilla del componente.
+- **Sin clases Tailwind dinámicas.** El mapa de `columnas` es estático y usa clases completas.
+- **Sin `aria-busy` en la región viva.** Si se necesita, va en un contenedor decorativo no vivo
+  (D-20).
+- **Sin cambios de layout, navegación, rutas, guards ni filtros.**
+- **Sin cambios en las once vistas restantes, en los subpaneles, en la campana ni en el login.**
+- **Sin cambios en los estados vacíos, errores, reintentos ni avisos de éxito.**
+- **Sin secretos ni datos personales nuevos.** No se agregan tokens, correos ni configuración.
+- **El contrato no cambia:** `/openapi.json` sigue con **79** operaciones y la matriz con **77**.
+- **La enmienda no reabre la marca ni el shell de la 029, ni altera el orden de la 015 ni el
+  contrato de la 030.** El roadmap se toca al cerrar, no en esta fase.
+
+### 13.9 Estrategia de pruebas y verificación
+
+#### 13.9.1 Componente
+
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.spec.ts` (nuevo):
+  - las seis variantes renderizan `data-variante` y el número esperado de `data-esqueleto-pieza`
+    según §13.6.2 (y `data-esqueleto-tarjeta` en `kanban`);
+  - `filas`/`columnas` por defecto y explícitos; `columnas` de `lista` no se afirma;
+  - `role="status"`, `aria-live="polite"`, ausencia de `aria-busy`, texto `sr-only` igual a
+    `etiqueta`;
+  - subárbol `aria-hidden` con las formas y cero descendientes enfocables;
+  - clases `animate-pulse` y `motion-reduce:animate-none`;
+  - host `data-variante` y ausencia de `styles`.
+- Sonda negativa de tipos: `// @ts-expect-error` sobre
+  `const varianteInvalida: VarianteEsqueleto = 'desconocida';`, con
+  `npx tsc -p tsconfig.spec.json --noEmit` como comando de verificación.
+
+#### 13.9.2 Vistas
+
+| Spec | Cambio |
+|---|---|
+| `dashboard.component.spec.ts` | Se actualiza el caso «AC-15: durante la carga identifica el estado pendiente» (Feature 009) para afirmar `app-esqueleto[data-variante="tarjetas"]` con «Cargando indicadores» y `app-esqueleto[data-variante="tabla"]` con «Cargando alertas de stock»; caso nuevo de reintento con datos previos que afirma el bloque `lista` de «Cargando actividad reciente»; caso de primera carga con `actividadDisponible()` falso que afirma la ausencia de `app-esqueleto[data-variante="lista"]`; `placeholder()` (`[role="status"]`) sigue siendo nulo tras la carga y durante el refresco |
+| `inventario.component.spec.ts` | Caso nuevo de carga del catálogo con `tabla`; caso nuevo «Gestión conserva Cargando el listado de gestión... y no recibe esqueleto» |
+| `tickets.component.spec.ts` | Caso nuevo de carga del tablero con `kanban`; caso o aserción de que el modal conserva «Cargando catálogos…» y no contiene `app-esqueleto`; los casos de refresco silencioso que afirman `not.toContain('Cargando tablero')` siguen verdes |
+| `ticket-detalle.component.spec.ts` | Caso nuevo de carga con `detalle`; el caso de refresco silencioso que afirma `not.toContain('Cargando pedido')` sigue verde |
+| `lista-ordenes.component.spec.ts` | Caso nuevo de carga con `tabla` de ocho columnas; caso con `?exito=creada` en vuelo que afirma dos regiones (aviso de éxito y esqueleto) y sus textos |
+
+#### 13.9.3 Build y contrato
+
+- `npx ng test --watch=false --browsers=ChromeHeadless` con `CHROME_BIN` apuntando a Edge.
+- `npx tsc -p tsconfig.spec.json --noEmit` para la sonda de tipos de AC-23.
+- `ng build` con presupuesto **`Initial Total`** y hash del bundle.
+- `git diff --stat` para confirmar que no hay cambios fuera de `frontend/` salvo la documentación de
+  cierre.
+- `/openapi.json` con 79 operaciones (sin cambios).
+
+#### 13.9.4 Recorrido en 4200 y matriz rol → vista
+
+| Vista | Roles que la recorren |
+|---|---|
+| Dashboard (`/dashboard`) | `ROLES_NEGOCIO`: Administrador, Bodeguero, Solicitante |
+| Inventario (`/inventario`) | `ROLES_NEGOCIO`: Administrador, Bodeguero, Solicitante |
+| Pedidos (`/tickets`) y detalle (`/tickets/:id`) | `ROLES_NEGOCIO`: Administrador, Bodeguero, Solicitante |
+| Compras, lista (`/compras`) | `ROLES_COMPRAS_ADMIN`: Administrador |
+| — | El Superadmin **no navega** ninguna de las cinco; su superficie es `/control/*` |
+
+La matriz sale de `frontend/src/app/core/auth/roles.ts` y de las rutas; **no** se exige «los cuatro
+roles en cada vista». El recorrido cubre:
+
+- la matriz de la tabla, a 1366, 1024 y 320 px;
+- red limitada (Slow 3G) para que el esqueleto sea observable;
+- `prefers-reduced-motion: reduce` emulado: sin pulso;
+- teclado: el foco no entra en el esqueleto;
+- consola sin errores; sin peticiones fallidas propias del cambio.
+
+#### 13.9.5 Recorrido en 8080
+
+- `docker compose -f docker-compose.yml build frontend` y `up -d --force-recreate frontend`.
+- Confirmar el hash del bundle servido y el ID de la imagen.
+- Humo autenticado: las cinco vistas muestran el esqueleto en su carga y el flujo básico responde.
+- Sin capturas obligatorias; se acepta confirmación del usuario con el hash y el ID.
+
+#### 13.9.6 Lo que no se prueba
+
+- No hay pruebas de backend: la enmienda no toca Python.
+- No se prueba el esqueleto con un servicio real de latencia variable; se usa la emulación de red del
+  navegador.
+- No se agregan pruebas E2E nuevas: los recorridos 4200/8080 son la evidencia manual.
+
+### 13.10 Riesgos y mitigación
+
+| Riesgo | Probabilidad | Impacto | Mitigación |
+|---|---|---|---|
+| Un selector de prueba que consulta `[role="status"]` encuentra el esqueleto y cambia de resultado | Media | Medio | El esqueleto conserva `role="status"` y desaparece al cargar; se revisan `dashboard.component.spec.ts` (marcador de carga), `inventario.component.spec.ts` (avisos de éxito de Gestión) y `ticket-detalle.component.spec.ts` (avisos de éxito); `lista-ordenes.component.spec.ts` no usa ese selector |
+| El lector de pantalla no anuncia la región al montarla | Media | Bajo | **R-EC-6:** riesgo aceptado; no se reintroduce `aria-busy`; la información queda disponible en el árbol de accesibilidad y en la navegación |
+| Varias instancias producen varios anuncios en el dashboard | Media | Bajo | Es deliberado: un anuncio por bloque con su etiqueta (indicadores, alertas y actividad si está); no se anuncia una vez por caja |
+| El esqueleto se muestra también en el refresco silencioso y hace parpadear | Baja | Alto | No se tocan los signals: el esqueleto se engancha al indicador que la 028 ya mantiene apagado; AC-33 |
+| La barra de filtros del tablero aparece al terminar la carga y desplaza el tablero | Alta | Bajo | **R-EC-4:** se acepta en esta pasada; moverla cambia el layout y queda fuera de alcance; el esqueleto evita el colapso del contenido |
+| La silueta no coincide con el contenido y el salto persiste | Media | Medio | La variante replica rejilla y número de columnas; se ajustan `filas`/`columnas` por bloque y se valida a 320/768/1366 |
+| El pulso molesta a usuarios sensibles al movimiento | Media | Bajo | `motion-reduce:animate-none` y emulación en 4200 |
+| El esqueleto parpadea en cargas muy rápidas | Alta | Bajo | **R-EC-5:** se acepta; no se añade un retraso artificial; se observa en el recorrido con Slow 3G y en local |
+| El nuevo spec o las aserciones rompen el conteo del índice de pruebas | Alta | Bajo | Actualizar `src/testing/funcional/README.md` y `src/testing/README.md` en la misma tarea; AC-39 |
+| El bundle supera el presupuesto | Baja | Bajo | La pieza es Tailwind y no agrega dependencias; se mide `Initial Total` (AC-36) |
+| La segunda pasada reabre el componente por la variante `formulario` | Baja | Medio | Se entregan las seis variantes ahora y se cubren en el spec del wrapper (D-23) |
+
+**R-EC-4 (R-4 de la spec de origen) — Filtros del tablero.** En el tablero de pedidos, la barra de
+filtros se renderiza dentro del mismo `@else` que el contenido; al terminar la carga aparece y puede
+desplazar el tablero unos píxeles. Moverla fuera del condicional cambiaría el layout y el
+comportamiento actual, así que **no** se hace en esta pasada. El esqueleto elimina el colapso del
+bloque de contenido, no el movimiento de controles que hoy dependen del estado cargado.
+
+**R-EC-5 (R-5 de la spec de origen) — Parpadeo en cargas rápidas.** Una carga resuelta en pocos
+milisegundos puede mostrar el esqueleto por un instante. No se añade un tiempo mínimo de exhibición:
+retrasaría la información y no está pedido; se observa en el recorrido con Slow 3G y en local.
+
+**R-EC-6 (R-6 de la spec de origen) — Anuncio no garantizado.** El anuncio de la región
+`role="status"` al montarla no está garantizado en todos los lectores de pantalla: algunos no
+anuncian el contenido de una región viva que aparece ya poblada. No se reintroduce `aria-busy`
+(diferiría el anuncio y, al destruirse el componente al terminar la carga, nunca pasaría a `false`).
+La información sigue disponible en el árbol de accesibilidad y en la navegación, y la estructura
+verificable —una región con su etiqueta por instancia— es lo que acredita la suite.
+
+### 13.11 Supuestos y dependencias
+
+- **Depende de:** la 028 (el refresco silencioso no enciende el indicador) y de las convenciones de
+  `shared/components/` de la 029. No depende de la 015 ni de la 030.
+- **Supone que** las cinco vistas conservan sus indicadores booleanos (`cargando`, `cargandoTablero`)
+  como fuente del estado de carga; no se agregan signals ni endpoints.
+- **Supone que** Tailwind 3.4 incluye `animate-pulse` y la variante `motion-reduce` sin cambios de
+  configuración.
+- **Supone que** `sr-only` está disponible (ya se usa en el proyecto) y que la estructura accesible se
+  puede verificar con el árbol de accesibilidad de DevTools; si el usuario dispone de lector de
+  pantalla, se comprueba además el anuncio al entrar a la vista.
+- **Supone que** hoy hay **53** specs bajo `frontend/src/app` (verificado), que el índice funcional
+  declara **50** (le faltan los tres de la 029) y que `src/testing/README.md` declara **42**; con el
+  spec nuevo serán **54** y ambos índices se corrigen (AC-39).
+- **Supone que** la suite parte de la línea base registrada (`ng test` 906 `SUCCESS`) y el índice aún
+  declara 864 casos; el conteo final se re-mide al cerrar. El build de referencia es
+  `main-D5N37BYW.js`, `Initial Total` 391,34 kB (02/Dic/2026).
+- **Supone que** el 8080 exige reconstruir la imagen del frontend (`AGENTS.md` §8.6); el backend no
+  interviene.
+- **Supone que** el usuario acepta que la segunda pasada se planifique por separado y que la
+  convención no se declare norma en `stack.md`/`AGENTS.md` hasta completar la cobertura (D-24).
+- **Aprobación requerida:** esta enmienda y su plan antes de tocar `frontend/` (`AGENTS.md` §7).
+
+### 13.12 Segunda pasada
+
+La **segunda pasada** de la enmienda cubrirá las **once vistas restantes** —sedes, departamentos,
+usuarios, dashboard SaaS, instituciones, capacidades, administradores del panel SaaS, necesidades de
+compra, nueva orden de compra, recepción de bodega y detalle de producto— reutilizando
+`app-esqueleto` y sus seis variantes. **No se rehace el componente**: se agregan consumidores y, si
+hace falta, se ajustan `filas`/`columnas`. Los subpaneles pequeños, la campana, el login y el
+placeholder de identidad del shell no forman parte de la segunda pasada salvo que se pidan
+explícitamente. Su planificación y ejecución quedan fuera de esta entrega.
+
+### 13.13 Impacto en pruebas y documentación
+
+#### 13.13.1 Archivos nuevos
+
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.ts`
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.html`
+- `frontend/src/app/shared/components/esqueleto/esqueleto.component.spec.ts`
+
+#### 13.13.2 Archivos que cambian
+
+- Las diez piezas de las cinco vistas (`*.component.ts` para importar el componente y
+  `*.component.html` para sustituir el marcador del bloque principal; los subpaneles no cambian).
+- Los cinco specs de vista listados en §13.9.2.
+- `frontend/src/testing/funcional/README.md` (50 → 54: los tres de la 029 que faltaban y el de la
+  enmienda) y `frontend/src/testing/README.md` (42 → 54).
+- Al cerrar: `MEMORY.md` y `roadmap.md`.
+
+**Delta sobre la estimación acordada (~20 archivos).** La estimación contaba dos specs; la
+verificación de AC-27…AC-31 exige una aserción nueva en **cada uno** de los cinco specs de vista (un
+caso mínimo por vista), además del spec del componente; y el índice funcional incorpora tres filas de
+la 029 que faltaban. El resto del impacto coincide: tres archivos del componente, diez de las cinco
+vistas, los dos índices de pruebas, los tres documentos SDD y los dos de estado.
+
+#### 13.13.3 Ocurrencias de «Cargando» fuera de alcance (se conservan)
+
+El grep de cierre debe devolver, además de las etiquetas nuevas de §13.6.4, exactamente estas
+ocurrencias en superficies que **no** se tocan:
+
+- `app.component.ts` — «Cargando identidad».
+- `administracion/sedes.component.html`, `departamentos.component.html` y `usuarios.component.html`.
+- `control/dashboard-saas.component.html`, `instituciones.component.html`,
+  `capacidades.component.html` y `administradores-control.component.html`.
+- `compras/necesidades.component.html`, `nueva-orden.component.html` y
+  `recepcion-bodega.component.html`.
+- `inventario/producto-detalle.component.html`.
+- `inventario/inventario.component.html` — «Cargando el listado de gestión...», «Cargando historial...»
+  y «Cargando filtros...».
+- `tickets/tickets.component.html` — «Cargando catálogos…».
+- `shared/components/campana-notificaciones/campana-notificaciones.component.html` — «Cargando
+  notificaciones…».
+
+Cualquier otra aparición en las cinco vistas de la primera pasada que no sea una de las etiquetas
+nuevas de §13.6.4 es un fallo de AC-32.
+
+### 13.14 Nota de coherencia — apariencia del login (02/Dic/2026)
+
+Por indicación del usuario del 02/Dic/2026, `APARIENCIA_INICIO_SESION`
+(`frontend/src/app/core/services/auth.service.ts`) usa:
+
+- `variables.colorPrimary = '#1a85b3'`, el azul intermedio del logo, para el botón primario de
+  Clerk (texto blanco por defecto). No es un cambio de la paleta general: el primario del resto de
+  la UI sigue siendo `#1a5296` y la superficie `#f7faff`.
+- `elements.logoBox = { display: 'none' }`: se oculta el logo interno de la tarjeta de Clerk; la
+  marca exterior (`app-marca`) se conserva en ambos logins.
+- `elements.rootBox/cardBox = 'w-full'` se mantiene.
+
+Esta nota reconcilia D-7, D-14 y AC-2 con el árbol; no cambia el alcance de la enmienda EC ni los
+AC de marca. Los textos de Clerk siguen en inglés (se descartó `@clerk/localizations`).
+
+### 13.15 Ajuste de marca del sidebar (02/Dic/2026)
+
+**Ajuste de marca del sidebar (02/Dic/2026):** el isotipo va directo sobre el fondo `slate-950`,
+sin contenedor blanco; se retiran `bg-white`, `shadow` y `p-1`, y AC-1/D-6/T3 se leen con este
+ajuste. El usuario validó este estado. El contenedor de `h-9 w-9` se conserva únicamente para
+alinear el isotipo con el wordmark y el botón de alternancia.
+
 ## Anexo A — Inventario de reemplazos por archivo
 
 | Archivo | Hoy | Reemplazo |
 |---|---|---|
-| `app.component.html` | Emoji de marca en el badge azul | `app-marca` `isotipo` + `logotipo-negativo` |
+| `app.component.html` | Emoji de marca en el encabezado del sidebar | `app-marca` `isotipo` + `logotipo-negativo` |
 | `app.component.html` | `☰` del toggle | `app-icono nombre="menu"` (20) |
 | `app.component.html` | `📊` Dashboard y Dashboard SaaS | `panel` (20) |
 | `app.component.html` | `📦` Inventario | `inventario` (20) |
@@ -1165,10 +2118,10 @@ flechas `→`/`←` dentro de textos y comentarios tampoco se migran.
 | Catálogo de marca | `shared/config/marca.ts`, cuatro variantes |
 | Wrapper de marca | `app-marca` con `img` y tamaño por host |
 | Assets | Cuatro copias a `public/marca/` + `favicon.svg`/`.ico` |
-| Sidebar | Badge blanco + `logotipo-negativo`; colapsado solo badge |
+| Sidebar | Isotipo directo sobre `slate-950` (sin badge blanco) + `logotipo-negativo`; colapsado solo isotipo |
 | Login institucional | `logo-completo` + `h1` sr-only |
 | Login de control | `logo-completo-azul` + `h1` «Portal de control» |
-| Apariencia de Clerk | `APARIENCIA_INICIO_SESION` (`colorPrimary #1a5296`, `rootBox/cardBox w-full`) |
+| Apariencia de Clerk | `APARIENCIA_INICIO_SESION` (`colorPrimary #1a85b3`, `rootBox/cardBox w-full`, `logoBox` oculto; ver §13.14) |
 | Paleta | Primario `#1a5296`; superficie `#f7faff` |
 | Favicon | Fondo blanco redondeado (`rect rx=14`) + isotipo embebido |
 | Shell | Sin píldora SaaS; rol en el bloque de identidad |

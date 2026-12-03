@@ -7,13 +7,27 @@
   </header>
 
   @if (cargando()) {
-    <p
-      role="status"
-      aria-live="polite"
-      class="rounded-xl border border-slate-100 bg-white p-8 text-center text-sm text-slate-500"
-    >
-      Cargando dashboard...
-    </p>
+    <!-- Un esqueleto por bloque de contenido (spec §13.6.3 y §13.7 regla 2):
+         indicadores y alertas siempre; actividad solo si la lectura previa la autorizó. -->
+    <app-esqueleto
+      variante="tarjetas"
+      [filas]="4"
+      [columnas]="4"
+      etiqueta="Cargando indicadores"
+    />
+    <app-esqueleto
+      variante="tabla"
+      [filas]="4"
+      [columnas]="5"
+      etiqueta="Cargando alertas de stock"
+    />
+    @if (actividadDisponible()) {
+      <app-esqueleto
+        variante="lista"
+        [filas]="4"
+        etiqueta="Cargando actividad reciente"
+      />
+    }
   } @else if (mensajeError()) {
     <div
       role="alert"

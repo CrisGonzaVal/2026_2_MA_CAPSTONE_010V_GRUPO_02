@@ -8,8 +8,8 @@ solo `src/main.ts`, así que nada de aquí entra en el bundle de producción.
 - [`clerk-falso.ts`](clerk-falso.ts) — doble del SDK `@clerk/clerk-js` que usan
   `core/services/auth.service.spec.ts`, `features/auth/login.component.spec.ts`
   y `features/control/control-login.component.spec.ts`.
-- [`funcional/README.md`](funcional/README.md) — índice de los 42 specs por tipo
-  (unitarios, integración y sistema/E2E).
+- [`funcional/README.md`](funcional/README.md) — índice de los 54 specs por tipo
+  (unitarios, integración y sistema/E2E), con 934 casos en la última corrida.
 - [`funcional/evidencias/README.md`](funcional/evidencias/README.md) — índice de
   las 16 evidencias de aceptación.
 - [`no_funcional/usabilidad/README.md`](no_funcional/usabilidad/README.md) y

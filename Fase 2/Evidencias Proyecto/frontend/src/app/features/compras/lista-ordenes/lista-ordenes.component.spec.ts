@@ -84,8 +84,11 @@ describe('ListaOrdenesComponent', () => {
 
   let fixture: ComponentFixture<ListaOrdenesComponent>;
   let httpMock: HttpTestingController;
+  /** Query de la ruta; el caso de `?exito=` lo sobrescribe antes del primer render. */
+  let parametrosConsulta: Record<string, string>;
 
   beforeEach(async () => {
+    parametrosConsulta = {};
     await TestBed.configureTestingModule({
       imports: [ListaOrdenesComponent],
       providers: [
@@ -94,7 +97,11 @@ describe('ListaOrdenesComponent', () => {
         provideRouter([]),
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+          useValue: {
+            get snapshot() {
+              return { queryParamMap: convertToParamMap(parametrosConsulta) };
+            },
+          },
         },
       ],
     }).compileComponents();
@@ -374,5 +381,102 @@ describe('ListaOrdenesComponent', () => {
     expect(texto()).toContain(
       'Sin pedidos cubiertos: compra para stock mínimo',
     );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Feature 029, enmienda EC: estado de carga de la lista (T19; AC-31)
+  //
+  // La lista sustituye «Cargando órdenes de compra...» por un esqueleto `tabla`
+  // de cinco filas y ocho columnas —las de la tabla real—. El aviso de éxito de
+  // `?exito=` conserva su propia región `role="status"` y convive con el
+  // esqueleto durante la carga: cada región anuncia lo suyo y no se fusionan.
+  // ---------------------------------------------------------------------------
+
+  describe('estados de carga de la lista (Feature 029, enmienda EC)', () => {
+    /** Esqueleto de la tabla de órdenes, o `null` si no está renderizado. */
+    function esqueletoLista(): HTMLElement | null {
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        'app-esqueleto[data-variante="tabla"]',
+      );
+    }
+
+    it('AC-31: durante la carga la lista es un esqueleto de tabla de ocho columnas', () => {
+      fixture.detectChanges();
+
+      const esqueleto = esqueletoLista();
+      expect(esqueleto).withContext('esqueleto de la lista').toBeTruthy();
+      if (esqueleto === null) {
+        return;
+      }
+
+      expect(esqueleto.getAttribute('role')).toBe('status');
+      expect(esqueleto.textContent).toContain('Cargando órdenes de compra');
+
+      // Cinco filas (`filas = 5`) de ocho celdas cada una (`columnas = 8`).
+      const filasEsqueleto = Array.from(
+        esqueleto.querySelectorAll<HTMLElement>('[data-esqueleto-pieza]'),
+      );
+      expect(filasEsqueleto.length).toBe(5);
+      expect(filasEsqueleto[0]!.children.length).toBe(8);
+
+      // El marcador antiguo desaparece; la cabecera y los filtros no se mueven.
+      const raiz = fixture.nativeElement as HTMLElement;
+      expect(texto()).not.toContain('Cargando órdenes de compra...');
+      expect(texto()).toContain('Órdenes de compra');
+      expect(raiz.querySelector('#lista-estado')).toBeTruthy();
+      expect(raiz.querySelector('#lista-sede')).toBeTruthy();
+      expect(raiz.querySelector('a[href="/compras/nueva"]')).toBeTruthy();
+
+      // Al resolverse la lectura, el esqueleto se retira y la tabla aparece.
+      httpMock.expectOne(RUTA_SEDES).flush(SEDES);
+      peticionOrdenes().flush([orden()]);
+      fixture.detectChanges();
+
+      expect(esqueletoLista()).toBeNull();
+      expect(texto()).toContain('Papelera Nacional SpA');
+    });
+
+    it('AC-31: el aviso de éxito de ?exito=creada conserva su región y convive con el esqueleto', () => {
+      parametrosConsulta = { exito: 'creada' };
+      fixture.detectChanges();
+
+      // Dos regiones vivas distintas durante la carga: aviso y esqueleto.
+      const regiones = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          '[role="status"]',
+        ),
+      );
+      expect(regiones.length).toBe(2);
+
+      const esqueleto = esqueletoLista();
+      expect(esqueleto).withContext('esqueleto de la lista').toBeTruthy();
+      if (esqueleto === null) {
+        return;
+      }
+      expect(regiones).toContain(esqueleto);
+      expect(esqueleto.textContent).toContain('Cargando órdenes de compra');
+
+      const aviso = regiones.find(
+        (region) =>
+          region !== esqueleto &&
+          (region.textContent ?? '').includes('Orden de compra creada en borrador.'),
+      );
+      expect(aviso).withContext('aviso de éxito').toBeTruthy();
+      expect(aviso).not.toBe(esqueleto);
+      expect(esqueleto.contains(aviso!)).toBe(false);
+      expect(aviso!.contains(esqueleto)).toBe(false);
+      expect(aviso!.getAttribute('aria-live')).toBe('polite');
+
+      // La carga termina: el esqueleto se retira y el aviso sigue en su región.
+      httpMock.expectOne(RUTA_SEDES).flush(SEDES);
+      peticionOrdenes().flush([orden()]);
+      fixture.detectChanges();
+
+      expect(esqueletoLista()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[role="status"]')).toBe(
+        aviso!,
+      );
+      expect(texto()).toContain('Orden de compra creada en borrador.');
+    });
   });
 });

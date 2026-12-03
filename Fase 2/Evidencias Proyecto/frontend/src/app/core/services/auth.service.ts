@@ -66,15 +66,23 @@ export type CargadorClerk = () => Promise<InstanciaClerk>;
  * centrado en el bloque `max-w-md`. Estas clases la estiran al ancho del
  * contenedor. Solo ajustan ancho/centrado: colores y tipografía siguen siendo
  * la identidad visual de Clerk.
+ *
+ * `logoBox` se oculta porque ese logo es el de la app configurado en Clerk y
+ * ya se muestra la marca fuera de la tarjeta; duplicarlo dentro no aporta.
+ *
+ * `colorPrimary` toma el azul intermedio del logo (`#1a85b3`, 48 % del
+ * gradiente brillante) para el botón primario; Clerk deriva el hover y el
+ * texto queda blanco por defecto.
  */
 export const APARIENCIA_INICIO_SESION = {
   variables: {
-    colorPrimary: '#1a5296',
+    colorPrimary: '#1a85b3',
   },
   elements: {
     rootBox: 'w-full',
     cardBox: 'w-full max-w-full',
     card: 'w-full',
+    logoBox: { display: 'none' },
   },
 } as const;
 

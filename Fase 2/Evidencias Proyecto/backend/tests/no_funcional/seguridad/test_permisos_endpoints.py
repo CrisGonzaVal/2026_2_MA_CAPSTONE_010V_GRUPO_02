@@ -749,6 +749,84 @@ def test_inventario_de_rutas_igual_a_la_matriz_d3():
     assert operaciones_reales == set(permisos.MATRIZ_PERMISOS)
 
 
+def test_openapi_descripciones_de_lectura_por_sede_y_departamento_ac_42():
+    """AC-42: contrato 77/79 y descripciones del alcance por sede/departamento.
+
+    La enmienda 03/Dic/2026 no crea rutas, parametros, DTO ni codigos: las
+    descripciones de lista, detalle, historial, catalogo, rechazo y badge
+    documentan el recorte por rol; `GET /tickets/` conserva solo `estado_id` y
+    los payloads de alta/edicion no aceptan `sede_id`, `departamento_id` ni
+    `institucion_id` del cliente.
+    """
+    esquema = app.openapi()
+    paths = esquema["paths"]
+    operaciones = [
+        (metodo.upper(), ruta)
+        for ruta, item in paths.items()
+        for metodo in item
+        if metodo in _METODOS_HTTP
+    ]
+    assert len(paths) == 67
+    assert len(operaciones) == 79
+    assert len([1 for _, ruta in operaciones if ruta.startswith("/api/v1/")]) == 77
+    assert sorted(
+        ruta for _, ruta in operaciones if not ruta.startswith("/api/v1/")
+    ) == ["/", "/health"]
+
+    parametros = paths["/api/v1/tickets/"]["get"].get("parameters", [])
+    assert [parametro["name"] for parametro in parametros] == ["estado_id"], (
+        "GET /tickets/ solo admite estado_id; la sede y el departamento "
+        "salen de la identidad"
+    )
+
+    def descripcion(ruta: str, metodo: str) -> str:
+        return paths[ruta][metodo]["description"].lower()
+
+    lista = descripcion("/api/v1/tickets/", "get")
+    for termino in (
+        "bodeguero",
+        "sede",
+        "administrador",
+        "solicitante",
+        "departamento",
+        "403",
+    ):
+        assert termino in lista, (termino, lista)
+
+    detalle = descripcion("/api/v1/tickets/{ticket_id}", "get")
+    for termino in (
+        "bodeguero",
+        "sede",
+        "solicitante",
+        "departamento",
+        "solo del due",
+        "404",
+    ):
+        assert termino in detalle, (termino, detalle)
+
+    historial = descripcion("/api/v1/tickets/{ticket_id}/historial", "get")
+    for termino in ("sede", "departamento", "404"):
+        assert termino in historial, (termino, historial)
+
+    catalogo = descripcion("/api/v1/tickets/catalogos", "get")
+    for termino in ("solicitante", "departamento", "institucional"):
+        assert termino in catalogo, (termino, catalogo)
+
+    rechazo = descripcion("/api/v1/tickets/{ticket_id}/rechazo", "post")
+    for termino in ("bodeguero", "su sede", "sin mutar", "404"):
+        assert termino in rechazo, (termino, rechazo)
+
+    badge = descripcion("/api/v1/tickets/acciones-pendientes", "get")
+    for termino in ("bodeguero", "sede", "solicitante", "departamento", "403"):
+        assert termino in badge, (termino, badge)
+
+    for nombre in ("TicketCrear", "TicketEditar"):
+        propiedades = set(esquema["components"]["schemas"][nombre]["properties"])
+        assert not {"sede_id", "departamento_id", "institucion_id"} & propiedades, (
+            f"{nombre} no puede aceptar el ambito desde el cliente"
+        )
+
+
 def test_operacion_dashboard_declarada_solo_para_los_roles_institucionales():
     """Feature 017 (D-9/AC-15): dashboard para los tres roles institucionales.
 

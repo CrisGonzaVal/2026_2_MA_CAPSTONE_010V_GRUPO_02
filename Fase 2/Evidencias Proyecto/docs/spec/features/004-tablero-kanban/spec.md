@@ -1279,3 +1279,20 @@ se agrupan en «Terminados».
   usuario** —**sin capturas**, excepción aceptada— y vive en
   [`evidencia/enmienda-sede-bodeguero.md`](evidencia/enmienda-sede-bodeguero.md). `roadmap.md` y
   `MEMORY.md` registran el cierre sin reescribir la historia de la 004.
+- **Residual de D-18 cerrado por la enmienda 007, cerrada el 04/Dic/2026.** La enmienda post-cierre de la Feature 007 «lectura de tickets —
+  Bodeguero por sede, Solicitante por departamento» lleva al servidor la regla que esta §9
+  resolvió como presentación: `GET /tickets/`, `GET /tickets/{id}`,
+  `GET /tickets/{id}/historial` y `POST /tickets/{id}/rechazo` quedan acotados a
+  `usuario.sede_id` para el rol exacto `Bodeguero`. Esta §9 **no se reabre ni se reescribe**:
+  su filtro de presentación se conserva como defensa en profundidad y AC-38 sigue siendo
+  cierto para el diff de esta §9 (solo frontend). La nota solo registra que el residual
+  de autorización que D-18 dejó aceptado se cierra en la 007. El alcance de lectura del
+  Solicitante por departamento también se registra en la 007 y no cambia esta §9, que sigue
+  siendo solo del Bodeguero. La 004 sigue cerrada.
+- **Lectura de AC-33, §9.2 y §9.5 tras la 007 (03/Dic/2026).** La frase de AC-33 «el
+  Solicitante ve exactamente los pedidos propios que devolvió el servidor» se lee, tras esta
+  enmienda de la 007, como «los pedidos de su departamento que devolvió el servidor». La
+  misma lectura alcanza §9.2 (punto 3) y §9.5 (regla 5) cuando dicen «los suyos» o «sus
+  pedidos»: se leen como «los de su departamento». AC-33 y §9.2/§9.5 no se reescriben; su
+  evidencia del 03/Dic/2026 queda como registro y el filtro de esta §9 sigue siendo solo del
+  Bodeguero.

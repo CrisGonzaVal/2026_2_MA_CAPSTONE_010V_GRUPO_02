@@ -523,6 +523,31 @@ def test_catalogos_solicitante_solo_su_institucion(motor, particion):
     assert particion["producto_ajeno_id"] not in productos
 
 
+def test_catalogo_solicitante_incluye_su_departamento_ac_48(motor, particion):
+    """AC-48: `solicitantes` del Solicitante se acota a su departamento.
+
+    Incluye a todos los usuarios del departamento, cualquiera sea su rol, y
+    excluye a los de otras instituciones; las cuatro listas del contrato se
+    conservan.
+    """
+    with _cliente(
+        motor, "Solicitante", particion["departamento_id"], particion["solicitante_id"]
+    ) as cliente:
+        respuesta = cliente.get(RUTA_CATALOGOS)
+    assert respuesta.status_code == 200, respuesta.text
+
+    cuerpo = respuesta.json()
+    assert set(cuerpo) == {"prioridades", "estados", "productos", "solicitantes"}
+    solicitantes = {s["usuario_id"]: s for s in cuerpo["solicitantes"]}
+    assert set(solicitantes) == {
+        particion["usuario_id"],
+        particion["solicitante_id"],
+    }
+    assert solicitantes[particion["usuario_id"]]["nombre"] == "Ana"
+    assert solicitantes[particion["solicitante_id"]]["nombre"] == "Sofi"
+    assert particion["usuario_ajeno_id"] not in solicitantes
+
+
 def test_catalogos_bodeguero_ajeno_no_suma_stock_propio(motor, particion):
     with _cliente(motor, "Bodeguero", particion["dep_ajeno_id"]) as cliente:
         respuesta = cliente.get(RUTA_CATALOGOS)
@@ -842,7 +867,12 @@ def test_retiro_revierte_todo_si_el_commit_falla(motor, particion):
     finally:
         monkeypatch.undo()
 
-    with _cliente(motor, "Bodeguero", particion["departamento_id"]) as cliente:
+    with _cliente(
+        motor,
+        "Bodeguero",
+        particion["departamento_id"],
+        sede_id=particion["sede_propia_id"],
+    ) as cliente:
         _verificar_sin_efectos(
             cliente,
             motor,

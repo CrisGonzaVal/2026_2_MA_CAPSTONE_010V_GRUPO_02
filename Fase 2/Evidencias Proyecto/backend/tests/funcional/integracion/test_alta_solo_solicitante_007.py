@@ -712,6 +712,9 @@ def test_ticket_historico_de_autor_bodeguero_conserva_su_autoria_ac_31(
     sede = asegurar_sede_de_departamento(motor, datos_base)
     estados = instalar_catalogo_ciclo_vida(motor)
     autor = actuar_como("Bodeguero")
+    # Enmienda 03/Dic/2026 (AC-39): la lectura del Bodeguero exige su sede; el
+    # ticket historico ya se siembra en la sede del departamento.
+    autor.usuario.sede_id = sede["sede_id"]
     autor_id = autor.usuario.usuario_id
     ticket_id = _sembrar_ticket_historico(
         motor,

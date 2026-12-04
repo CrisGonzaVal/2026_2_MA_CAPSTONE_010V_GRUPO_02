@@ -58,11 +58,14 @@ def _cliente_administrador(motor, datos):
 
 
 def _cliente_bodeguero(motor, datos):
+    # Enmienda 03/Dic/2026 (AC-39): el rechazo del Bodeguero exige su sede; el
+    # alta via API deja el ticket en la sede del departamento.
     return cliente_con_rol(
         motor,
         "Bodeguero",
         departamento_id=datos["departamento_id"],
         usuario_id=datos["usuarios_inst01"]["Bodeguero"],
+        sede_id=datos["sede_id"],
     )
 
 

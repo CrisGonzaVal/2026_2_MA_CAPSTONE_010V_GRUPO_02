@@ -30,10 +30,12 @@ from app.core.config import VERSION_ESQUEMA_OBJETIVO
 from app.main import app
 from app.models import (
     CAPACIDADES,
+    Departamento,
     FuncionInstitucion,
     InstitucionControl,
     MapaUsuarioEsquema,
     Ticket,
+    Usuario,
     VersionEsquema,
 )
 
@@ -110,11 +112,14 @@ def _cliente_solicitante(motor, datos):
 
 
 def _cliente_bodeguero(motor, datos):
+    # Enmienda 03/Dic/2026 (AC-39): la sede del actor es una precondicion del
+    # alcance; `sembrar_mundo_013` deja los tickets en la sede del departamento.
     return cliente_con_rol(
         motor,
         "Bodeguero",
         departamento_id=datos["departamento_id"],
         usuario_id=datos["usuarios_inst01"]["Bodeguero"],
+        sede_id=datos["sede_id"],
     )
 
 
@@ -467,13 +472,53 @@ def test_superadmin_lee_detalle_e_historial_ac_19(motor, datos_013):
         }
 
 
+def _sembrar_usuario_de_otro_departamento(motor, datos) -> int:
+    """Usuario de un segundo departamento de INST01 para el 404 de AC-45/AC-46.
+
+    El «ajeno» del caso historico era el Administrador del **mismo**
+    departamento, que con la enmienda 03/Dic/2026 pasa a 200. Para conservar el
+    404 de lectura hace falta un autor de otro departamento de la misma
+    institucion (el aislamiento institucional se acredita en AC-51).
+    """
+    with sesion(motor) as db:
+        rol_id = db.get(Usuario, datos["usuarios_inst01"]["Solicitante"]).rol_id
+        departamento = Departamento(
+            nombre_dep="Departamento Ajeno 013",
+            descripcion="Segundo departamento de la institucion propia",
+            institucion_id=datos["inst_propia"],
+        )
+        db.add(departamento)
+        db.flush()
+        usuario = Usuario(
+            nombre="Ajeno",
+            apellido="Departamento",
+            correo="ajeno.departamento.013@compustock.cl",
+            departamento_id=departamento.departamento_id,
+            rol_id=rol_id,
+        )
+        db.add(usuario)
+        db.commit()
+        return usuario.usuario_id
+
+
 def test_solicitante_lee_su_detalle_y_no_el_ajeno_ac_19(motor, datos_013):
-    """AC-19: el Solicitante lee los suyos; el ajeno responde 404 oculto."""
+    """AC-19 (enmienda 03/Dic/2026, AC-45/AC-46): lectura = departamento.
+
+    El Solicitante lee el detalle y el historial de lo propio y de un colega del
+    mismo departamento (aqui, el Administrador); un pedido de otro departamento
+    de la misma institucion responde 404 oculto. La escritura sigue siendo solo
+    del dueño (AC-47).
+    """
     propio = sembrar_ticket(
         motor, datos_013,
         usuario_id=datos_013["usuarios_inst01"]["Solicitante"],
     )
-    ajeno = sembrar_ticket(motor, datos_013, usuario_id=datos_013["usuario_id"])
+    colega = sembrar_ticket(motor, datos_013, usuario_id=datos_013["usuario_id"])
+    ajeno = sembrar_ticket(
+        motor,
+        datos_013,
+        usuario_id=_sembrar_usuario_de_otro_departamento(motor, datos_013),
+    )
 
     with _cliente_solicitante(motor, datos_013) as cliente:
         respuesta_propio = cliente.get(f"/api/v1/tickets/{propio}")
@@ -482,10 +527,20 @@ def test_solicitante_lee_su_detalle_y_no_el_ajeno_ac_19(motor, datos_013):
         assert respuesta_propio.json()["detalles"], (
             "el detalle debe traer los items con sus cantidades"
         )
+        historial_propio = cliente.get(f"/api/v1/tickets/{propio}/historial")
+        assert historial_propio.status_code == 200, historial_propio.text
+
+        respuesta_colega = cliente.get(f"/api/v1/tickets/{colega}")
+        assert respuesta_colega.status_code == 200, respuesta_colega.text
+        historial_colega = cliente.get(f"/api/v1/tickets/{colega}/historial")
+        assert historial_colega.status_code == 200, historial_colega.text
 
         respuesta_ajeno = cliente.get(f"/api/v1/tickets/{ajeno}")
         assert respuesta_ajeno.status_code == 404
         assert respuesta_ajeno.json()["detail"] == DETALLE_TICKET_NO_ENCONTRADO
+        historial_ajeno = cliente.get(f"/api/v1/tickets/{ajeno}/historial")
+        assert historial_ajeno.status_code == 404
+        assert historial_ajeno.json()["detail"] == DETALLE_TICKET_NO_ENCONTRADO
 
 
 @pytest.mark.parametrize("fabrica", ["administrador", "bodeguero"])

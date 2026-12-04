@@ -493,3 +493,279 @@ Reglas de uso:
 en su comportamiento, `GET /tickets/catalogos`, listado/detalle/historial, tablero, aprobación,
 despacho, rechazo, anulación, edición, `PATCH /estado`, confirmación de entrega, cobertura 021
 ni Compras.
+
+---
+
+## Enmienda de lectura por sede y departamento (03/Dic/2026)
+
+> Plan de la enmienda **aprobada** en `spec.md` (D-19…D-31, AC-35…AC-53). Es un cambio
+> **backend-only** de alcance de lectura: el Bodeguero lee por sede, el Solicitante por
+> departamento y la escritura del Solicitante sigue siendo del dueño. No cambia la matriz
+> (**77**), el número de operaciones de OpenAPI (**79**), DTO, DDL, semilla, modelo ni frontend
+> de producción. La 004 §9
+> sigue siendo solo del Bodeguero y se conserva como defensa en profundidad.
+
+### 1. Enfoque técnico por capa
+
+#### 1.1 Helpers de colección
+
+- **`_acotar_consulta_tickets` (lista y badge).** Para `Bodeguero`, añade
+  `Ticket.sede_id == identidad.usuario.sede_id`; si la sede es `None`, devuelve un conjunto
+  vacío mediante una guardia explícita (predicado imposible o retorno vacío), nunca
+  `Ticket.sede_id IS NULL` ni fallback a la institución. Para `Solicitante`, añade el join
+  `Ticket.usuario_id == Usuario.usuario_id` y
+  `Usuario.departamento_id == identidad.usuario.departamento_id`; sin departamento, la guardia
+  interna devuelve vacío, pero la operación responde **403** antes por
+  `_institucion_para_acciones` (y `_institucion_efectiva` en el catálogo). Administrador y
+  Superadmin conservan su rama actual.
+- **`_acotar_consulta_solicitantes` (catálogo).** Para `Solicitante`, filtra
+  `Usuario.departamento_id == identidad.usuario.departamento_id` y devuelve **todos** los
+  usuarios del departamento, cualquiera sea su rol. Sin departamento, la guardia interna
+  devuelve vacío; `obtener_catalogos` ya responde **403** antes por `_institucion_efectiva`.
+  Administrador y Bodeguero conservan su catálogo institucional.
+- **`_institucion_para_acciones`.** No se reordena ni se relaja: para el Solicitante sin
+  departamento sigue resolviendo `usuario → departamento → institución` y responde **403**
+  antes de la consulta y de cualquier mutación. Es la fuente del 403 en listado, badge y
+  `_respuesta_ticket_con_proceso`; el helper de ticket replica la misma comprobación para
+  detalle, historial y escrituras.
+
+#### 1.2 Helper de ticket con modo explícito
+
+`_verificar_alcance_de_ticket` recibe un **modo explícito** `lectura | escritura`, con
+**`escritura` por defecto**. Una llamada nueva no amplía la lectura por accidente: solo
+`obtener_ticket_detalle` y `obtener_historial_ticket` pasan `lectura`; `editar_ticket`,
+`_cambiar_a_anulado` (anulación/rechazo) y `confirmar_entrega` usan el modo por defecto.
+
+- **Bodeguero.** Mantiene la comprobación de institución y añade la de sede: si
+  `usuario.sede_id` es `None`, el acceso a un ticket existente responde **404**; si
+  `ticket.sede_id` es `None` o distinto, **404**. La institución no resoluble con sede
+  responde **403** en las operaciones que resuelven institución. El **retiro no usa esta
+  rama**: comprueba la sede localmente antes de invocar el helper y conserva el orden
+  409/404 de la 013 (ver §1.3).
+- **Solicitante.** El modo solo cambia su rama:
+  - `lectura`: resuelve el **departamento actual del autor** (`Usuario.departamento_id` por
+    `ticket.usuario_id`). Autor inexistente o sin departamento → **404**; autor de otro
+    departamento → **404**; mismo departamento → **200** (incluido el detalle/historial de un
+    colega).
+  - `escritura`: compara `ticket.usuario_id == identidad.usuario.usuario_id`; un ticket de un
+    colega responde **404** sin mutar. El dueño conserva las reglas de la 013.
+  - **Sin departamento:** **403** antes de la comprobación de propiedad, estado o motivo y
+    antes de cualquier mutación. El 403 aplica a un ticket existente; un **id inexistente
+    conserva el 404** de la carga previa porque los llamadores cargan el ticket antes del
+    helper. No se reordena esa carga.
+- **Administrador/Superadmin.** Conservan sus ramas; el modo es inerte para ellos.
+
+#### 1.3 Retiro: orden 409/404 de la 013 intacto
+
+`registrar_retiro_ticket` conserva su secuencia y **no** se migra al modo lectura/escritura del
+Solicitante:
+
+1. `sede_del_alcance_por_rol` → **409** si el Bodeguero no tiene sede, antes de mirar el
+   ticket.
+2. Carga del ticket → **404** si no existe.
+3. `ticket.sede_id is None` → **409** (precondición de la 013).
+4. `ticket.sede_id != sede_bodeguero` → **404**.
+5. Comprobación de institución al invocar el helper (solo cuando la sede ya es la correcta).
+6. Resto de la transacción de retiro.
+
+Para no convertir el 409 en 404, las comprobaciones locales de sede del retiro se resuelven
+**antes** de invocar el helper; el helper solo se invoca cuando la sede ya es la correcta y
+aplica la comprobación de institución. La regresión son los cuatro casos de
+`test_retiro_sede_013.py` y el caso nuevo de ticket sin sede.
+
+#### 1.4 Rechazo, detalle, historial y escrituras
+
+- **Rechazo (`_cambiar_a_anulado`).** El helper en modo escritura aplica la sede del Bodeguero
+  antes de estado/motivo: ticket de otra sede o con `sede_id` nulo → **404** sin mutar; ticket
+  de su sede en `EnRevision` → **200** y transición normal. El Solicitante no tiene esta
+  operación (403 de matriz).
+- **Detalle e historial.** Cargan el ticket (404 si no existe) y llaman al helper en modo
+  lectura: Bodeguero por sede; Solicitante por departamento; Administrador por institución.
+  El 403 del Solicitante sin departamento se resuelve sobre un ticket existente.
+- **Editar, anular y confirmar.** El helper en modo escritura conserva la propiedad del
+  Solicitante; un ticket de colega → 404 sin mutar. `confirmar_entrega` mantiene además su
+  comprobación explícita de propiedad y el 403 de departamento se resuelve antes del estado y
+  del `commit`; no se deja un commit seguido de 403.
+- **Badge 016.** `contar_acciones_pendientes` conserva el prefiltro de lectura y la matriz pura
+  `_calcular_accion_pendiente`; el Solicitante sigue contando solo sus `Cerrado` sin confirmar.
+  Los tickets de colegas del departamento no suman. Sin departamento → 403, no `{total: 0}`.
+
+#### 1.5 Contrato, docstrings y frontend
+
+- **OpenAPI.** Solo se actualizan descripciones de `GET /tickets/`, `GET /tickets/{id}`,
+  `GET /tickets/{id}/historial`, `GET /tickets/catalogos`, `POST /tickets/{id}/rechazo` y
+  `GET /tickets/acciones-pendientes`. No cambian rutas, parámetros, `response_model`, DTO,
+  códigos ni número de operaciones (77/79).
+- **Docstrings.** `_acotar_consulta_tickets`, `_verificar_alcance_de_ticket`, `listar_tickets`,
+  `contar_acciones_pendientes` y `obtener_ticket_detalle` dejan de describir «Solicitante solo
+  sus tickets»/«Bodeguero su institución». Se añade `_acotar_consulta_solicitantes` si su
+  docstring conserva la semántica anterior.
+- **Frontend.** Sin cambios de producción. El tablero del Solicitante ya muestra lo que la API
+  devuelve (`calcularAlcance` no acota a ese rol) y el detalle ya oculta editar/anular/confirmar
+  con `esDueno` (`ticket-detalle.component.ts`); los specs existentes son regresión. El filtro
+  de la 004 §9 sigue siendo solo del Bodeguero y se conserva como defensa en profundidad.
+
+### 2. Archivos que se modifican
+
+| Archivo | Responsabilidad | AC |
+|---|---|---|
+| `backend/app/services/ticket_service.py` | Filtros de lista/badge/catálogo, helper de ticket con modo explícito, 403 sin departamento, sede del Bodeguero, rechazo y orden del retiro. | AC-35…AC-51 |
+| `backend/app/api/v1/endpoints/tickets.py` | Descripciones OpenAPI de lista, detalle, historial, catálogo, rechazo y badge; sin cambios de contrato. | AC-42, AC-52 |
+| `backend/tests/funcional/integracion/test_tickets_alcance.py` | Casos nuevos de sede/departamento, 403 sin departamento, escrituras de no-dueño y ajuste de `test_bodeguero_lista_solo_su_institucion`. | AC-35…AC-51 |
+| `backend/tests/funcional/integracion/test_retiro_sede_013.py` | Regresión de los cuatro casos 409/404 y del orden del retiro. | AC-39, AC-42 |
+| `backend/tests/funcional/integracion/test_acciones_pendientes_016.py` | Regresión del badge del Solicitante (solo dueño) y 403 sin departamento. | AC-49 |
+| `backend/tests/funcional/integracion/test_modal_ticket.py` y `test_tickets_institucional.py` | Catálogo `solicitantes` del Solicitante por departamento y conservación de las cuatro listas. | AC-48 |
+| `backend/tests/funcional/integracion/test_ciclo_vida_autorizacion_013.py`, `test_ciclo_vida_edicion_013.py`, `test_ciclo_vida_confirmacion_013.py`, `test_flujo_aprobacion_entrega_013.py` | Ajustar la lectura del colega a 200 y conservar el 404 de las escrituras de no-dueño. | AC-45…AC-47 |
+| `backend/tests/no_funcional/seguridad/test_permisos.py` y `test_permisos_endpoints.py` | Matriz 77/79 y descripciones OpenAPI. | AC-42, AC-52 |
+| `frontend/src/app/features/tickets/ticket-detalle.component.spec.ts` | Solo regresión de las acciones de no-dueño; sin cambio de producción. | AC-47, AC-52 |
+| `docs/spec/features/007-control-acceso-roles/evidencia/enmienda-lectura-tickets.md` (nuevo al cerrar) | Tests, conteos, contrato, manual 4200/8080 y limitaciones. | AC-43, AC-53 |
+| `docs/spec/features/004-tablero-kanban/spec.md` | Nota §9.9 ya actualizada: AC-33/§9.2/§9.5 se leen como departamento; el filtro sigue solo del Bodeguero. | AC-42 |
+
+### 3. Decisiones técnicas
+
+#### DT-1 — Modo explícito con escritura por defecto
+
+El helper recibe `modo` con default `escritura`; solo detalle e historial pasan `lectura`. Una
+llamada nueva a `_verificar_alcance_de_ticket` no amplía la lectura por olvido.
+
+**Alternativa descartada:** un booleano `solo_lectura=False` o dos helpers separados. El
+booleano invita a olvidarlo y dos helpers duplican la rama de institución/sede; el literal
+explícito deja el default del lado seguro.
+
+#### DT-2 — Guardias internas, nunca `IS NULL`
+
+Los filtros de sede/departamento se resuelven con un retorno vacío o predicado imposible cuando
+el actor no tiene sede/departamento. No se usa `== None` en SQLAlchemy ni `None == None` en
+Python: la primera devolvería filas con `sede_id`/`departamento_id` nulo y la segunda haría
+coincidir un actor sin sede con un ticket sin sede.
+
+**Alternativa descartada:** confiar en que las columnas son `NOT NULL` o en que el frontend no
+llega a ese estado. El estado es defensivo y debe fallar cerrado.
+
+#### DT-3 — El retiro conserva su orden 409/404
+
+La comprobación local de sede del retiro se resuelve antes del helper: 409 para el ticket sin
+sede y 404 para la sede distinta. El helper solo se invoca después, cuando la sede ya es la
+correcta, y aplica la comprobación de institución. No se adelanta el 404 de `sede_id` nulo.
+
+**Alternativa descartada:** reutilizar sin más la rama de sede del helper en el retiro. Convertiría
+el 409 del ticket sin sede en 404 y rompería AC-56 de la 013.
+
+#### DT-4 — El 403 sin departamento no reordena la carga del ticket
+
+El 403 de D-31 se aplica a tickets existentes. Los llamadores siguen cargando el ticket y
+devolviendo 404 si no existe; después el helper responde 403 si el actor no tiene departamento.
+No se mueve la carga detrás del helper ni se promete 403 para un id inexistente.
+
+**Alternativa descartada:** resolver el departamento antes de cargar el ticket para “garantizar”
+403. Cambiaría la precedencia de un id inexistente y obligaría a tocar el orden de todas las
+operaciones.
+
+#### DT-5 — El catálogo del Solicitante incluye todos los roles del departamento
+
+`SolicitanteRespuesta` ya publica `correo`; el catálogo del Solicitante expone los usuarios de
+su departamento, cualquiera sea su rol, para resolver el autor de tickets como #8 (autor
+Bodeguero). Es una exposición intra-departamento, sin campo nuevo.
+
+**Alternativa descartada:** incluir solo el rol Solicitante. Dejaría «Usuario #id» en el
+tablero para pedidos autorizados por Bodeguero/Administrador del departamento.
+
+#### DT-6 — Sin frontend de producción y sin rebuild de 8080 por esta enmienda
+
+El tablero ya pinta lo que devuelve la API y el detalle ya oculta las acciones de no-dueño. No
+se agrega filtro de departamento en el cliente ni se toca la 004. El 8080 es backend-only: el
+frontend ya está en la imagen actual; no requiere rebuild si no cambia el frontend, pero el
+humo debe verificar la vista y documentar la decisión.
+
+**Alternativa descartada:** replicar el filtro en el tablero. Duplicaría la regla del servidor y
+haría que el cliente pareciera autoridad de alcance.
+
+### 4. Estrategia TDD y pruebas
+
+1. **Rojo de fixtures y casos.** Ampliar `ambito_tickets` con una **segunda sede de
+   `INST-001`** para AC-36/37/38 y un **segundo departamento de `INST-001`** para AC-44. Añadir
+   los casos de Bodeguero (sede propia/otra/nula/sin sede/institución no resoluble/rechazo) y
+   de Solicitante (departamento propio/otro/institución, colega en detalle/historial, escritura
+   de colega 404, sin departamento 403 en lista/badge/catálogo/detalle/historial/escrituras,
+   catálogo de departamento). Ajustar `test_bodeguero_lista_solo_su_institucion` para pasar
+   `sede_id` o sustituirlo por AC-35.
+2. **Verde de colecciones.** Implementar `_acotar_consulta_tickets` y
+   `_acotar_consulta_solicitantes`; dejar listado, badge y catálogo en verde. Comprobar que el
+   Solicitante sin departamento recibe 403 por `_institucion_para_acciones`/`_institucion_efectiva`
+   y no un 200 vacío.
+3. **Verde de ticket.** Implementar el modo explícito de `_verificar_alcance_de_ticket` y las
+   ramas de sede/departamento; dejar detalle, historial, rechazo, edición, anulación y
+   confirmación en verde. Verificar que un id inexistente sigue 404 y que el retiro conserva
+   409/404.
+4. **Regresiones.** `test_retiro_sede_013.py` (cuatro casos), `test_acciones_pendientes_016.py`,
+   `test_ciclo_vida_*013.py` de escrituras de no-dueño, `test_permisos.py`/`test_permisos_endpoints.py`
+   (77/79) y `test_modal_ticket.py`/`test_tickets_institucional.py` (catálogo). No borrar casos:
+   renombrar o sustituir los que afirmaban «solo sus tickets»/«solo su identidad».
+5. **Frontend.** `ng test` completo sin cambios de producción; los specs existentes de
+   `ticket-detalle.component.spec.ts` cubren «Solicitante no dueño: ninguna acción» y «Cerrado ·
+   Solicitante no dueño». `ng build` como regresión aunque no haya diff de frontend.
+6. **Contrato.** `/openapi.json` 77/79, descripciones nuevas, sin parámetros/DTO/códigos
+   nuevos. No hay DDL ni gated PostgreSQL nuevo; si se ejecuta el gated existente, se documenta.
+
+Comandos:
+
+```
+cd backend
+.venv\Scripts\python.exe -m pytest tests/funcional/integracion/test_tickets_alcance.py -q
+.venv\Scripts\python.exe -m pytest tests/funcional/integracion/test_retiro_sede_013.py -q
+.venv\Scripts\python.exe -m pytest tests/funcional/integracion/test_acciones_pendientes_016.py -q
+.venv\Scripts\python.exe -m pytest -q
+
+cd frontend
+$env:CHROME_BIN = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+npx ng test --watch=false --browsers=ChromeHeadless
+npx ng build
+```
+
+### 5. Verificación manual y evidencia
+
+- **Precondición obligatoria:** semilla canónica recreada con `docker compose -f
+  docker-compose.yml down -v` + `up -d` (o `reset-db`). La base vigente es un snapshot del
+  03/Dic/2026 y no sustituye la semilla.
+- **4200:** Bodeguero Maipú (usuario 12) ve #1/#4/#7/#8 y `/tickets/2` → 404; Administrador ve
+  #1…#8; Solicitante del departamento 6 (usuario 11/16) ve #8, abre su detalle → 200 sin
+  acciones de dueño y el tablero muestra el nombre del autor; no ve #1…#7.
+- **8080:** backend-only; el frontend ya está en la imagen actual y no se reconstruye si no
+  cambia el frontend. Humo de `/tickets` y de la URL directa del detalle; documentar la decisión
+  y la imagen/bundle observados.
+- **Evidencia:** `docs/spec/features/007-control-acceso-roles/evidencia/enmienda-lectura-tickets.md`
+  con suites, conteos, contrato, manual 4200/8080 y limitaciones. No se inventan capturas ni
+  observaciones.
+
+### 6. Riesgos y fuera de alcance
+
+| Riesgo | Mitigación |
+|---|---|
+| `== None`/`None == None` convierte el fail-closed en fuga | Guardia explícita vacía/403; tests de sede/departamento nulos. |
+| El retiro pierde el 409 del ticket sin sede | Comprobaciones locales antes del helper; cuatro casos de `test_retiro_sede_013.py`. |
+| El 403 sin departamento se adelanta al 404 de un id inexistente | Carga del ticket primero; test de id inexistente. |
+| Un commit ocurre antes del 403 | Helper/`confirmar_entrega` antes de estado y escritura; test de no mutación. |
+| El catálogo del Bodeguero se acota por error | D-23/AC-48: solo el `solicitantes` del Solicitante cambia. |
+| El badge del Solicitante cuenta colegas | `_calcular_accion_pendiente` conserva la propiedad; regresión 016. |
+| Se toca frontend de producción | Diff vacío en `frontend/src`; solo specs de regresión. |
+| 8080 se verifica con una imagen vieja | Documentar bundle/imagen; no rebuild si no hay diff de frontend. |
+
+**Fuera de alcance:** matriz (77), número de operaciones de OpenAPI (79), DTO, DDL, semilla,
+modelo, frontend de producción, 004 §9, SSE/campana, dashboard, Compras/Inventario, catálogo de
+Admin/Bodeguero, autoría de escrituras y cambio de la semántica 409/404 del retiro 013.
+
+### 7. Trazabilidad AC-35…AC-53
+
+| AC | Componentes / pruebas |
+|---|---|
+| AC-35, AC-39, AC-41 | `_acotar_consulta_tickets`, `_verificar_alcance_de_ticket`, `test_tickets_alcance.py`, `test_acciones_pendientes_016.py` |
+| AC-36, AC-37, AC-38 | `_verificar_alcance_de_ticket` (sede), `_cambiar_a_anulado`, `test_tickets_alcance.py` |
+| AC-40, AC-51 | `_verificar_alcance_de_ticket`, `test_tickets_alcance.py`, permisos/aislamiento |
+| AC-42, AC-52 | `tickets.py` (descripciones), docstrings, `test_permisos*`, `ng test`/`ng build` |
+| AC-43 | Manual 4200/8080 con semilla; evidencia |
+| AC-44, AC-45, AC-46 | `_acotar_consulta_tickets`, `_verificar_alcance_de_ticket` (lectura), `test_tickets_alcance.py` |
+| AC-47 | `_verificar_alcance_de_ticket` (escritura), `confirmar_entrega`, `_cambiar_a_anulado`, `test_tickets_alcance.py` |
+| AC-48 | `_acotar_consulta_solicitantes`, `test_tickets_alcance.py`, `test_modal_ticket.py` |
+| AC-49 | `contar_acciones_pendientes`, `test_acciones_pendientes_016.py` |
+| AC-50 | `_institucion_para_acciones`, helper, `confirmar_entrega`, `test_tickets_alcance.py` |
+| AC-53 | Manual 4200/8080 con semilla; evidencia |

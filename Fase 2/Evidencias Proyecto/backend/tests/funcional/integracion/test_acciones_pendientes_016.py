@@ -24,7 +24,7 @@ from sqlalchemy import event
 
 from app.core import capacidades, permisos
 from app.main import app
-from app.models import CAPACIDADES, Notificacion
+from app.models import CAPACIDADES, Notificacion, Usuario
 from app.services import ticket_service
 
 from tests.funcional.integracion._soporte_ciclo_vida_013 import (
@@ -32,6 +32,7 @@ from tests.funcional.integracion._soporte_ciclo_vida_013 import (
     sembrar_mundo_013,
     sembrar_ticket,
 )
+from tests.funcional.integracion._soporte_retiro_013 import sembrar_ticket_retiro
 from tests.funcional.integracion._soporte_sede_011 import (
     asignar_sede_a_usuario,
     crear_sede,
@@ -419,6 +420,139 @@ def test_con_kanban_apagada_el_solicitante_sigue_contando(
 
     assert respuesta.status_code == 200, respuesta.text
     assert respuesta.json() == {"total": 1}
+
+
+# ---------------------------------------------------------------------------
+# Enmienda 03/Dic/2026: regresion del badge por sede y departamento
+# (AC-41/AC-49). El prefiltro de lectura cambia, el conteo final no.
+# ---------------------------------------------------------------------------
+
+
+def test_badge_solicitante_solo_sus_confirmaciones_ac_49(
+    motor, cliente, mundo, identidad_actual
+):
+    """AC-49: el badge sigue contando solo las confirmaciones del dueño.
+
+    El colega del mismo departamento aparece en la lectura por departamento,
+    pero su `Cerrado` sin confirmar no suma al contador personal.
+    """
+    sembrar_ticket(
+        motor,
+        mundo,
+        usuario_id=mundo["dueno"],
+        estado_id=mundo["estados"]["Cerrado"],
+        sede_id=mundo["sede_id"],
+        asunto="Confirmacion propia",
+    )
+    with sesion(motor) as db:
+        dueno = db.get(Usuario, mundo["dueno"])
+        colega = Usuario(
+            nombre="Colega",
+            apellido="Departamento",
+            correo="colega.badge016@compustock.cl",
+            departamento_id=mundo["departamento_id"],
+            rol_id=dueno.rol_id,
+        )
+        db.add(colega)
+        db.commit()
+        db.refresh(colega)
+        colega_id = colega.usuario_id
+    sembrar_ticket(
+        motor,
+        mundo,
+        usuario_id=colega_id,
+        estado_id=mundo["estados"]["Cerrado"],
+        sede_id=mundo["sede_id"],
+        asunto="Confirmacion del colega",
+    )
+    _actuar_como(identidad_actual, mundo, "Solicitante", mundo["dueno"])
+
+    assert _total(cliente) == 1
+
+
+def test_bodeguero_sin_sede_no_cuenta_con_institucion_resoluble_ac_41(
+    motor, cliente, mundo, identidad_actual
+):
+    """AC-41: sin sede y con institucion resoluble, el contador es `{total: 0}`."""
+    sembrar_ticket(
+        motor,
+        mundo,
+        usuario_id=mundo["dueno"],
+        estado_id=mundo["estados"]["EnCurso"],
+        sede_id=mundo["sede_id"],
+    )
+    _actuar_como(
+        identidad_actual,
+        mundo,
+        "Bodeguero",
+        mundo["bodeguero"],
+        sede_id=None,
+    )
+
+    assert _total(cliente) == 0
+
+
+def test_bodeguero_no_cuenta_un_ticket_sin_sede_ac_41(
+    motor, cliente, mundo, identidad_actual
+):
+    """AC-41: un `EnCurso` con `sede_id` nulo no es de la sede de nadie."""
+    sembrar_ticket_retiro(motor, mundo, estado="EnCurso", sede_id=None)
+    _actuar_como(
+        identidad_actual,
+        mundo,
+        "Bodeguero",
+        mundo["bodeguero"],
+        sede_id=mundo["sede_id"],
+    )
+
+    assert _total(cliente) == 0
+
+
+def test_bodeguero_sin_institucion_403_ac_41(
+    motor, cliente, mundo, identidad_actual
+):
+    """AC-41: sin institucion resoluble el badge conserva el 403 de D-4."""
+    sembrar_ticket(
+        motor,
+        mundo,
+        usuario_id=mundo["dueno"],
+        estado_id=mundo["estados"]["EnCurso"],
+        sede_id=mundo["sede_id"],
+    )
+    identidad_actual["actual"] = identidad(
+        "Bodeguero",
+        987654,
+        usuario_id=mundo["bodeguero"],
+        sede_id=mundo["sede_id"],
+        correo=CORREO_ACCIONES,
+    )
+
+    respuesta = cliente.get(RUTA_ACCIONES)
+
+    assert respuesta.status_code == 403, respuesta.text
+
+
+def test_solicitante_sin_departamento_403_en_badge_ac_49(
+    motor, cliente, mundo, identidad_actual
+):
+    """AC-49/D-31: sin departamento el badge responde 403, no `{total: 0}`."""
+    sembrar_ticket(
+        motor,
+        mundo,
+        usuario_id=mundo["dueno"],
+        estado_id=mundo["estados"]["Cerrado"],
+        sede_id=mundo["sede_id"],
+    )
+    identidad_actual["actual"] = identidad(
+        "Solicitante",
+        None,
+        usuario_id=mundo["dueno"],
+        correo=CORREO_ACCIONES,
+    )
+
+    respuesta = cliente.get(RUTA_ACCIONES)
+
+    assert respuesta.status_code == 403, respuesta.text
 
 
 # ---------------------------------------------------------------------------

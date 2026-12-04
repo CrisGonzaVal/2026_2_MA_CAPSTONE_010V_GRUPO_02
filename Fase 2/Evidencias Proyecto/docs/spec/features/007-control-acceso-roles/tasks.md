@@ -351,3 +351,393 @@ Verificación habitual:
 | AC-32 | E26N-7, E26N-9 |
 | AC-33 | E26N-1, E26N-4, E26N-5, E26N-6, E26N-9 |
 | AC-34 | E26N-7, E26N-8, E26N-9 |
+
+---
+
+## Enmienda de lectura por sede y departamento (03/Dic/2026)
+
+> Tareas de la enmienda **aprobada** en `spec.md` (D-19…D-31, AC-35…AC-53). Nomenclatura
+> `E03D` = enmienda del 03/Dic, para no confundirla con la Feature 003. Es backend-only:
+> sin DDL, matriz, número de OpenAPI, DTO, semilla, modelo ni frontend de producción. Cada
+> tarea es una sesión de `@implementer`; no se marca hasta cumplir `Hecho cuando:`.
+
+- [x] **E03D-1 — Fixtures de dos sedes/dos departamentos y pruebas rojas de ambos alcances**
+
+- **Depende de:** spec aprobada (03/Dic/2026).
+- **Alcance:** en `test_tickets_alcance.py`, ampliar `ambito_tickets` con una **segunda sede de
+  `INST-001`** para AC-36/37/38 y un **segundo departamento de `INST-001`** para AC-44; añadir
+  casos rojos de Bodeguero (sede propia/otra/nula, sin sede, institución no resoluble,
+  detalle/historial/rechazo) y de Solicitante (departamento propio/otro/institución, colega en
+  detalle/historial, escritura de colega 404 sin mutar, sin departamento 403 en
+  lista/badge/catálogo/detalle/historial/escrituras, catálogo de departamento). Ajustar
+  `test_bodeguero_lista_solo_su_institucion` para pasar `sede_id` o sustituirlo por AC-35.
+  Añadir los casos rojos de badge en `test_acciones_pendientes_016.py`, de orden del retiro en
+  `test_retiro_sede_013.py` y de catálogo en `test_modal_ticket.py`/`test_tickets_institucional.py`.
+  No tocar producción.
+- **AC:** AC-35…AC-53 (fase roja).
+- **Hecho cuando:** los casos nuevos fallan por la razón esperada, el diff es solo de tests y
+  cada caso tiene su AC; se registra la línea base de la suite.
+- **Evidencia:** línea base focal medida el 03/Dic/2026 antes de esta tarea (cinco archivos):
+  **107 passed**; la suite completa de referencia del 02/Dic era **2575 passed / 145 skipped**.
+  Fase roja ejecutada el 03/Dic/2026 con `pytest -q` sobre los cinco archivos: **17 failed /
+  124 passed**. Los 17 rojos fallan por comportamiento ausente (ninguno por import, sintaxis o
+  fixture): AC-35 (`test_bodeguero_lista_solo_los_tickets_de_su_sede_ac_35`,
+  `..._excluye_tickets_con_sede_nula_...`, `..._estado_no_amplia_el_alcance_...`,
+  `test_bodeguero_sin_sede_lista_vacia_sin_fallback_ac_35_ac_39`), AC-36
+  (`test_bodeguero_detalle_de_otra_sede_404_ac_36`), AC-37
+  (`test_bodeguero_historial_de_otra_sede_404_ac_37`), AC-38
+  (`test_bodeguero_rechazo_de_otra_sede_404_sin_mutar_ac_38`), AC-39
+  (`test_bodeguero_sin_sede_detalle_historial_rechazo_404_ac_39`), AC-44
+  (`test_solicitante_lista_todos_los_tickets_de_su_departamento_ac_44` y
+  `..._excluye_otros_departamentos_e_instituciones_ac_44`), AC-45
+  (`test_solicitante_detalle_de_su_departamento_200_ac_45`), AC-46
+  (`test_solicitante_historial_de_su_departamento_200_ac_46`), AC-48
+  (`test_catalogo_solicitante_incluye_su_departamento_ac_48` en `test_tickets_alcance.py`,
+  `test_modal_ticket.py` y `test_tickets_institucional.py`) y AC-50
+  (`test_solicitante_sin_departamento_403_en_lectura_ac_50` y
+  `..._403_en_escrituras_sin_mutar_ac_50`). Los casos de badge 016 (`AC-41/AC-49`), de orden
+  del retiro 013 (`AC-39`) y de institución no resoluble, sede propia 200, 404 de otra
+  institución y escrituras del dueño/colega son regresiones verdes: el comportamiento ya
+  existía y protegen la implementación de E03D-2…E03D-4. `ticket_despacho_ajeno` recibió
+  `sede_id` igual a la del Bodeguero para que el 404 de AC-51 se acredite por institución y no
+  por la futura precondición de sede del retiro. `git diff --stat`: solo los cinco archivos de
+  tests indicados; sin cambios de producción. La regresión de todo
+  `tests/funcional/integracion` deja **17 failed / 1424 passed / 5 skipped**: únicamente los 17
+  rojos previstos, sin romper ningún caso existente.
+
+- [x] **E03D-2 — Helpers de colección: sede del Bodeguero, departamento y catálogo del Solicitante**
+
+- **Depende de:** E03D-1.
+- **Alcance:** `_acotar_consulta_tickets` con `Ticket.sede_id == usuario.sede_id` para Bodeguero
+  (sin sede → conjunto vacío, nunca `IS NULL`) y join al autor +
+  `Usuario.departamento_id == identidad.usuario.departamento_id` para Solicitante;
+  `_acotar_consulta_solicitantes` por departamento para Solicitante, incluyendo todos los roles;
+  `_institucion_para_acciones` conserva el 403 sin departamento. Sin cambios para Administrador
+  ni Superadmin.
+- **AC:** AC-35, AC-41, AC-44, AC-48, AC-49, AC-50.
+- **Hecho cuando:** listado, badge y catálogo focales pasan; Bodeguero sin sede devuelve `[]`/0
+  con institución resoluble; Solicitante sin departamento recibe 403, no 200 vacío; no se usa
+  `== None` ni `None == None`.
+- **Evidencia:** implementado en `backend/app/services/ticket_service.py`:
+  `_acotar_consulta_tickets` filtra al Bodeguero por
+  `Ticket.sede_id == identidad.usuario.sede_id` (con `institucion_id` resuelto antes,
+  para conservar el 403 sin institución) y al Solicitante por join al autor
+  (`Ticket.usuario_id == Usuario.usuario_id`) + `Usuario.departamento_id`; sin
+  sede/departamento devuelve un predicado imposible (`false`), nunca `IS NULL`.
+  `_acotar_consulta_solicitantes` devuelve al Solicitante todos los usuarios de su
+  departamento (cualquier rol) con la misma guardia; Administrador y Bodeguero
+  conservan su catálogo institucional. `_institucion_para_acciones` y
+  `_institucion_efectiva` no cambian y siguen produciendo el 403 del Solicitante sin
+  departamento. Revisión de SQL compilado (PostgreSQL): Bodeguero con sede →
+  `JOIN usuario/departamento … AND ticket.sede_id = 2`; Bodeguero sin sede y
+  Solicitante sin departamento → `WHERE false`; Solicitante con departamento →
+  `JOIN usuario … WHERE usuario.departamento_id = 1`; catálogo análogo; sin
+  `IS NULL`/`= NULL`/`IS NOT NULL` en ningún caso. `pytest` focal (cuatro archivos):
+  **10 failed / 126 passed** — verdes los 15 casos nominales de E03D-2: AC-35 (4),
+  AC-41 (3), AC-44 (2), AC-48 (4), AC-49 (2) y la parte de lista/badge/catálogo de
+  AC-50; siguen rojos los 8 casos
+  de detalle/historial/rechazo/escrituras de E03D-3/E03D-4 (AC-36, AC-37, AC-38,
+  AC-39, AC-45, AC-46 y los dos de AC-50) y los 2 históricos de «solo sus
+  tickets»/«solo su identidad», cuya reescritura a departamento pertenece a E03D-6.
+  Suite completa: **10 failed / 2599 passed / 145 skipped**, exactamente esos 10
+  rojos, sin regresiones. Ajuste de fixtures exigido por el fail-closed, sin cambiar
+  aserciones: `test_retiro_revierte_todo_si_el_commit_falla` y
+  `test_bodeguero_y_superadmin_no_pueden_editar_ac_16[Bodeguero]` pasan `sede_id` al
+  cliente de lectura posterior. Sin cambios de matriz (77), DTO, OpenAPI, DDL ni
+  frontend.
+
+- [x] **E03D-3 — Helper de ticket con modo lectura/escritura, sede/departamento y 403 antes de mutar**
+
+- **Depende de:** E03D-2.
+- **Alcance:** `_verificar_alcance_de_ticket` con `modo` explícito `lectura|escritura` y default
+  `escritura`; detalle/historial pasan lectura; editar/anular/confirmar usan escritura. Bodeguero:
+  otra sede o `sede_id` nulo → 404; institución no resoluble con sede → 403. Solicitante: lectura
+  por departamento actual del autor (colega → 200; otro departamento/institución → 404);
+  escritura por dueño (colega → 404 sin mutar); sin departamento → 403 antes de propiedad,
+  estado o mutación. Un id inexistente conserva 404 porque la carga precede al helper.
+  `_respuesta_ticket_con_proceso` y `confirmar_entrega` conservan/adelantan el 403 sin dejar
+  commit seguido de 403. El retiro comprueba la sede localmente antes del helper y conserva
+  sus 409/404 en el orden de la 013.
+- **AC:** AC-36, AC-37, AC-38, AC-39, AC-45, AC-46, AC-47, AC-50, AC-51.
+- **Hecho cuando:** detalle/historial/rechazo/escrituras focales pasan; el retiro sin sede sigue
+  en 409 y el de otra sede en 404; un id inexistente sigue 404; no hay mutación en 403/404.
+- **Evidencia:** implementado solo en `backend/app/services/ticket_service.py`.
+  `_verificar_alcance_de_ticket` recibe `modo` (`lectura|escritura`, default `escritura`) y
+  resuelve la institución del Solicitante con `alcance_institucional` antes de propiedad/estado
+  (403 de D-31 con el mismo detalle de lista/badge/catálogo); en lectura compara
+  `Usuario.departamento_id` del autor por `ticket.usuario_id` (autor inexistente/sin
+  departamento u otro departamento → 404; colega → 200) y en escritura exige
+  `ticket.usuario_id == identidad.usuario.usuario_id` (colega → 404). Bodeguero: sin
+  `usuario.sede_id` → 404, institución no resoluble con sede → 403, ticket de otra institución →
+  404 y `ticket.sede_id` nulo o distinto → 404. Administrador/Superadmin conservan su rama.
+  `obtener_ticket_detalle` y `obtener_historial_ticket` pasan `modo="lectura"`; el resto usa el
+  default. En `registrar_retiro_ticket` las comprobaciones locales de sede (nula → 409, otra →
+  404) se movieron antes del helper para no alterar el orden 013. `pytest -q` focal de
+  `test_tickets_alcance.py`, `test_retiro_sede_013.py`, `test_ciclo_vida_edicion_013.py` y
+  `test_ciclo_vida_confirmacion_013.py`: **2 failed / 95 passed**, exactamente los dos
+  históricos de E03D-6 (`test_solicitante_lista_solo_sus_tickets` y
+  `test_catalogo_solicitante_solo_su_identidad`); los 8 rojos de detalle/historial/rechazo/sin
+  sede/sin departamento/escrituras quedaron verdes, el retiro conserva 409/404 y el id
+  inexistente 404. Suite completa: **6 failed / 2603 passed / 145 skipped**; además de los dos
+  históricos, cuatro casos quedan para el ajuste de expectativas de E03D-6 porque sus fixtures
+  usan Bodeguero sin `usuario.sede_id` o un «ajeno» del mismo departamento:
+  `test_alta_solo_solicitante_007.py::test_ticket_historico_de_autor_bodeguero_conserva_su_autoria_ac_31`,
+  `test_ciclo_vida_autorizacion_013.py::test_solicitante_lee_su_detalle_y_no_el_ajeno_ac_19`,
+  `test_ciclo_vida_autorizacion_013.py::test_administrador_y_bodeguero_leen_el_detalle_de_su_institucion_ac_19[bodeguero]`
+  y `test_ciclo_vida_historial_013.py::test_anulacion_y_rechazo_suman_exactamente_una_fila_ac_9[rechazo]`.
+  Sin cambios de DTO, matriz, OpenAPI, DDL, frontend ni descripciones. `ng test` (Edge headless):
+  **951 SUCCESS**, sin cambios de producción en el frontend.
+
+- [x] **E03D-4 — Rechazo, retiro y badge 016: integración de regresiones**
+
+- **Depende de:** E03D-3.
+- **Alcance:** `_cambiar_a_anulado` aplica la sede del Bodeguero antes de estado/motivo (otra
+  sede o nula → 404 sin mutar); `registrar_retiro_ticket` conserva el 409/404 de la 013 con
+  las comprobaciones locales de sede antes del helper; `contar_acciones_pendientes` y
+  `_calcular_accion_pendiente` siguen contando solo al Solicitante dueño y sin departamento
+  responden 403. No cambiar la matriz.
+- **AC:** AC-38, AC-39, AC-49.
+- **Hecho cuando:** los cuatro casos de `test_retiro_sede_013.py` siguen verdes; el rechazo de
+  otra sede/nula no muta; el badge del Solicitante no cuenta colegas; sin departamento → 403.
+- **Evidencia:** **sin cambios de producción**: E03D-3 ya dejó cubierto el alcance y esta tarea
+  solo acredita la regresión. `pytest -q` focal de `test_retiro_sede_013.py`,
+  `test_acciones_pendientes_016.py` y `test_ciclo_vida_historial_013.py`: **1 failed / 40
+  passed**; el único rojo es el histórico de E03D-6
+  `test_anulacion_y_rechazo_suman_exactamente_una_fila_ac_9[rechazo]` (fixture con Bodeguero
+  sin `usuario.sede_id` en `datos_013`). Verdes los cinco casos de
+  `test_retiro_sede_013.py` (propia → 200, otra sede → 404 idéntico, sin sede del actor → 409
+  antes del ticket, ticket sin sede → 409, actor sin sede antes que el ticket ajeno → 409),
+  los 26 del badge 016 (incluidos `test_badge_solicitante_solo_sus_confirmaciones_ac_49`,
+  `test_solicitante_no_dueno_no_cuenta`,
+  `test_bodeguero_no_cuenta_el_pedido_de_otra_sede`,
+  `test_bodeguero_no_cuenta_un_ticket_sin_sede_ac_41`,
+  `test_bodeguero_sin_sede_no_cuenta_con_institucion_resoluble_ac_41`,
+  `test_solicitante_sin_departamento_403_en_badge_ac_49` y la matriz en **77**) y el resto
+  del historial. Acreditación puntual del rechazo AC-38/AC-39 en `test_tickets_alcance.py`
+  (6 passed): `test_bodeguero_rechazo_de_su_sede_en_revision_200_ac_38`,
+  `test_bodeguero_rechazo_de_otra_sede_404_sin_mutar_ac_38` (otra sede, `EnCurso` de otra
+  sede y `sede_id` nulo → 404 sin estado, historial ni avisos),
+  `test_bodeguero_sin_sede_detalle_historial_rechazo_404_ac_39`,
+  `test_bodeguero_sin_sede_retiro_conserva_409_y_otra_sede_404_ac_39`, más el badge AC-49
+  (dueño 1, colega no suma) y el 403 sin departamento. `_cambiar_a_anulado` mantiene
+  `_verificar_alcance_de_ticket` justo después de cargar y antes de resolver estados/motivo;
+  `registrar_retiro_ticket` conserva las comprobaciones locales de sede antes del helper; la
+  matriz pura del badge sigue exigiendo `ticket.usuario_id == identidad.usuario.usuario_id`.
+  Suite completa: **6 failed / 2603 passed / 145 skipped**, los mismos 6 rojos conocidos (2
+  históricos y 4 fixtures de E03D-6), sin rojos nuevos ni cambios de matriz, DTO, OpenAPI,
+  DDL, frontend ni descripciones. `ng test` (Edge headless): **951 SUCCESS**, sin cambios de
+  frontend.
+
+- [x] **E03D-5 — Descripciones OpenAPI, docstrings y contrato sin cambios**
+
+- **Depende de:** E03D-2 y E03D-3.
+- **Alcance:** actualizar solo descripciones de `GET /tickets/`, `GET /tickets/{id}`,
+  `GET /tickets/{id}/historial`, `GET /tickets/catalogos`, `POST /tickets/{id}/rechazo` y
+  `GET /tickets/acciones-pendientes`; actualizar docstrings de `_acotar_consulta_tickets`,
+  `_verificar_alcance_de_ticket`, `listar_tickets`, `contar_acciones_pendientes` y
+  `obtener_ticket_detalle` (y `_acotar_consulta_solicitantes` si conserva la semántica vieja).
+  Sin rutas, parámetros, DTO, códigos ni operaciones nuevas.
+- **AC:** AC-42, AC-52.
+- **Hecho cuando:** OpenAPI sigue en 77/79; las descripciones reflejan sede/departamento/dueño;
+  no hay diff de DTO/matriz; `test_permisos_endpoints.py` y el contrato pasan.
+- **Evidencia:** `/openapi.json` cargado desde `app.openapi()`: **67 paths / 79
+  operaciones / 77 v1**, delta 0; sin rutas, parámetros, `response_model`, DTO ni códigos
+  nuevos (el diff de `tickets.py` solo toca cadenas `description`). Descripciones
+  actualizadas: `GET /tickets/` (Bodeguero solo su sede, Administrador su institución,
+  Solicitante su departamento, sin sede/departamento fail-closed y 403 de D-31),
+  `GET /tickets/{id}` y `/{id}/historial` (lectura por sede/departamento, 404 de
+  ocultamiento y escrituras del Solicitante solo del dueño), `GET /tickets/catalogos`
+  (`solicitantes` del Solicitante por departamento; institucional para
+  Administrador/Bodeguero), `POST /tickets/{id}/rechazo` (Bodeguero de la sede; otra,
+  nula o sin sede → 404 sin mutar) y `GET /tickets/acciones-pendientes` (badge del
+  Bodeguero por sede y del Solicitante solo sus confirmaciones; sin departamento 403).
+  Docstrings en `ticket_service.py`: `_acotar_consulta_tickets`,
+  `_acotar_consulta_solicitantes`, `listar_tickets`, `contar_acciones_pendientes` y
+  `obtener_ticket_detalle`; `_verificar_alcance_de_ticket` y `registrar_retiro_ticket`
+  ya estaban alineados por E03D-2/E03D-3 y se conservan. `pytest -q
+  tests/no_funcional/seguridad` (incluye `test_permisos_endpoints.py`, que vive en esa
+  carpeta, no en `tests/funcional/integracion/`): **555 passed**, idéntico a la línea
+  base previa. Suite completa: **6 failed / 2603 passed / 145 skipped**, los mismos 6
+  rojos conocidos de E03D-6. Sin cambios de tests, frontend, DDL ni semilla.
+
+- [x] **E03D-6 — Regresión backend amplia y ajuste de expectativas históricas**
+
+- **Depende de:** E03D-5.
+- **Alcance:** ejecutar la suite completa; ajustar `test_solicitante_lista_solo_sus_tickets` y
+  `test_catalogo_solicitante_solo_su_identidad` a departamento; reescribir
+  `test_ciclo_vida_autorizacion_013.py::test_solicitante_lee_su_detalle_y_no_el_ajeno_ac_19`
+  para que el «ajeno» sea de otro departamento y el colega del mismo sea 200; conservar
+  `test_acciones_pendientes_016.py::test_solicitante_no_dueno_no_cuenta`, las escrituras de
+  no-dueño en 404, la matriz 77/79 y los casos de 013/016/018. No borrar cobertura.
+- **AC:** AC-35…AC-52.
+- **Hecho cuando:** `pytest` completo verde; no quedan tests que afirmen «solo sus tickets» o
+  «solo su identidad» para el Solicitante; los conteos 77/79 se conservan.
+- **Evidencia:** `pytest -q` completo del 03/Dic/2026: **2611 passed / 145 skipped / 0 failed**
+  (la línea base con 6 rojos pasa a verde; el total sube en 2 por los casos de AC-42).
+  Los dos históricos del Solicitante se **renombraron y reescribieron** sin borrar cobertura:
+  `test_solicitante_lista_su_departamento_y_no_tickets_ajenos` afirma el conjunto de su
+  departamento (propios, colega y Administrador del departamento, cualquier rol) y excluye otro
+  departamento, otra institución y el ajeno con la misma sede; `test_catalogo_solicitante_solo_su_departamento`
+  afirma los tres usuarios del departamento y excluye otro departamento e institución.
+  `test_ciclo_vida_autorizacion_013.py::test_solicitante_lee_su_detalle_y_no_el_ajeno_ac_19`
+  reescrito: el Administrador del **mismo** departamento es **200** en detalle e historial y un
+  usuario sembrado en un **segundo departamento de INST01** responde **404** idéntico en ambas
+  lecturas. Los tres casos restantes recibieron `sede_id` coherente sin cambiar su intención:
+  `_cliente_bodeguero` de `test_ciclo_vida_autorizacion_013.py` y de
+  `test_ciclo_vida_historial_013.py` pasa `datos["sede_id"]` (lectura de institución y una sola
+  fila en rechazo) y `test_alta_solo_solicitante_007.py` asigna
+  `autor.usuario.sede_id = sede["sede_id"]` al Bodeguero histórico. Se conservan
+  `test_acciones_pendientes_016.py::test_solicitante_no_dueno_no_cuenta`, las escrituras de
+  no-dueño en 404, los casos de 013/016/018 y los conteos de matriz. **AC-42:** se agregaron
+  `test_permisos.py::test_matriz_de_permisos_sin_cambio_77_ac_42` (matriz **77** y las seis
+  filas de lectura/rechazo con sus roles intactos) y
+  `test_permisos_endpoints.py::test_openapi_descripciones_de_lectura_por_sede_y_departamento_ac_42`
+  (67 paths / **79** operaciones / **77** v1; `GET /tickets/` solo con `estado_id`; descripciones
+  de lista, detalle, historial, catálogo, rechazo y badge con sede/departamento/dueño; `TicketCrear`
+  y `TicketEditar` sin `sede_id`, `departamento_id` ni `institucion_id`). `pytest -q
+  tests/no_funcional/seguridad`: **557 passed** (555 + 2). Contrato recalculado desde
+  `app.openapi()`: **67 paths / 79 operaciones / 77 v1**, delta 0; `permisos.MATRIZ_PERMISOS`
+  **77**. Diff de producción de esta tarea: **vacío** (los cambios de `tickets.py` y
+  `ticket_service.py` son de E03D-2…E03D-5); solo tests, `tasks.md` y las referencias de
+  `spec.md` a los dos casos renombrados (AC-6/AC-9 e «Impacto en pruebas del Solicitante»).
+  Sin cambios de frontend, DDL, semilla, DTO ni descripciones.
+
+- [x] **E03D-7 — Regresión frontend sin cambios de producción**
+
+- **Depende de:** E03D-6.
+- **Alcance:** ejecutar `ng test` completo y `ng build` como regresión; comprobar que
+  `ticket-detalle.component.spec.ts` conserva «Solicitante no dueño: ninguna acción» y
+  «Cerrado · Solicitante no dueño»; el tablero del Solicitante no agrega filtro ni nota nueva.
+  Si una prueba revela un hueco de ocultación, detenerse y consultar antes de tocar producción.
+- **AC:** AC-47, AC-52.
+- **Hecho cuando:** `ng test` verde, `ng build` limpio y `git diff` de `frontend/src` de
+  producción vacío (solo specs si hiciera falta).
+- **Evidencia:** `ng test` completo del 03/Dic/2026 (Edge vía `CHROME_BIN`,
+  `--watch=false --browsers=ChromeHeadless`): **951 SUCCESS / 0 failed** en 37,05 s,
+  idéntico a la línea base; Karma solo emite avisos `has no expectations` en cinco specs
+  preexistentes, sin fallo. `npx ng build` (producción por defecto) limpio en 41,7 s, sin
+  warnings ni errores de presupuesto: **Initial total 391,87 kB** (108,35 kB gzip),
+  **`main-4UARFUHH.js`** (34,62 kB / 8,47 kB), `polyfills-FFHMD2TL.js` (34,52 kB /
+  11,28 kB) y `styles-ROZTEXKS.css` (28,79 kB / 4,83 kB), los mismos hashes del cierre de
+  la 004 §9. `ticket-detalle.component.spec.ts` conserva los dos casos, con título
+  extendido: «EnRevision · Solicitante no dueño: ninguna acción y la nota explica el rol»
+  (cero botones de acción y la nota del rol) y «Cerrado · Solicitante no dueño: sin
+  acciones y la nota pide la confirmación del dueño» (cero botones), ambos sobre `esDueno`.
+  El tablero del Solicitante no añade filtro ni nota: `calcularAlcance` solo acota al rol
+  exacto `Bodeguero` y `nota-alcance-sede` se pinta únicamente con
+  `alcance().tipo === 'sede'`; «el Solicitante con sede conserva su vista sin recorte por
+  sede (AC-33)» y los casos de `nota-alcance-sede` nula lo afirman. `git status --
+  frontend` y `git diff --stat -- frontend/src`: **vacíos** (ni producción ni specs;
+  `dist/` y `.angular/` son artefactos ignorados). Sin cambios visuales: el recorrido
+  4200/8080 corresponde a E03D-8. Sin desviaciones y sin huecos de ocultación detectados.
+
+- [x] **E03D-8 — Manual con semilla recreada y evidencia**
+
+- **Depende de:** E03D-7.
+- **Alcance:** recrear la semilla (`down -v` + `up -d` o `reset-db`); 4200 con Bodeguero Maipú
+  (usuario 12: #1/#4/#7/#8, `/tickets/2` 404), Administrador (#1…#8) y Solicitante del
+  departamento 6 (usuario 11/16: #8, detalle 200 sin acciones de dueño, nombre del autor en el
+  tablero, #1…#7 fuera). 8080 backend-only: no rebuild de frontend si no hay diff; humo de
+  `/tickets` y URL directa, documentando imagen/bundle y la decisión. Crear
+  `evidencia/enmienda-lectura-tickets.md` con suites, contrato, manual y limitaciones.
+- **AC:** AC-43, AC-53.
+- **Hecho cuando:** el manual se ejecuta con semilla recreada; la evidencia registra comandos,
+  resultados y límites; no se inventan capturas ni observaciones; 8080 queda documentado.
+- **Evidencia:** [`evidencia/enmienda-lectura-tickets.md`](evidencia/enmienda-lectura-tickets.md).
+  Base recreada el 03/Dic/2026 con `down -v` + `up -d`; `INST-001` pasó de 10 a **8 tickets**
+  (ids 1–8; #8 = usuario 6, dep. 6 Biblioteca, Sede Maipu) y los cuatro contenedores quedaron
+  `healthy`. 4200 se levantó con `npx ng serve --port 4200` (PID 11824); 8080 sirve la imagen
+  **`sha256:ef048adb0a9a…`** y el bundle **`main-4UARFUHH.js`**, sin rebuild porque
+  `git status --porcelain -- frontend/src` está vacío y el backend se actualiza por volumen.
+  Recorrido con sesiones Clerk reales (tarjeta prebuilt, «Email code» y `424242`):
+  **Bodeguero** (usuario 12) #1/#4/#7/#8 con la nota «Solo se muestran los pedidos de tu sede:
+  Sede Maipu», `/tickets/2` 404 y `/tickets/1` 200; **Administrador** #1…#8, `/tickets/2` 200 y
+  sin nota; **Solicitante** (usuario 11, dep. 6) solo #8, autor «Vargas, Andres», `/tickets/8`
+  200 sin acciones visibles de editar/anular/confirmar entrega. El mismo humo se repitió en 8080
+  (lista y URL directa) con idénticos resultados. Sin capturas ni observaciones inventadas; sin
+  escrituras (la base siguió con 8 tickets). Contrato en vivo **67 paths / 79 operaciones /
+  77 v1**. No se marcan AC ni se cierra la enmienda (E03D-9).
+
+- [x] **E03D-9 — Cierre documental y coherencia**
+
+- **Depende de:** E03D-8.
+- **Alcance:** al ejecutar el cierre, registrar la evidencia de AC-35…AC-53 en `spec.md` sin
+  alterar requisitos; actualizar la fila de la 007 en `roadmap.md` y `MEMORY.md`; mantener la
+  nota de la 004 §9.9; grep de coherencia sobre `AGENTS.md`, `MEMORY.md`, `.agents/skills/`,
+  `stack.md` y las specs. No cerrar la enmienda hasta que suites, contrato, manual y evidencia
+  estén completos.
+- **AC:** AC-42, AC-52, AC-53.
+- **Hecho cuando:** cada AC tiene evidencia; roadmap/MEMORY reflejan el cierre real; el grep no
+  deja afirmaciones obsoletas; `stack.md` no requiere cambio (el 403 por ámbito no resoluble se
+  conserva).
+- **Evidencia:** AC-35…AC-53 marcados `[x]` en `spec.md` con evidencia verificable (AC-42 de
+  contrato y AC-53 manual); referencia obsoleta de AC-7 corregida a los casos de AC-35
+  (`test_bodeguero_lista_solo_su_institucion` retirado en E03D-1) y notas de nombres definitivos
+  en "Casos previstos"; fila 007 de `roadmap.md` y `MEMORY.md` actualizadas con
+  «implementada y recorrida; pendiente @reviewer»; nota de la 004 §9.9 conservada (solo se
+  actualizó su estado); `stack.md` revisado sin cambio (§5 conserva el 403 de ámbito no
+  resoluble). Grep de coherencia ejecutado sobre `AGENTS.md`, `MEMORY.md`, `.agents/skills/`,
+  `roadmap.md` y specs 004/007 (resultado en §Cierre de la enmienda, C5). Suites no
+  reejecutadas: se reutilizan **2611 passed / 145 skipped / 0 failed**, `ng test` **951** y
+  build **391,87 kB** de E03D-6/E03D-7. `git diff --check` limpio y diff solo documental.
+
+### Cierre de la enmienda
+
+- [x] **C1 — AC y evidencia:** AC-35…AC-53 con evidencia verificable en `spec.md`, sin marcar
+  antes de ejecutar las pruebas.
+  → AC-35…AC-53 marcados tras E03D-1…E03D-8, con tests, evidencia de contrato y manual; sin
+  alterar requisitos ni textos históricos.
+- [x] **C2 — Suites:** `pytest` SQLite (y gated PostgreSQL existente si se ejecuta), `ng test`
+  completo y `ng build` en verde.
+  → `pytest` **2611 passed / 145 skipped / 0 failed** (E03D-6); gated PostgreSQL no ejecutado en
+  esta enmienda (sin DDL); `ng test` **951 SUCCESS / 0 failed** y `ng build` **391,87 kB**
+  (`main-4UARFUHH.js`) (E03D-7). No reejecutadas en E03D-9.
+- [x] **C3 — Contrato:** `/openapi.json` 77/79, descripciones actualizadas, sin DTO/DDL nuevos.
+  → `app.openapi()` y el endpoint en vivo: 67 paths / **79** operaciones / **77** v1; matriz
+  **77**; descripciones de lista, detalle, historial, catálogo, rechazo y badge actualizadas en
+  E03D-5; `TicketCrear`/`TicketEditar` sin campos de ámbito.
+- [x] **C4 — Manual:** 4200/8080 con semilla recreada y evidencia propia; 8080 backend-only
+  documentado.
+  → [`evidencia/enmienda-lectura-tickets.md`](evidencia/enmienda-lectura-tickets.md): semilla
+  recreada (8 tickets), 4200 y 8080 con Bodeguero/Administrador/Solicitante; 8080 con la imagen
+  `ef048adb0a9a` y `main-4UARFUHH.js`, **sin rebuild** por ser backend-only; sin capturas.
+- [x] **C5 — Documentación:** `roadmap.md`, `MEMORY.md`, nota de la 004 §9.9 y grep de
+  coherencia; `stack.md` sin cambios si la regla 403 se conserva.
+  → `roadmap.md` y `MEMORY.md` con «implementada y recorrida; pendiente @reviewer»; 004 §9.9
+  conservada y solo con su estado actualizado; `stack.md` revisado sin cambio (§5 conserva el
+  403 de ámbito no resoluble). Grep: sin referencias a una feature inexistente en
+  `AGENTS.md`/`MEMORY.md`/`.agents/skills/`/`roadmap.md`/004/007; las menciones de la 029 a una
+  feature posterior «en curso» y de 008/informe 027 a tests retirados son históricas y quedan
+  fuera de esta enmienda. Corregidas en 007 la fila de AC-7 y el «Impacto en pruebas
+  existentes».
+- [x] **C6 — Estado:** la enmienda solo pasa a cerrada cuando C1…C5 estén completos y el
+  `@reviewer` valide; hasta entonces sigue aprobada y pendiente.
+  → **Cerrada (04/Dic/2026)** con veredicto de `@reviewer` **APROBADO**: 19/19 AC con evidencia,
+  **17 plenamente acreditados** y **AC-40/AC-43 parciales aceptados, no bloqueantes** (AC-40 por
+  regresión; AC-43 con el usuario 11, dep. 6, en lugar de `diego.munoz`). Suites, contrato y
+  manual quedan registrados en C1…C5 y en
+  [`evidencia/enmienda-lectura-tickets.md`](evidencia/enmienda-lectura-tickets.md).
+
+### Trazabilidad AC-35…AC-53
+
+| AC | Tareas |
+|---|---|
+| AC-35 | E03D-1, E03D-2, E03D-6 |
+| AC-36 | E03D-1, E03D-3, E03D-6 |
+| AC-37 | E03D-1, E03D-3, E03D-6 |
+| AC-38 | E03D-1, E03D-3, E03D-4, E03D-6 |
+| AC-39 | E03D-1, E03D-3, E03D-4, E03D-6 |
+| AC-40 | E03D-3, E03D-6 |
+| AC-41 | E03D-2, E03D-4, E03D-6 |
+| AC-42 | E03D-5, E03D-9 |
+| AC-43 | E03D-8 |
+| AC-44 | E03D-1, E03D-2, E03D-6 |
+| AC-45 | E03D-1, E03D-3, E03D-6 |
+| AC-46 | E03D-1, E03D-3, E03D-6 |
+| AC-47 | E03D-1, E03D-3, E03D-6, E03D-7 |
+| AC-48 | E03D-1, E03D-2, E03D-6 |
+| AC-49 | E03D-1, E03D-2, E03D-4, E03D-6 |
+| AC-50 | E03D-1, E03D-3, E03D-4, E03D-6 |
+| AC-51 | E03D-3, E03D-6 |
+| AC-52 | E03D-5, E03D-6, E03D-7, E03D-9 |
+| AC-53 | E03D-8, E03D-9 |

@@ -341,6 +341,9 @@ def test_bodeguero_y_superadmin_no_pueden_editar_ac_16(motor, datos_013, rol):
         rol,
         departamento_id=datos_013["departamento_id"],
         usuario_id=datos_013["usuarios_inst01"][rol],
+        # Enmienda 03/Dic/2026 (AC-35): el Bodeguero lee solo su sede; la
+        # verificacion de no mutacion usa el listado y necesita la sede del mundo.
+        sede_id=datos_013["sede_id"],
     )
 
     with cliente_factory as cliente:

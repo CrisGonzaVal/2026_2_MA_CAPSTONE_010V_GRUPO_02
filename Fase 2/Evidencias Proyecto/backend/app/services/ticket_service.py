@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import List, Literal, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, case, delete, func, select
+from sqlalchemy import and_, case, delete, false, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -161,6 +161,15 @@ def _es_solicitante(identidad: IdentidadAutenticada | None) -> bool:
     return permisos.nombre_rol_de(identidad) == _SOLICITANTE
 
 
+def _es_bodeguero(identidad: IdentidadAutenticada | None) -> bool:
+    """`True` solo para el rol `Bodeguero` (un rol ausente/desconocido no).
+
+    El alcance de sede se activa con el literal exacto de la matriz: `Admin` no
+    es alias y ningun otro rol hereda la rama (D-19/D-20).
+    """
+    return permisos.nombre_rol_de(identidad) == _ROL_BODEGUERO
+
+
 #: Detalle unico del 404 de ticket (spec D-8): oculta por igual el inexistente
 #: y el ajeno al alcance del rol. Es el mismo literal que esperan las pruebas
 #: de la 013 y que `global_service.leer_global_unico` devuelve al no resolver
@@ -214,19 +223,51 @@ def _acotar_consulta_tickets(
 ):
     """Aplica el alcance de lectura a la consulta de tickets (D-3, AC-6, AC-8).
 
-    Superadmin no se filtra; el Solicitante ve solo sus propios tickets por
-    `usuario_id`; Administrador y Bodeguero, solo los tickets de solicitantes de
-    su institucion (via join a `usuario -> departamento`). Una institucion no
-    resoluble responde 403 (`ambito_service.alcance_institucional`).
+    Enmienda 03/Dic/2026 (D-19…D-26, AC-35…AC-50): Superadmin no se filtra; el
+    **Solicitante** se acota al departamento **actual del autor** (`join` a
+    `usuario` + `Usuario.departamento_id`), no a sus propios `usuario_id`; el
+    **Bodeguero** se acota a `Ticket.sede_id == usuario.sede_id` dentro de su
+    institucion; el **Administrador** conserva todos los tickets de su
+    institucion (via join a `usuario -> departamento`), cualesquiera sean la
+    sede y el `sede_id` nulo. Una institucion no resoluble responde 403
+    (`ambito_service.alcance_institucional`).
+
+    El fail-closed es una guardia interna: sin `usuario.sede_id` (Bodeguero) o
+    sin `departamento_id` (Solicitante) devuelve un predicado imposible, nunca
+    `IS NULL` ni un fallback institucional. En el Solicitante la operacion ya
+    responde 403 antes por `_institucion_para_acciones`; en el Bodeguero la
+    lista y el badge quedan vacios con institucion resoluble.
 
     `institucion_id` permite reutilizar la resolucion que el listado ya hizo una
     sola vez para la matriz de `accion_pendiente` (Feature 016, T10), sin una
-    segunda consulta fija.
+    segunda consulta fija. La sede y el departamento salen siempre de la
+    identidad autenticada; no se aceptan como parametro del cliente.
     """
     if identidad is None or ambito_service.es_alcance_global(identidad):
         return consulta
     if _es_solicitante(identidad):
-        return consulta.where(Ticket.usuario_id == identidad.usuario.usuario_id)
+        departamento_id = identidad.usuario.departamento_id
+        if departamento_id is None:
+            # Guardia interna fail-closed (D-31): la operacion ya responde 403 en
+            # `_institucion_para_acciones`; aqui nunca se construye un `IS NULL`.
+            return consulta.where(false())
+        return consulta.join(
+            Usuario, Ticket.usuario_id == Usuario.usuario_id
+        ).where(Usuario.departamento_id == departamento_id)
+    if _es_bodeguero(identidad):
+        # La institucion se resuelve antes de la sede para conservar el 403 de
+        # D-4 cuando no es resoluble; con institucion y sin sede, conjunto vacio.
+        if institucion_id is None:
+            institucion_id = ambito_service.alcance_institucional(db, identidad)
+        sede_id = identidad.usuario.sede_id
+        if sede_id is None:
+            return consulta.where(false())
+        return (
+            consulta.join(Usuario, Ticket.usuario_id == Usuario.usuario_id)
+            .join(Departamento, Usuario.departamento_id == Departamento.departamento_id)
+            .where(Departamento.institucion_id == institucion_id)
+            .where(Ticket.sede_id == sede_id)
+        )
     if institucion_id is None:
         institucion_id = ambito_service.alcance_institucional(db, identidad)
     return (
@@ -237,20 +278,61 @@ def _acotar_consulta_tickets(
 
 
 def _verificar_alcance_de_ticket(
-    db: Session, ticket: Ticket, identidad: IdentidadAutenticada | None
+    db: Session,
+    ticket: Ticket,
+    identidad: IdentidadAutenticada | None,
+    modo: Literal["lectura", "escritura"] = "escritura",
 ) -> None:
-    """Comprueba que el ticket este dentro del alcance del rol antes de mutar.
+    """Comprueba que el ticket este dentro del alcance del rol antes de operar.
 
     Se invoca despues de resolver la existencia del ticket: un ticket de otra
-    institucion para Administrador/Bodeguero, o ajeno al Solicitante, responde
+    institucion, de otra sede para el Bodeguero o ajeno al Solicitante responde
     **404** igual que uno inexistente, sin revelar su existencia (D-5, AC-6). Si
     la institucion de un rol limitado no se resuelve, `alcance_institucional`
     responde 403 (D-4). Superadmin no se restringe.
+
+    Enmienda 03/Dic/2026 (D-19/D-22/D-26/D-27/D-31): `modo` es explicito y
+    **escritura por defecto**, de modo que solo detalle e historial amplian la
+    lectura del Solicitante y una llamada nueva no lo hace por accidente.
+
+    * Bodeguero: sin `usuario.sede_id` -> **404**; con sede e institucion no
+      resoluble -> **403**; ticket de otra institucion -> **404**; `ticket.sede_id`
+      nulo o distinto de su sede -> **404**.
+    * Solicitante: sin institucion resoluble -> **403** antes de la propiedad,
+      del estado y de cualquier mutacion (D-31). En `lectura` el ticket se
+      permite si el departamento actual del autor coincide con el del lector
+      (colega de departamento -> 200); autor sin departamento u otro
+      departamento -> **404**. En `escritura` solo el dueño conserva acceso; un
+      ticket de un colega -> **404** sin mutar.
+    * Administrador: conserva su institucion; el modo es inerte.
     """
     if identidad is None or ambito_service.es_alcance_global(identidad):
         return
     if _es_solicitante(identidad):
+        # D-31/D-4: el 403 de un Solicitante sin institucion resoluble precede a
+        # la propiedad, al estado y a cualquier mutacion. `alcance_institucional`
+        # es la fuente unica del detalle que comparten lista, badge, catalogo,
+        # detalle y historial; ademas evita un commit seguido de 403.
+        ambito_service.alcance_institucional(db, identidad)
+        if modo == "lectura":
+            autor = db.get(Usuario, ticket.usuario_id)
+            if autor is None or autor.departamento_id is None:
+                raise _ticket_no_encontrado()
+            if autor.departamento_id != identidad.usuario.departamento_id:
+                raise _ticket_no_encontrado()
+            return
         if ticket.usuario_id != identidad.usuario.usuario_id:
+            raise _ticket_no_encontrado()
+        return
+    if _es_bodeguero(identidad):
+        # D-20: la sede operativa es `usuario.sede_id`; su ausencia es
+        # fail-closed (404) y nunca coincide con un ticket sin sede.
+        if identidad.usuario.sede_id is None:
+            raise _ticket_no_encontrado()
+        institucion_id = ambito_service.alcance_institucional(db, identidad)
+        if _institucion_de_ticket(db, ticket) != institucion_id:
+            raise _ticket_no_encontrado()
+        if ticket.sede_id is None or ticket.sede_id != identidad.usuario.sede_id:
             raise _ticket_no_encontrado()
         return
     institucion_id = ambito_service.alcance_institucional(db, identidad)
@@ -263,13 +345,22 @@ def _acotar_consulta_solicitantes(
 ):
     """Aplica el alcance al catalogo de solicitantes de `GET /tickets/catalogos`.
 
-    El Solicitante solo se ve a si mismo; Administrador y Bodeguero, a los
-    solicitantes de su institucion; Superadmin, a todos (D-3, AC-9).
+    Enmienda 03/Dic/2026 (D-28/AC-48): el **Solicitante** recibe a todos los
+    usuarios de su departamento, cualquiera sea su rol, no solo su identidad;
+    Administrador y Bodeguero conservan el catalogo institucional; Superadmin,
+    a todos (D-3, AC-9). Sin departamento, la guardia interna devuelve vacio
+    -nunca un `IS NULL`- y el endpoint ya respondio **403** antes por
+    `_institucion_efectiva` (D-31).
     """
     if identidad is None or ambito_service.es_alcance_global(identidad):
         return consulta
     if _es_solicitante(identidad):
-        return consulta.where(Usuario.usuario_id == identidad.usuario.usuario_id)
+        departamento_id = identidad.usuario.departamento_id
+        if departamento_id is None:
+            # Guardia interna fail-closed (D-31): el endpoint ya responde 403 en
+            # `_institucion_efectiva`; aqui nunca se construye un `IS NULL`.
+            return consulta.where(false())
+        return consulta.where(Usuario.departamento_id == departamento_id)
     institucion_id = ambito_service.alcance_institucional(db, identidad)
     return consulta.where(Departamento.institucion_id == institucion_id)
 
@@ -826,8 +917,8 @@ def contar_acciones_pendientes(
     listado y la campana:
 
     1. resuelve la institucion del actor **una** vez y acota la consulta con el
-       alcance de `GET /tickets/` (Solicitante: sus pedidos; Administrador y
-       Bodeguero: su institucion);
+       alcance de `GET /tickets/` (enmienda 03/Dic/2026: Bodeguero, su sede;
+       Solicitante, su departamento; Administrador, su institucion);
     2. filtra candidatos por el estado que puede accionar cada rol —
        `EnRevision` para el Administrador, `EnCurso` para el Bodeguero y
        `Cerrado` para el Solicitante— con un filtro sobre la relacion al
@@ -836,11 +927,17 @@ def contar_acciones_pendientes(
        model de proceso en bloque, y cuenta solo `aprobar`, `retirar` y
        `confirmar_entrega`.
 
-    La sede del Bodeguero no se filtra en SQL: la resuelve la matriz pura en el
-    lote y los pedidos de otra sede quedan en `None`, de modo que el numero de
-    consultas no depende del numero de tickets (sin N+1). `kanban` apagada deja
-    fuera las acciones de Administrador/Bodeguero y `tickets` apagada las del
-    Solicitante; el endpoint sigue siendo el que responde 403 por capacidad.
+    El prefiltro SQL de lectura **no amplia el conteo** (D-29/AC-41/AC-49): el
+    Bodeguero solo cuenta los `EnCurso` de su sede —el de otra sede o con
+    `sede_id` nulo la matriz pura lo deja en `None`— y el Solicitante solo sus
+    `Cerrado` sin confirmar, porque `_calcular_accion_pendiente` compara
+    `ticket.usuario_id`; los pedidos de colegas del mismo departamento que la
+    lectura devuelve no suman. La consulta sigue siendo un numero fijo de
+    sentencias, sin N+1. Un Solicitante sin departamento resoluble recibe
+    **403** antes por `_institucion_para_acciones`, no `0`; un Bodeguero sin
+    sede con institucion resoluble devuelve `0`. `kanban` apagada deja fuera las
+    acciones de Administrador/Bodeguero y `tickets` apagada las del Solicitante;
+    el endpoint sigue siendo el que responde 403 por capacidad.
     """
     if identidad is None:
         return 0
@@ -954,8 +1051,14 @@ def listar_tickets(
     El filtro por `estado_id` se comprueba con `is not None`: un `0` o un id
     valido nunca deben confundirse con "sin filtro".
 
-    Feature 007 (D-3/AC-6/AC-8): la lectura se acota por rol; el Solicitante ve
-    solo sus tickets y Administrador/Bodeguero, los de su institucion.
+    Feature 007 (D-3/AC-6/AC-8; enmienda 03/Dic/2026, D-21/D-26/AC-35/AC-44): la
+    lectura se acota por rol: el Solicitante recibe los pedidos cuyo autor
+    pertenece a su departamento actual (los suyos y los de sus colegas);
+    el Bodeguero, solo los de su sede dentro de su institucion; el
+    Administrador, todos los de su institucion, incluidas todas las sedes y los
+    `sede_id` nulos. Sin sede o sin departamento, el conjunto queda vacio por la
+    guardia de `_acotar_consulta_tickets`; el 403 del Solicitante sin
+    departamento lo produce `_institucion_para_acciones` antes de listar.
 
     Ampliacion 25/Nov/2026 (§9.8, AC-39): deja de devolver ORM y devuelve
     `TicketRespuesta` con `etiqueta_proceso`, `explicacion_proceso`,
@@ -1632,11 +1735,11 @@ def registrar_retiro_ticket(
     ACID: el orden de validacion es contractual (`spec.md` §5, plan §3.1-§3.3) y
     **ninguna** comprobacion de negocio escribe. Primero se resuelve la sede del
     Bodeguero (`sede_del_alcance_por_rol`: sin sede -> 409), luego se adquiere el
-    bloqueo de la fila del ticket y se comprueba su existencia y el ambito
-    institucional; despues el actor, el catalogo de estados y la elegibilidad; a
-    continuacion los detalles, las referencias de producto, la unicidad de
-    stock y la suficiencia del stock total; solo entonces se muta y se hace un
-    **unico** `commit()`.
+    bloqueo de la fila del ticket y se comprueba su existencia, la sede del
+    pedido (sin sede -> 409; otra sede -> 404) y el ambito institucional; despues
+    el actor, el catalogo de estados y la elegibilidad; a continuacion los
+    detalles, las referencias de producto, la unicidad de stock y la suficiencia
+    del stock total; solo entonces se muta y se hace un **unico** `commit()`.
 
     Ambito (D-30/AC-56): un ticket de otra sede responde **404 identico** al
     inexistente (el rol si tiene la operacion; el recurso es el que no esta en
@@ -1685,11 +1788,11 @@ def registrar_retiro_ticket(
     if ticket is None:
         raise _ticket_no_encontrado()
 
-    _verificar_alcance_de_ticket(db, ticket, identidad)
-
-    # D-30: el ticket debe ser de la sede del Bodeguero. Un ticket de otra sede
-    # se oculta con el mismo 404 del inexistente y un ticket sin instantanea de
-    # sede es una precondicion ausente (409).
+    # D-30/D-22: las comprobaciones locales de sede del retiro se resuelven
+    # **antes** del helper para conservar el orden 409/404 de la 013: el ticket
+    # sin sede es una precondicion ausente (409) y no el 404 de ocultamiento.
+    # El helper solo se invoca cuando la sede ya es la correcta y aplica la
+    # comprobacion de institucion (la sede del actor ya se valido arriba).
     if ticket.sede_id is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -1700,6 +1803,8 @@ def registrar_retiro_ticket(
         )
     if ticket.sede_id != sede_bodeguero:
         raise _ticket_no_encontrado()
+
+    _verificar_alcance_de_ticket(db, ticket, identidad)
 
     # Institucion del ticket (la de su solicitante): todo detalle y el stock que
     # se rebaje debe pertenecer a ella (D-2, AC-12).
@@ -2792,11 +2897,15 @@ def obtener_ticket_detalle(
     """Detalle del ticket con cabecera, items y campos resueltos (spec §6, D-13).
 
     Feature 013 (AC-18/AC-19): el alcance es el mismo que en el resto de
-    operaciones de tickets —el Solicitante lee los suyos, Administrador y
-    Bodeguero los de su institucion y Superadmin con alcance global (la capa
-    HTTP lo compone con `global_service.leer_global_unico` sobre la sesion de
-    cada tenant)— y un ticket inexistente o fuera de alcance responde **404**
-    identico, sin revelar existencia (D-8). Solo lectura: no muta nada.
+    operaciones de tickets —el Solicitante lee por el departamento actual del
+    autor, Administrador y Bodeguero por institucion (y por sede el Bodeguero:
+    otra sede o `sede_id` nulo -> **404**) y Superadmin con alcance global (la
+    capa HTTP lo compone con `global_service.leer_global_unico` sobre la sesion
+    de cada tenant)— y un ticket inexistente o fuera de alcance responde **404**
+    identico, sin revelar existencia (D-8). Enmienda 03/Dic/2026
+    (D-19/D-22/D-26/AC-36/AC-45): la lectura usa `modo="lectura"` del helper y
+    **no concede escritura**; sin departamento resoluble, el Solicitante recibe
+    **403** antes de leer (D-31). Solo lectura: no muta nada.
 
     Los campos de presentacion (`estado_nombre`, `prioridad_nombre`,
     `solicitante_*`, `departamento_nombre`, `sede_nombre`) se resuelven aqui,
@@ -2817,7 +2926,7 @@ def obtener_ticket_detalle(
     consulta del listado; `asignaciones` y `cadena_productos` no cambian.
     """
     ticket = _cargar_ticket_para_detalle(db, ticket_id)
-    _verificar_alcance_de_ticket(db, ticket, identidad)
+    _verificar_alcance_de_ticket(db, ticket, identidad, modo="lectura")
 
     solicitante = ticket.usuario
     departamento = solicitante.departamento if solicitante is not None else None
@@ -3023,7 +3132,7 @@ def obtener_historial_ticket(
     ticket = db.get(Ticket, ticket_id)
     if ticket is None:
         raise _ticket_no_encontrado()
-    _verificar_alcance_de_ticket(db, ticket, identidad)
+    _verificar_alcance_de_ticket(db, ticket, identidad, modo="lectura")
 
     consulta = (
         select(HistorialTransicionTicket)

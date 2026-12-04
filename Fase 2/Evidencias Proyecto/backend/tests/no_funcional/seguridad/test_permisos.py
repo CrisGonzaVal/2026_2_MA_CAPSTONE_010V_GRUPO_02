@@ -308,6 +308,29 @@ def test_permisos_018_solo_agrega_la_operacion_de_ambito():
     ), "la 018 no puede retirar ninguna de las 55 operaciones historicas"
 
 
+def test_matriz_de_permisos_sin_cambio_77_ac_42():
+    """AC-42: la enmienda de lectura no agrega, retira ni cambia filas.
+
+    La matriz sigue en **77** operaciones y las seis filas que gobiernan la
+    lectura y el rechazo conservan exactamente los roles de la 007/013/016: la
+    enmienda 03/Dic/2026 cambia el alcance dentro del servicio (sede y
+    departamento), no la autorizacion por rol.
+    """
+    assert len(permisos.MATRIZ_PERMISOS) == 77, (
+        "la enmienda 03/Dic/2026 no puede alterar el numero de operaciones"
+    )
+    sin_cambio = {
+        ("GET", "/api/v1/tickets/"): _LECTURA_NEGOCIO,
+        ("GET", "/api/v1/tickets/{ticket_id}"): _LECTURA_NEGOCIO,
+        ("GET", "/api/v1/tickets/{ticket_id}/historial"): _LECTURA_NEGOCIO,
+        ("GET", "/api/v1/tickets/catalogos"): _LECTURA_NEGOCIO,
+        ("GET", "/api/v1/tickets/acciones-pendientes"): _LECTURA_NEGOCIO,
+        ("POST", "/api/v1/tickets/{ticket_id}/rechazo"): _RECHAZO,
+    }
+    for clave, roles in sin_cambio.items():
+        assert set(permisos.MATRIZ_PERMISOS[clave]) == roles, clave
+
+
 def test_permiso_por_rol_respeta_la_matriz():
     """Cada rol concede/deniega segun la matriz; desconocido/ausente nunca concede."""
     for metodo, ruta in MATRIZ_ESPERADA:

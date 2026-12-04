@@ -240,6 +240,32 @@ def test_solicitantes_orden_alfabetico_es_verificable(cliente, motor, datos_cata
     assert apellidos == ["Aguilera", "Perez"]
 
 
+def test_catalogo_solicitante_incluye_su_departamento_ac_48(
+    cliente_solicitante, datos_base, datos_catalogo_ticket
+):
+    """AC-48: el catalogo del Solicitante incluye a todo su departamento.
+
+    El contrato conserva las cuatro listas y expone nombre, apellido y correo de
+    los usuarios del departamento, no solo la identidad del actor.
+    """
+    respuesta = cliente_solicitante.get("/api/v1/tickets/catalogos")
+
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert set(cuerpo) == {"prioridades", "estados", "productos", "solicitantes"}
+
+    solicitantes = {s["usuario_id"]: s for s in cuerpo["solicitantes"]}
+    assert set(solicitantes) == {
+        datos_base["usuario_id"],
+        datos_base["usuario_solicitante_id"],
+    }
+    assert solicitantes[datos_base["usuario_id"]]["nombre"] == "Ana"
+    assert solicitantes[datos_base["usuario_solicitante_id"]]["nombre"] == "Solicitante"
+    assert all(
+        s["departamento_nombre"] == "Operaciones" for s in solicitantes.values()
+    )
+
+
 # --- AC-5: catalogo vacio ---
 
 

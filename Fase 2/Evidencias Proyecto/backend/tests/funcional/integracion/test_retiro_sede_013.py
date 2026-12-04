@@ -132,3 +132,40 @@ def test_un_ticket_sin_sede_no_se_retira_ac_56(motor, dos_instituciones):
         estado="EnCurso",
         stocks={(datos["sede_id"], datos["producto_id"]): 50},
     )
+
+
+def test_el_actor_sin_sede_responde_409_antes_que_el_ticket_ajeno_ac_39(
+    motor, dos_instituciones
+):
+    """AC-39/D-30: sin sede del actor, 409 antes de mirar el ticket.
+
+    El pedido pertenece a otra sede; aun asi manda la precondicion del actor y
+    no se revela la existencia del ticket con un 404. La comprobacion local de
+    sede del retiro no puede adelantar el 404 ni convertir el 409 en 404.
+    """
+    datos = sembrar_mundo_retiro(motor, dos_instituciones)
+    otra_sede = crear_sede(
+        motor, institucion_id=datos["institucion_id"], nombre="Sede Otra Retiro"
+    )
+    ticket_id = sembrar_ticket_retiro(
+        motor, datos, estado="EnCurso", sede_id=otra_sede
+    )
+
+    exigir_retiro_publicado()
+    with cliente_rol(motor, datos, "Bodeguero", sede_id=None) as cliente:
+        respuesta = retirar(
+            cliente,
+            ticket_id,
+            {"usuario_id": datos["usuarios_inst01"]["Bodeguero"]},
+        )
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert "sede" in respuesta.json()["detail"].lower()
+    assert historial_persistido(motor, ticket_id) == []
+    verificar_sin_efectos_retiro(
+        motor,
+        datos,
+        ticket_id,
+        estado="EnCurso",
+        stocks={(datos["sede_id"], datos["producto_id"]): 50},
+    )

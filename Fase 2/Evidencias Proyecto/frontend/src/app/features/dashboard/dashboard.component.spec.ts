@@ -116,7 +116,7 @@ describe('DashboardComponent', () => {
   const RUTA_DASHBOARD = `${URL_API}/dashboard/`;
   const RUTA_MOVIMIENTOS = `${URL_API}/inventario/movimientos`;
 
-  /** Respuesta global (Superadmin): dos instituciones atribuidas y actividad. */
+  /** Respuesta institucional: alertas atribuidas por institución y actividad. */
   function crearDashboard(
     sobrescribir: Partial<DashboardAnalitico> = {},
   ): DashboardAnalitico {
@@ -248,7 +248,13 @@ describe('DashboardComponent', () => {
     };
   }
 
-  function crearIdentidad(rol: string): IdentidadAutenticada {
+  function crearIdentidad(
+    rol: string,
+    contexto: {
+      sede?: IdentidadAutenticada['sede'];
+      departamento?: IdentidadAutenticada['departamento'];
+    } = {},
+  ): IdentidadAutenticada {
     return {
       usuario_id: 7,
       sub: 'user_dashboard',
@@ -257,8 +263,8 @@ describe('DashboardComponent', () => {
       correo: 'dana.rivas@losalpes.cl',
       rol,
       institucion: { institucion_id: 'INSTA', nombre: 'Instituto Alfa' },
-      sede: null,
-      departamento: null,
+      sede: contexto.sede ?? null,
+      departamento: contexto.departamento ?? null,
     };
   }
 
@@ -269,7 +275,9 @@ describe('DashboardComponent', () => {
   let identidad: WritableSignal<IdentidadAutenticada | null>;
 
   beforeEach(async () => {
-    identidad = signal<IdentidadAutenticada | null>(crearIdentidad('Superadmin'));
+    // La identidad por defecto tiene dashboard (Feature 017 retira `/dashboard`
+    // al Superadmin); las notas y avisos de alcance usan identidades explícitas.
+    identidad = signal<IdentidadAutenticada | null>(crearIdentidad('Administrador'));
     tiempoReal = new TiempoRealServiceFalso();
 
     await TestBed.configureTestingModule({
@@ -547,6 +555,172 @@ describe('DashboardComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
     ).toBeNull();
+  });
+
+  // -------------------------------------------------------------------------
+  // Enmienda §10 (04/Dic/2026): nota/aviso de alcance y errores de ámbito
+  // -------------------------------------------------------------------------
+
+  /**
+   * AC-26: la nota de alcance y el aviso de sede no asignada son **presentación**
+   * derivada de `/auth/me`; no agregan peticiones, selectores ni parámetros. Los
+   * 403/409 del Solicitante usan el estado de error existente (`role="alert"` y
+   * «Reintentar») con los mensajes propios de D-16, nunca el `detail` crudo.
+   */
+  describe('alcance por rol (enmienda 009 §10, AC-26)', () => {
+    const SEDE_MAIPU: NonNullable<IdentidadAutenticada['sede']> = {
+      sede_id: 2,
+      nombre: 'Sede Maipu',
+    };
+    const DEPARTAMENTO_BIBLIOTECA: NonNullable<
+      IdentidadAutenticada['departamento']
+    > = {
+      departamento_id: 6,
+      nombre: 'Biblioteca',
+    };
+
+    it('AC-26: el Bodeguero con sede ve la nota de su sede y no tiene selector', () => {
+      identidad.set(crearIdentidad('Bodeguero', { sede: SEDE_MAIPU }));
+
+      fixture.detectChanges();
+      const peticion = httpMock.expectOne(RUTA_DASHBOARD);
+      // La petición sigue siendo el único `GET /dashboard/` y no lleva ámbito.
+      expect(peticion.request.params.keys()).toEqual([]);
+      peticion.flush(crearDashboardVacio());
+      fixture.detectChanges();
+
+      expect(texto()).toContain('Datos de tu sede: Sede Maipu.');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('select'),
+      )
+        .withContext('sin selector de sede')
+        .toBeNull();
+      httpMock.expectNone(RUTA_MOVIMIENTOS);
+    });
+
+    it('AC-26: el Solicitante ve la nota de departamento y sede, sin actividad ni historial', () => {
+      identidad.set(
+        crearIdentidad('Solicitante', {
+          sede: SEDE_MAIPU,
+          departamento: DEPARTAMENTO_BIBLIOTECA,
+        }),
+      );
+
+      montar(crearDashboardSolicitante());
+
+      expect(texto()).toContain(
+        'Tickets de tu departamento: Biblioteca; stock y alertas de la sede: Sede Maipu.',
+      );
+      expect(texto()).not.toContain('Actividad Reciente');
+      httpMock.expectNone(RUTA_MOVIMIENTOS);
+    });
+
+    it('AC-26: el Administrador no ve nota de alcance', () => {
+      montar(); // Identidad por defecto: Administrador.
+
+      const visible = texto();
+      expect(visible).not.toContain('Datos de tu sede');
+      expect(visible).not.toContain('Tickets de tu departamento');
+      expect(visible).not.toContain('no tiene una sede asignada');
+    });
+
+    it('AC-26: el Bodeguero sin sede ve el aviso informativo con los KPI en cero y sin role="alert"', () => {
+      identidad.set(crearIdentidad('Bodeguero')); // Sin sede.
+
+      montar(crearDashboardVacio());
+
+      expect(texto()).toContain(
+        'Tu usuario no tiene una sede asignada. Los indicadores aparecen en cero hasta que un administrador te asigne una sede.',
+      );
+      expect(fixture.componentInstance.kpi()).toEqual({
+        unidades_en_stock: 0,
+        tickets_activos: 0,
+        total_departamentos: 0,
+        total_alertas: 0,
+      });
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
+      )
+        .withContext('el aviso informativo no es un error')
+        .toBeNull();
+      expect(botonReintentar()).withContext('sin reintento').toBeUndefined();
+      expect(texto()).not.toContain('Datos de tu sede');
+    });
+
+    it('AC-26: el 403 del Solicitante sin departamento muestra el mensaje propio y no pinta el dashboard', () => {
+      identidad.set(crearIdentidad('Solicitante')); // Sin departamento ni sede.
+
+      fixture.detectChanges();
+      httpMock.expectOne(RUTA_DASHBOARD).flush(
+        { detail: 'La institución del usuario no pudo resolverse' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      fixture.detectChanges();
+
+      const alerta = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="alert"]',
+      );
+      expect(alerta).withContext('estado de error de ámbito').toBeTruthy();
+      const mensaje = alerta?.textContent ?? '';
+      expect(mensaje).toContain(
+        'Tu usuario no tiene un departamento asignado. El dashboard no está disponible hasta que un administrador te asigne uno.',
+      );
+      expect(mensaje).not.toContain('La institución del usuario no pudo resolverse');
+      expect(texto()).not.toContain('Unidades en Stock');
+      expect(texto()).not.toContain('Alertas de Stock');
+      expect(botonReintentar()).withContext('reintento').toBeTruthy();
+
+      botonReintentar()?.click();
+      fixture.detectChanges();
+
+      const reintento = httpMock.expectOne(RUTA_DASHBOARD);
+      reintento.flush(crearDashboardSolicitante());
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
+      ).toBeNull();
+    });
+
+    it('AC-26: el 409 del departamento sin sede muestra el mensaje propio y el reintento relee', () => {
+      identidad.set(
+        crearIdentidad('Solicitante', {
+          departamento: DEPARTAMENTO_BIBLIOTECA,
+        }), // Departamento sin sede.
+      );
+
+      fixture.detectChanges();
+      httpMock.expectOne(RUTA_DASHBOARD).flush(
+        { detail: 'El departamento del solicitante no tiene una sede asignada' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      const alerta = (fixture.nativeElement as HTMLElement).querySelector(
+        '[role="alert"]',
+      );
+      expect(alerta).withContext('estado de error de ámbito').toBeTruthy();
+      const mensaje = alerta?.textContent ?? '';
+      expect(mensaje).toContain(
+        'La sede de tu departamento no está asignada. El dashboard de stock y alertas no está disponible hasta que un administrador la asigne.',
+      );
+      expect(mensaje).not.toContain(
+        'El departamento del solicitante no tiene una sede asignada',
+      );
+      expect(texto()).not.toContain('Unidades en Stock');
+      expect(texto()).not.toContain('Tickets de tu departamento');
+
+      botonReintentar()?.click();
+      fixture.detectChanges();
+
+      const reintento = httpMock.expectOne(RUTA_DASHBOARD);
+      reintento.flush(crearDashboardSolicitante());
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
+      ).toBeNull();
+    });
   });
 
   /**

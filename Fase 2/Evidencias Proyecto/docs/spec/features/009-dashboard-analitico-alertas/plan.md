@@ -198,3 +198,292 @@ El plan no marca la feature como cerrada ni la fila de roadmap. Tras completar t
 4. Ejecutar `docker compose -f docker-compose.yml build frontend`, después `docker compose -f docker-compose.yml up -d frontend`, y recorrer humo en **8080** sobre la imagen nueva.
 5. Actualizar `MEMORY.md` al cerrar, y ejecutar grep de coherencia de rutas/estado según `AGENTS.md` §8.7.
 6. Marcar roadmap `[x]` solo una vez satisfechas todas las verificaciones de `AGENTS.md` §8.5; la validación de cierre corresponde al flujo coordinador/reviewer.
+
+## 7. Enmienda post-cierre (04/Dic/2026): dashboard por sede y departamento
+
+Spec: [`spec.md`](spec.md) §10, **aprobada el 04/Dic/2026**. Este §7 es el plan técnico vigente
+para **D-8…D-16 / AC-17…AC-27**; no reescribe §1–§6. La enmienda quedó **implementada y recorrida
+el 04/Dic/2026 y cerrada el 05/Dic/2026** con `@reviewer` **APROBADO** (AC-27 parcial aceptado); los
+AC se acreditan en `spec.md` y este plan no los marca.
+
+**Vigencia sobre el plan histórico.** No se reabre la 017. Quedan superadas por la 017 y por §10,
+solo en lo que respecta a esta enmienda:
+
+- La fila de §1 que asigna `GET /dashboard/` a los cuatro roles y la lectura global del Superadmin.
+  El contrato vigente es **Administrador, Bodeguero y Solicitante** con dashboard; el **Superadmin
+  recibe 403** (017 D-9/AC-15) y su superficie es `/control/*`.
+- El alcance de tickets del Solicitante «solo los suyos» y el alcance institucional del Bodeguero
+  de §1/§3: pasan a **departamento actual del autor** y **sede**, respectivamente.
+- Las menciones de §1 al DTO histórico con `inventario_id`/`departamento_id`: desde la 011/026 la
+  fuente es `stock_sede` y el DTO vigente es el de `dashboard_schema.py` (`sede_id`/`sede_nombre`).
+  La enmienda **no cambia la forma** de `DashboardAnaliticoRespuesta`.
+- Las filas de §2 sobre `dashboard_schema.py`, `permisos.py` y la matriz de cuatro roles ya están
+  implementadas; la enmienda no las cambia. El contrato vigente es tres roles institucionales + 403
+  del Superadmin.
+- Los casos de §3 que asignan dashboard al Superadmin o «solo sus tickets» al Solicitante se leen
+  con §7.6; no se reabren los tests históricos.
+- El cierre de §6 no aplica a la enmienda: su cierre propio está en `tasks.md` §«Cierre de la
+  enmienda».
+
+### 7.1 Alcance backend
+
+| Rol | Unidades en stock | Tickets activos | Departamentos | Alertas | Actividad |
+|---|---|---|---|---|---|
+| **Bodeguero** | `stock_sede.sede_id == usuario.sede_id` | `ticket.sede_id == usuario.sede_id`, sin otras sedes ni `sede_id` nulo | `departamento.sede_id == usuario.sede_id` | `stock_sede.sede_id == usuario.sede_id` | `stock_sede.sede_id == usuario.sede_id`, top 10 |
+| **Solicitante** | `stock_sede.sede_id == departamento.sede_id` (sede de su departamento) | autor con `Usuario.departamento_id == departamento.departamento_id` actual | **1** (su departamento) | `stock_sede.sede_id == departamento.sede_id` | No se invoca |
+| **Administrador** | Institución: todas sus sedes | Institución: por departamento del autor; incluye `sede_id` nulo | Institución: todos los registros | Institución | Institución, top 10 |
+| **Superadmin** | — | — | — | — | **403** (017); no se ejecuta el servicio |
+
+Notas de alcance:
+
+- **Bodeguero:** `usuario.sede_id` es la única fuente de sede, igual que 013/016/018/007. Los
+  tickets se cuentan por la instantánea `ticket.sede_id` (011), no por el departamento del autor;
+  se excluyen `sede_id` nulo. La institución sigue siendo la frontera externa y se aplica en
+  intersección, nunca en sustitución.
+- **Solicitante:** `usuario.departamento_id` es el departamento actual del actor; la sede sale de
+  `departamento.sede_id`. Los tickets se cuentan por el **departamento actual del autor**
+  (`Usuario.departamento_id`, 007 D-26), incluidos colegas y otros roles del departamento. El
+  `total_departamentos` es **1** (D-10). No hay actividad: `actividad_disponible=false`,
+  `actividad_movimientos=[]` y no se invoca `_listar_actividad`.
+- **Administrador:** conserva la institución en los cinco bloques; no recibe filtro de sede.
+- **Superadmin:** la frontera HTTP de la 017 responde **403** antes del servicio. No se modifica
+  `_dashboard_global` ni `global_service`; su prueba es histórica y no es evidencia de esta
+  enmienda. No se reabre la 017.
+- **Sin parámetros del cliente:** el endpoint no gana query params; el ámbito se deriva solo de la
+  identidad y de la sesión del tenant.
+- **Coherencia:** 007 (tickets por sede/departamento), 011/026 (`stock_sede`, `ticket.sede_id`),
+  016 (badge por sede/dueño, sin cambios), 018 (inventario por sede), 017 (Superadmin 403), 010
+  (aislamiento por esquema, sin cambios).
+
+### 7.2 Servicio
+
+`obtener_dashboard_analitico(db, identidad)` conserva la estructura de una lectura y añade una
+resolución de alcance por rol antes de componer el DTO:
+
+1. `institucion_id = ambito_service.alcance_institucional(db, identidad)`; si el rol es limitado y
+   no se resuelve, **403** (009 AC-11/007 D-4). `None` solo para Superadmin, que no llega por HTTP.
+2. `rol = permisos.nombre_rol_de(identidad)`, con literales exactos `Bodeguero`/`Solicitante`.
+3. **Bodeguero:** `sede_id = identidad.usuario.sede_id`. Si es `None`, devolver un DTO vacío
+   (`_dashboard_vacio`) con `actividad_disponible=True`, sin consultas ni `IS NULL`, y sin fallback
+   a la institución.
+4. **Solicitante:** resolver `departamento = db.get(Departamento, identidad.usuario.departamento_id)`.
+   Si no existe → **403** de 007 D-31. Si `departamento.sede_id is None` → **409** con
+   `{"detail": "El departamento del solicitante no tiene una sede asignada"}`. Si existe, fijar
+   `sede_id = departamento.sede_id`, `departamento_id = departamento.departamento_id` y
+   `total_departamentos_fijo = 1`.
+5. **Administrador:** sin `sede_id` ni `departamento_id`; el ámbito es la institución.
+6. Pasar el alcance a los helpers:
+   - `_sumar_unidades_en_stock(db, institucion_id, sede_id=None)`: conserva la suma
+     `coalesce(sum(StockSede.stock_actual), 0)`, el filtro institucional y añade
+     `StockSede.sede_id == sede_id` cuando no es `None`.
+   - `_contar_tickets_activos(db, identidad, institucion_id, sede_id=None, departamento_id=None)`:
+     conserva el `count()` con join a `EstadoTicket` y la exclusión literal
+     `NOMBRES_ESTADOS_NO_ACTIVOS = ("Cerrado", "Anulado")`; para Bodeguero añade
+     `Ticket.sede_id == sede_id` **junto con** el filtro institucional existente; para Solicitante
+     cambia `Ticket.usuario_id == actor` por join a `Usuario` y
+     `Usuario.departamento_id == departamento_id`; para Administrador no cambia.
+   - `_contar_departamentos(db, institucion_id, sede_id=None, fijo=None)`: si `fijo` no es `None`
+     devuelve `fijo` (Solicitante = 1); para Bodeguero añade `Departamento.sede_id == sede_id` y
+     conserva el conteo por PK con los departamentos sin stock; para Administrador no cambia. No se
+     agrega filtro `activo`.
+   - `_listar_alertas(db, institucion_id, sede_id=None)`: conserva la proyección
+     `stock_sede → producto/categoria → sede → institución`, el orden por `stock_sede_id`, la
+     exclusión de productos/categorías retirados y `es_stock_critico` por fila; añade
+     `StockSede.sede_id == sede_id` cuando aplica. `total_alertas = len(alertas)`.
+   - `_listar_actividad(db, institucion_id, sede_id=None)`: conserva la subquery, el orden
+     `fecha_movimiento DESC, movimiento_id DESC` y el límite 10; añade
+     `actividad.c.sede_id == sede_id` para Bodeguero. El Solicitante no la invoca.
+   - `_dashboard_global`: se conserva sin cambios funcionales; sus llamadas usan los nuevos
+     parámetros con `None`. No es una ruta HTTP de esta enmienda.
+7. `actividad_disponible = not _es_solicitante(identidad)`; para Bodeguero sin sede es `True` con
+   lista vacía. El dashboard sigue siendo una sola lectura consolidada.
+
+**Sin N+1:** cada bloque se resuelve con **una** consulta/proyección; el departamento del
+Solicitante se resuelve con un `db.get` y `total_departamentos=1` no consulta la sede. El DTO vacío
+del Bodeguero sin sede se arma sin consultas. Las alertas se evalúan en Python sobre una única
+proyección, como hoy. No se descargan tickets ni colecciones de movimientos a Python.
+
+**Qué no se toca:** `dashboard_schema.py`, `permisos.py`, `ambito_service.alcance_institucional`,
+`inventario_service.es_stock_critico`, la fuente `stock_sede`, la criticidad, el top 10, el DTO y
+la matriz. El 403 del Superadmin ya está en la matriz/endpoint de la 017.
+
+### 7.3 Bordes
+
+- **Bodeguero sin `usuario.sede_id`, institución resoluble:** **200** con
+  `unidades_en_stock=0`, `tickets_activos=0`, `total_departamentos=0`, `total_alertas=0`,
+  `alertas=[]`, `actividad_disponible=true` y `actividad_movimientos=[]`. No se usa
+  `sede_id IS NULL`, no se cae a la institución y no se devuelve 403/409. El frontend muestra el
+  aviso informativo (sin `role="alert"`).
+- **Solicitante sin `usuario.departamento_id`:** **403** de 007 D-31; sin `200 []` ni ceros; no se
+  muestra dashboard.
+- **Solicitante con departamento y `departamento.sede_id` nulo:** **409** con
+  `{"detail": "El departamento del solicitante no tiene una sede asignada"}`; se documenta en
+  `responses`; no hay 200 parcial con stock/alertas en cero ni fallback. La UI lo muestra como
+  error de ámbito (`role="alert"` + «Reintentar»), no como aviso.
+- **Institución no resoluble para rol limitado:** **403** vigente; nunca global.
+- **Id/ticket inexistente:** no aplica; el dashboard no recibe id de recurso ni resuelve un ticket
+  concreto. No se añade lógica 404.
+
+### 7.4 Contrato
+
+- `GET /api/v1/dashboard/` sigue siendo **una** operación; matriz **77** y `/openapi.json` **79**;
+  sin endpoint, query param, DTO, campo, rol ni capacidad nuevos.
+- `DashboardAnaliticoRespuesta` y sus DTO anidados **no cambian de forma**; se mantienen
+  `sede_id`/`sede_nombre` de `AlertaStockRespuesta` y `MovimientoDashboardRespuesta`.
+- Solo cambian las **descripciones** de la operación y la respuesta **409** en `responses` (con el
+  `detail` de arriba). El 403 del Superadmin se conserva y el OpenAPI sigue publicando
+  200/401/403/409.
+- `permisos.py` no cambia: `GET /api/v1/dashboard/` ya está para Administrador, Bodeguero y
+  Solicitante, con Superadmin fuera (017). `test_permisos_endpoints.py` se ejecuta como regresión,
+  no se reabre ni se modifica por la enmienda.
+- No hay DDL, semilla, modelo, entidad ni migración; las **22** entidades, **26/23** tablas y el
+  token `016.1` quedan intactos. No se introduce persistencia de alertas ni se añaden dependencias.
+
+### 7.5 Frontend
+
+Archivos: `dashboard.component.ts`, `dashboard.component.html` y `dashboard.component.spec.ts`.
+`DashboardService`, `shared/interfaces`, `roles.ts` y `app.routes.ts` **no cambian**.
+
+- `DashboardComponent` inyecta `AutenticacionService` y expone la identidad como señal. Deriva una
+  nota/aviso de alcance con `computed()`:
+  - Bodeguero con sede: «Datos de tu sede: {sede.nombre}.»
+  - Solicitante con departamento y sede: «Tickets de tu departamento: {departamento.nombre}; stock
+    y alertas de la sede: {sede.nombre}.»
+  - Bodeguero sin sede: aviso informativo «Tu usuario no tiene una sede asignada. Los indicadores
+    aparecen en cero hasta que un administrador te asigne una sede.», sin `role="alert"` ni
+    «Reintentar».
+  - Administrador: sin nota. Superadmin: no monta el dashboard; `/dashboard` está retirado y su
+    entrada es `/control/dashboard` (017).
+- El callback de error de `cargar()` recibe `HttpErrorResponse` y mapea por `status`:
+  - 403 del Solicitante: «Tu usuario no tiene un departamento asignado. El dashboard no está
+    disponible hasta que un administrador te asigne uno.»
+  - 409 del Solicitante: «La sede de tu departamento no está asignada. El dashboard de stock y
+    alertas no está disponible hasta que un administrador la asigne.»
+  - Ambos usan el estado de error existente (`role="alert"`, botón «Reintentar») y **no** muestran
+    el `detail` crudo. El resto de errores conserva el mensaje recuperable actual. El refresco
+    silencioso de la 028 conserva su comportamiento (no sustituye datos ni publica error global).
+- El template añade la nota/aviso junto al encabezado, sin selector, sin filtro, sin parámetro y
+  sin clave nueva de icono (si se usa icono, sale de `ICONOS` y `app-icono`). Mantiene carga,
+  vacío, alertas, actividad autorizada, accesibilidad y Tailwind.
+- `dashboard.component.spec.ts`: se amplía la identidad auxiliar con `sede`/`departamento` y
+  nombres; la identidad por defecto deja de ser `Superadmin` y pasa a una con dashboard
+  (`Administrador`) para los casos generales. Casos nuevos:
+  - nota del Bodeguero y del Solicitante con nombres;
+  - sin selector/desplegable y sin params;
+  - Bodeguero sin sede: aviso + KPI en cero + `[role="alert"]` ausente + sin «Reintentar»;
+  - Solicitante 403: `flush({detail: …}, {status: 403})` + texto exacto en `[role="alert"]` +
+    dashboard no renderizado;
+  - Solicitante 409: ídem con el detalle de sede;
+  - Administrador sin nota; Solicitante sin actividad y `httpMock.expectNone('/inventario/movimientos')`.
+  - La retirada del Superadmin se remite a `superficies-retiradas.spec.ts` y `app.routes.spec.ts`
+    (017); no se duplica.
+- `dashboard.service.spec.ts` se mantiene como regresión: una sola lectura, sin params/headers/body
+  de ámbito.
+
+### 7.6 Tests y TDD
+
+**Rojo primero.** Antes de tocar el servicio/endpoint/componente, ajustar las pruebas para que
+fallen por la capacidad ausente, no por fixtures ni sintaxis.
+
+Backend HTTP (`tests/funcional/integracion/test_dashboard_analitico.py`):
+
+- Bodeguero por sede en los cinco bloques; Solicitante por departamento/sede; Admin institución;
+  Superadmin **403**; no fuga entre sedes/departamentos/instituciones; parámetros adversariales
+  ignorados; 200/403/409; `get` sin params.
+- Cambian: `test_kpi_tickets_activos_solicitante_cuenta_solo_los_propios` (propios 2 → departamento
+  4 en el fixture); `test_rol_limitado_solo_ve_su_institucion_y_el_parametro_ajeno_se_ignora`
+  (Bodeguero con sede y cifras de sede); `test_cruce_de_umbral_por_movimiento_real_no_persiste_alertas`
+  (Bodeguero 2/3 → 1/2); `test_kpi_tickets_activos_excluye_solo_el_nombre_literal_cerrado` (añadir
+  `Anulado`, 013 D-12/AC-22).
+- `test_dashboard_permite_a_los_tres_roles_institucionales` y
+  `test_dashboard_solicitante_no_expone_actividad` usan `datos_base`, cuyo departamento tiene
+  `sede_id=NULL`; con 409 obligatorio el Solicitante no recibe 200. Sembrar la sede con
+  `asegurar_sede_de_departamento` de `_soporte_sede_011.py` (o usar `escenario_kpi`, que ya tiene
+  sedes) para conservar los casos 200; añadir un caso específico de departamento sin sede que
+  espere **409** con el `detail`.
+- `test_dashboard_superadmin_*` siguen **403** y no se tocan. `test_permisos_endpoints.py` no se
+  modifica: se ejecuta como regresión de matriz **77** y OpenAPI **79**.
+- El test OpenAPI del dashboard (`test_openapi_del_dashboard_declara_200_y_response_model`) añade
+  la respuesta **409** y comprueba que el `detail`/respuesta está documentado; no cambia el conteo
+  de operaciones.
+
+Backend servicio (`tests/funcional/integracion/test_dashboard_service.py`):
+
+- Cambiar `test_tickets_activos_solicitante_cuenta_solo_los_propios` a departamento (incluye
+  colegas/otros roles) y cubrir el 409 de departamento sin sede y el 200/vacío del Bodeguero sin
+  sede.
+- Cubrir el filtro de sede en los cinco helpers, el `total_departamentos=1` del Solicitante y la
+  intersección institucional. `test_alcance_institucional_global_para_superadmin` queda como prueba
+  histórica del servicio global; no se usa como evidencia HTTP.
+
+Frontend (`dashboard.component.spec.ts`): casos de §7.5; `DashboardService` spec sin cambios.
+Comandos: `cd backend && pytest`; `cd frontend && npx ng test --watch=false
+--browsers=ChromeHeadless` (Edge con `CHROME_BIN`) y `npx ng build`.
+
+### 7.7 Manual y evidencia
+
+- Recrear la semilla (`docker compose -f docker-compose.yml down -v` + `up -d`) y recorrer en
+  **4200**: Bodeguero **12** (Sede Maipu): **452/2/3/1** y actividad **3**; Solicitante **16**
+  (`ri.nilo@duocuc.cl`, dep. 6, `usuario.sede_id=NULL`): **452/0/1/1**, sin actividad; Admin **13**:
+  **572/6/7/3**; Superadmin: **403** sin dashboard. Confirmar que el Solicitante 16 usa la sede de
+  su departamento (2), no `usuario.sede_id`.
+- **8080:** esta enmienda cambia componente y template, así que **exige reconstruir** la imagen
+  (`docker compose -f docker-compose.yml build frontend` + `up -d frontend`) antes del humo. No es
+  un cambio backend-only. Sin rebuild, 8080 muestra la vista anterior y no acredita AC-26.
+- Evidencia propia:
+  `docs/spec/features/009-dashboard-analitico-alertas/evidencia/enmienda-dashboard-sede-departamento.md`,
+  con comandos, resultados, cifras, notas de rol y desviaciones.
+
+### 7.8 Archivos previstos y responsabilidad
+
+| Archivo / grupo | Responsabilidad | AC |
+|---|---|---|
+| `backend/app/services/dashboard_service.py` | Resolver alcance por rol; filtros opcionales de sede/departamento; DTO vacío del Bodeguero sin sede; 403/409; conservar una consulta por bloque. | AC-17…AC-24 |
+| `backend/app/api/v1/endpoints/dashboard.py` | Actualizar descripciones de alcance; añadir 409 a `responses`; sin params/DTO nuevos; conservar 403 Superadmin. | AC-24, AC-25 |
+| `backend/app/schemas/dashboard_schema.py` | **Sin cambios**; confirmar que la forma del DTO se conserva. | AC-25 |
+| `backend/app/core/permisos.py` | **Sin cambios**; matriz 77 y Superadmin fuera (017). | AC-22, AC-25 |
+| `backend/tests/funcional/integracion/test_dashboard_analitico.py` | Casos HTTP de alcance, bordes, 409, Superadmin 403 y OpenAPI 409. | AC-17…AC-25 |
+| `backend/tests/funcional/integracion/test_dashboard_service.py` | Casos de servicio por sede/departamento, `total_departamentos=1` y bordes. | AC-17…AC-24 |
+| `backend/tests/no_funcional/seguridad/test_permisos_endpoints.py` | **Sin cambios**; regresión de 77/79 y dashboard de tres roles. | AC-22, AC-25 |
+| `frontend/src/app/features/dashboard/dashboard.component.ts` | Identidad, nota/aviso, mapeo 403/409 y estado existente. | AC-26 |
+| `frontend/src/app/features/dashboard/dashboard.component.html` | Nota/aviso, error de ámbito y no selector; Tailwind/accesibilidad. | AC-26 |
+| `frontend/src/app/features/dashboard/dashboard.component.spec.ts` | Identidades con sede/departamento, textos exactos, 403/409 y ausencia de selector. | AC-21, AC-26 |
+| `frontend/src/app/features/dashboard/services/dashboard.service.spec.ts` | **Sin cambios**; regresión de una lectura sin ámbito. | AC-25, AC-26 |
+| `frontend/src/app/core/auth/roles.ts`, `frontend/src/app/app.routes.ts` | **Sin cambios**; la 017 ya retira el dashboard al Superadmin. | AC-22, AC-26 |
+| `docs/spec/features/009-dashboard-analitico-alertas/evidencia/enmienda-dashboard-sede-departamento.md` | Evidencia propia de la enmienda (se crea al implementar). | AC-27 |
+
+### 7.9 Cobertura AC de la enmienda
+
+| AC | Partes principales | Evidencia esperada |
+|---|---|---|
+| AC-17 | `_sumar_unidades_en_stock`, `_contar_departamentos`, `_listar_alertas`; sede del Bodeguero | Pytest HTTP/servicio con dos sedes y sede sin stock pero con departamento; Bodeguero 452/3/1. |
+| AC-18 | `_contar_tickets_activos` Bodeguero por `Ticket.sede_id` | Pytest con dos sedes y `sede_id` nulo; Bodeguero 2, Admin 6. |
+| AC-19 | `_listar_actividad` por `stock_sede.sede_id` | Pytest con movimientos en dos sedes; orden/límite; manual Maipu. |
+| AC-20 | Tickets del Solicitante por `Usuario.departamento_id` | Pytest con colegas/otros roles y otros departamentos; 2→4. |
+| AC-21 | Unidades/alertas por sede del departamento; `total_departamentos=1`; sin actividad | Pytest + componente; semilla 452/0/1/1. |
+| AC-22 | Admin institución; Superadmin 403 | Regresión HTTP/matriz; `test_superadmin_*` verdes y 77/79. |
+| AC-23 | Sin fuga y sin parámetros de ámbito | Pytest con `?sede_id`/`?departamento_id`/`?institucion_id` ignorados; dos sedes/departamentos. |
+| AC-24 | Bordes 200/0, 403, 409 | Pytest HTTP/servicio con identidades fabricadas; `detail` 409; aviso no error. |
+| AC-25 | Contrato 77/79, DTO intacto, 409 documentado | `app.openapi()`, matriz, diff de DTO/modelo; `test_permisos_endpoints.py` sin cambios. |
+| AC-26 | Nota/aviso/errores 403/409 y no selector | `dashboard.component.spec.ts` con identidades y `flush` 403/409; `ng test`/`ng build`. |
+| AC-27 | Suites, manual, evidencia, cierre documental | `pytest`, `ng test`, `ng build`, 4200/8080, evidencia y grep §8.7. |
+
+### 7.10 Riesgos y mitigaciones de la enmienda
+
+| Riesgo | Mitigación |
+|---|---|
+| `datos_base` tiene departamento sin sede y los tests 200 se vuelven 409 | Sembrar con `asegurar_sede_de_departamento` o usar `escenario_kpi`; añadir un caso 409 explícito. |
+| El Bodeguero sin sede cae a `IS NULL` o a la institución | Cortocircuito a DTO vacío antes de consultar; test de ceros y `[role="alert"]` ausente. |
+| El filtro de sede se aplica en lugar del institucional | Intersección explícita en los cinco helpers; prueba con dos instituciones/sedes y arnés de ids coincidentes. |
+| El 409 no queda documentado o se confunde con 403 | `responses` 409 con `detail`; AC-24/AC-25; prueba OpenAPI. |
+| El frontend muestra el `detail` técnico o trata el aviso como error | Mensajes propios y `role="alert"` solo en 403/409; aviso informativo sin `role="alert"`. |
+| Se reabre la 017 o se modifica la matriz | No tocar `permisos.py`; Superadmin 403 se ejecuta como regresión. |
+| 8080 sirve una plantilla vieja | Rebuild obligatorio por cambio de componente/template y humo con bundle nuevo. |
+| N+1 o descarga de tickets | Una consulta por bloque; `db.get` de departamento; sin bucles por ticket; tests/inspección. |
+
+### 7.11 Cierre de la enmienda
+
+No se declara cerrada en este plan. El cierre exige todas las tareas `E04D-*` de `tasks.md` en
+`[x]`, AC-17…AC-27 con evidencia en la spec, `pytest`, `ng test`, `ng build`, contrato 77/79,
+4200/8080 con la semilla y la evidencia propia. `roadmap.md`/`MEMORY.md` se actualizan solo al
+final, después de la verificación y la validación del reviewer; no antes.

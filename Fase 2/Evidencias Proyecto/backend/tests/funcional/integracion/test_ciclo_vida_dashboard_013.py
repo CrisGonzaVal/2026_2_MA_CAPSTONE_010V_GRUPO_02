@@ -6,7 +6,9 @@ La 009 contaba como activo todo ticket cuyo estado no es exactamente
 La regla pasa a excluir **ambos** nombres canonicos (`Cerrado` y `Anulado`),
 por nombre exacto (sin ids fijos y sin insensibilidad al casing, conservando
 la decision documentada de la 009), sin tocar el resto de KPI, el log de
-alertas ni el ambito por rol.
+alertas ni el resto del alcance por rol. El alcance del Solicitante lo supera
+la enmienda 009 §10 D-9: cuenta los tickets activos de su departamento
+(incluidos colegas y otros roles), no solo los suyos.
 
 Fase ROJA de TDD: hoy `Anulado` sigue contando como activo, de modo que los
 conteos nuevos caen en rojo por esa ausencia; el test de regresion del resto
@@ -80,7 +82,12 @@ def test_kpi_tickets_activos_excluye_anulado_por_nombre_ac_22(motor, datos_013):
 
 
 def test_kpi_del_solicitante_no_cuenta_sus_anulados_ac_22(motor, datos_013):
-    """AC-22: el alcance por rol se conserva y tambien excluye `Anulado`."""
+    """AC-22: el alcance departamental (009 §10 D-9) tambien excluye `Anulado`.
+
+    Ana (Administrador) y el Solicitante comparten departamento: cuentan
+    EnCurso y 'anulado' (minuscula) del Solicitante y EnRevision de Ana = 3;
+    los nombres exactos `Cerrado` y `Anulado` quedan fuera.
+    """
     _sembrar_poblacion_kpi(motor, datos_013)
 
     with cliente_con_rol(
@@ -91,8 +98,9 @@ def test_kpi_del_solicitante_no_cuenta_sus_anulados_ac_22(motor, datos_013):
     ) as cliente:
         kpi = _leer_dashboard(cliente)["kpi"]
 
-    assert kpi["tickets_activos"] == 2, (
-        "del Solicitante solo cuentan sus activos: EnCurso y 'anulado'; "
+    assert kpi["tickets_activos"] == 3, (
+        "del departamento cuentan EnCurso y 'anulado' del Solicitante y "
+        "EnRevision de la Administradora; 'Cerrado' y 'Anulado' se excluyen; "
         f"kpi: {kpi}"
     )
 

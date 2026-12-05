@@ -477,9 +477,14 @@ operación y secciones desactivables por rol:
   la sección no disponible para un rol sin conceder ni ampliar permiso sobre otro endpoint
   (el Solicitante sigue con 403 en `/inventario/movimientos`).
 - **La regla de negocio se reutiliza como predicado puro** (`es_stock_critico`) evaluado por
-  **fila** de inventario, no sobre un agregado; el DTO expone `total_alertas == len(alertas)`.
-- **Filas multi-institución con atribución institucional** (`institucion_id`/`nombre`) sin
-  fundir homónimos; el agregado global de un escalar (Superadmin) es deliberadamente único.
+  **fila** de `stock_sede`, no sobre un agregado; el DTO expone `total_alertas == len(alertas)`.
+- **Filas con atribución institucional** (`institucion_id`/`nombre`) sin fundir homónimos.
+  Desde la **017** el **Superadmin no tiene dashboard**: `GET /dashboard/` responde **403** y su
+  superficie es `/control/*`. La **009 §10** acota además al **Bodeguero** a su sede y al
+  **Solicitante** a su departamento (tickets del departamento actual del autor) y a la sede de este
+  (stock/alertas, `total_departamentos=1`, sin actividad; **403** sin departamento y **409** si el
+  departamento no tiene sede); el **Administrador** conserva la institución. El alcance se deriva
+  solo de la identidad y de la sesión del tenant, nunca de parámetros del cliente.
 
 #### Modelo relacional y particionamiento por institución (Feature 008)
 
@@ -779,9 +784,10 @@ movimientos históricos.
 
 La unicidad operativa es una fila por `(sede_id, producto_id)`. `stock_minimo` y criticidad
 se evalúan por sede. Los KPI de `GET /dashboard/` conservan las fórmulas y semántica de
-Feature 009, aplicadas a la nueva granularidad por sede, sin consultar cifras departamentales
-legadas. `GET /inventario/existencias` expone sede y saldo; los endpoints de consulta no leen
-ni exponen las filas legadas de `inventario`.
+Feature 009, aplicadas a la nueva granularidad por sede y al alcance por rol de la 009 §10
+(Bodeguero por sede; Solicitante por departamento y por la sede de este), sin consultar cifras
+departamentales legadas de stock. `GET /inventario/existencias` expone sede y saldo; los endpoints
+de consulta no leen ni exponen las filas legadas de `inventario`.
 
 La asignación departamento-sede y usuario Bodeguero-sede se almacena en referencias
 nullable; la obligatoriedad es operativa, no `NOT NULL`: las operaciones que dependan de una

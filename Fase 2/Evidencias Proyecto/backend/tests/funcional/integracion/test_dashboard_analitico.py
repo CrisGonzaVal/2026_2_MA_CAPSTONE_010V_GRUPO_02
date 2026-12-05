@@ -22,6 +22,7 @@ profundo (T3) y de actividad/orden (T4) se cubren en sus propias tareas.
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -49,6 +50,9 @@ from app.models import (
     Usuario,
 )
 from app.services.auth_service import IdentidadAutenticada
+from tests.funcional.integracion._soporte_sede_011 import (
+    asegurar_sede_de_departamento,
+)
 
 #: Ruta contractual del dashboard consolidado (plan §1).
 RUTA_DASHBOARD = "/api/v1/dashboard/"
@@ -226,7 +230,15 @@ def test_dashboard_superadmin_recibe_403_sin_datos_ac_15(motor):
 
 @pytest.mark.parametrize("rol", ["Administrador", "Bodeguero", "Solicitante"])
 def test_dashboard_permite_a_los_tres_roles_institucionales(motor, datos_base, rol):
-    """Feature 017 (D-9/AC-15): los tres roles institucionales conservan el 200."""
+    """Feature 017 (D-9/AC-15): los tres roles institucionales conservan el 200.
+
+    Enmienda 009 §10 (D-12/AC-24): `datos_base` crea el departamento con
+    `sede_id=NULL`, lo que daria **409** al Solicitante. Para conservar este caso
+    de 200 se siembra la sede del departamento con
+    `asegurar_sede_de_departamento`; el Bodeguero, sin `usuario.sede_id`, cae en
+    el vacio informativo de D-12.
+    """
+    asegurar_sede_de_departamento(motor, datos_base)
     with _cliente(
         motor, rol, departamento_id=datos_base["departamento_id"]
     ) as cliente:
@@ -256,8 +268,11 @@ def test_dashboard_solicitante_no_expone_actividad(motor, datos_base):
     """AC-10: el Solicitante obtiene su dashboard con actividad no disponible.
 
     La seccion se distingue por `actividad_disponible=false` con lista vacia; no
-    se consulta el historial de movimientos desde el dashboard.
+    se consulta el historial de movimientos desde el dashboard. Enmienda §10
+    (D-12/AC-24): `datos_base` no asigna sede al departamento, asi que el caso
+    200 exige sembrarla; el 409 se fija en su propia prueba.
     """
+    asegurar_sede_de_departamento(motor, datos_base)
     with _cliente(
         motor, "Solicitante", departamento_id=datos_base["departamento_id"]
     ) as cliente:
@@ -267,6 +282,27 @@ def test_dashboard_solicitante_no_expone_actividad(motor, datos_base):
     cuerpo = respuesta.json()
     assert cuerpo["actividad_disponible"] is False
     assert cuerpo["actividad_movimientos"] == []
+
+
+def test_dashboard_solicitante_sin_sede_de_departamento_responde_409(
+    motor, datos_base
+):
+    """AC-24/D-12: departamento sin sede produce 409 de stock/alertas, no 200.
+
+    `datos_base` deja `departamento.sede_id=NULL`; el Solicitante no recibe un
+    200 parcial con stock/alertas en cero ni cae a la institucion. El `detail` es
+    el mismo que usa `inventario_service.sede_del_alcance_por_rol` (011/018).
+    """
+    with _cliente(
+        motor, "Solicitante", departamento_id=datos_base["departamento_id"]
+    ) as cliente:
+        respuesta = cliente.get(RUTA_DASHBOARD)
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert respuesta.json() == {
+        "detail": "El departamento del solicitante no tiene una sede asignada"
+    }
+    assert "kpi" not in respuesta.json()
 
 
 def test_movimientos_sigue_denegado_a_solicitante(motor, datos_base):
@@ -309,6 +345,36 @@ def test_openapi_del_dashboard_declara_200_y_response_model():
     assert operacion.get("parameters", []) == [], "el dashboard no recibe query params"
 
 
+def test_openapi_del_dashboard_documenta_409_sin_operacion_nueva():
+    """AC-24/AC-25/D-12: el 409 de departamento sin sede se documenta en `responses`.
+
+    La enmienda §10 no crea endpoint, parametro ni operacion: el contrato sigue
+    con 79 operaciones (77 bajo `/api/v1/`) y el unico cambio de respuestas es la
+    declaracion del **409** con el `detail` de la lectura de stock/alertas.
+    E04D-3 publica la descripcion; hasta entonces este caso es rojo.
+    """
+    contrato = app.openapi()
+    operacion = contrato["paths"][RUTA_DASHBOARD]["get"]
+
+    assert "409" in operacion["responses"], "el 409 debe declararse en responses"
+    assert (
+        "El departamento del solicitante no tiene una sede asignada"
+        in json.dumps(operacion["responses"]["409"], ensure_ascii=False)
+    ), "el 409 debe documentar el detail del ambito de stock/alertas"
+    assert operacion.get("parameters", []) == [], "sin sede_id/departamento_id/institucion_id"
+
+    operaciones = [
+        (metodo.upper(), ruta)
+        for ruta, item in contrato["paths"].items()
+        for metodo in item
+        if metodo in ("get", "post", "put", "patch", "delete")
+    ]
+    assert len(operaciones) == 79, "el conteo de /openapi.json no cambia"
+    assert (
+        len([1 for _, ruta in operaciones if ruta.startswith("/api/v1/")]) == 77
+    ), "la matriz central conserva 77 operaciones"
+
+
 # ---------------------------------------------------------------------------
 # T2 — Reglas de KPI y filas criticas (AC-1, AC-2, AC-3, AC-4)
 #
@@ -329,14 +395,21 @@ def escenario_kpi(motor):
       * "Insumo Cero" (minimo 0) con una fila 0 (AC-4).
       * "Producto Sin Inventario" (minimo 5) sin filas (AC-4).
       * tickets de dos solicitantes con estados "Cerrado", "cerrado", "CERRADO",
-        "EnCurso" y "Cancelado" (AC-2).
+        "EnCurso", "Cancelado" y "Anulado" (AC-2; la 013 excluye los dos
+        nombres literales terminales). Los tickets llevan la instantanea
+        `ticket.sede_id` de la 011: Operaciones (2 activos), Bodega (1 activo)
+        y uno con `sede_id` nulo.
       => unidades 9+10+11+0 = 30; departamentos 4; alertas 3; tickets activos 4.
 
     INSTB "Instituto Beta":
       * departamento "Operaciones" homonimo de INSTA (AC-3) y "Papel Bond"
         homonimo (minimo 10) con una fila 3 (AC-4).
-      * un ticket activo para que el conteo global difiera del institucional.
+      * un ticket activo en su sede para que el conteo global difiera del
+        institucional.
       => unidades 3; departamentos 1; alertas 1; tickets activos 1.
+
+    El tercer solicitante `solic3_a` vive en "Bodega" y no tiene tickets por
+    defecto: las pruebas de exclusion entre departamentos siembran los suyos.
     """
     db = sessionmaker(bind=motor)()
     try:
@@ -381,6 +454,7 @@ def escenario_kpi(motor):
         admin_a = _usuario("Ada", roles["Administrador"], dep_op_a.departamento_id)
         solic1_a = _usuario("Sol", roles["Solicitante"], dep_op_a.departamento_id)
         solic2_a = _usuario("Dos", roles["Solicitante"], dep_op_a.departamento_id)
+        solic3_a = _usuario("Tres", roles["Solicitante"], dep_bod_a.departamento_id)
         admin_b = _usuario("Beto", roles["Administrador"], dep_op_b.departamento_id)
 
         def _categoria(nombre, institucion_id):
@@ -439,7 +513,7 @@ def escenario_kpi(motor):
             return fila
 
         stock_papel_op_a = _stock_sede(papel_a, sede_op_a, STOCK_M_MENOS_1)
-        _stock_sede(papel_a, sede_bod_a, STOCK_M)
+        stock_papel_bod_a = _stock_sede(papel_a, sede_bod_a, STOCK_M)
         _stock_sede(papel_a, sede_arc_a, STOCK_M_MAS_1)
         _stock_sede(cero_a, sede_op_a, 0)
         stock_papel_b = _stock_sede(papel_b, sede_op_b, STOCK_PAPEL_B)
@@ -449,13 +523,20 @@ def escenario_kpi(motor):
         db.flush()
 
         estados = {}
-        for nombre in ("Cerrado", "cerrado", "CERRADO", "EnCurso", "Cancelado"):
+        for nombre in (
+            "Cerrado",
+            "cerrado",
+            "CERRADO",
+            "EnCurso",
+            "Cancelado",
+            "Anulado",
+        ):
             estado = EstadoTicket(nombre=nombre, descripcion=nombre)
             db.add(estado)
             db.flush()
             estados[nombre] = estado
 
-        def _ticket(usuario, estado_nombre, institucion_id):
+        def _ticket(usuario, estado_nombre, institucion_id, sede_id=None):
             ticket = Ticket(
                 usuario_id=usuario.usuario_id,
                 prioridad_id=prioridad.prioridad_id,
@@ -463,17 +544,21 @@ def escenario_kpi(motor):
                 asunto=f"Ticket {estado_nombre}",
                 descripcion="Sembrado para el escenario de KPI.",
                 institucion_id=institucion_id,
+                sede_id=sede_id,
             )
             db.add(ticket)
             db.flush()
             return ticket
 
-        _ticket(solic1_a, "EnCurso", "INSTA")
-        _ticket(solic1_a, "Cerrado", "INSTA")
-        _ticket(solic1_a, "cerrado", "INSTA")
-        _ticket(solic2_a, "CERRADO", "INSTA")
-        _ticket(solic2_a, "Cancelado", "INSTA")
-        _ticket(admin_b, "EnCurso", "INSTB")
+        # Instantanea de sede (011): Operaciones 2 activos, Bodega 1 activo y un
+        # ticket con `sede_id` nulo que solo debe contar al Administrador.
+        _ticket(solic1_a, "EnCurso", "INSTA", sede_op_a.sede_id)
+        _ticket(solic1_a, "Cerrado", "INSTA", sede_op_a.sede_id)
+        _ticket(solic1_a, "cerrado", "INSTA", sede_op_a.sede_id)
+        _ticket(solic2_a, "CERRADO", "INSTA", sede_bod_a.sede_id)
+        _ticket(solic2_a, "Anulado", "INSTA", sede_op_a.sede_id)
+        _ticket(solic2_a, "Cancelado", "INSTA", None)
+        _ticket(admin_b, "EnCurso", "INSTB", sede_op_b.sede_id)
         db.commit()
 
         return {
@@ -482,18 +567,26 @@ def escenario_kpi(motor):
             "nombre_inst_a": "Instituto Alfa",
             "nombre_inst_b": "Instituto Beta",
             "dep_op_a": dep_op_a.departamento_id,
+            "dep_bod_a": dep_bod_a.departamento_id,
             "dep_vacia_a": dep_vacia_a.departamento_id,
             "dep_op_b": dep_op_b.departamento_id,
             "admin_a": admin_a.usuario_id,
             "solic1_a": solic1_a.usuario_id,
+            "solic2_a": solic2_a.usuario_id,
+            "solic3_a": solic3_a.usuario_id,
+            "prioridad_id": prioridad.prioridad_id,
+            "estado_ids": {
+                nombre: estado.estado_id for nombre, estado in estados.items()
+            },
             "producto_papel_a": papel_a.producto_id,
             "producto_papel_b": papel_b.producto_id,
             "producto_sin_inventario_a": sin_inv_a.producto_id,
             "stock_sede_papel_op_a": stock_papel_op_a.stock_sede_id,
+            "stock_sede_papel_bod_a": stock_papel_bod_a.stock_sede_id,
             "stock_sede_papel_b": stock_papel_b.stock_sede_id,
             "sede_papel_op_a": sede_op_a.sede_id,
+            "sede_bod_a": sede_bod_a.sede_id,
             "sede_papel_b": sede_op_b.sede_id,
-            "stock_sede_papel_op_a": stock_papel_op_a.stock_sede_id,
         }
     finally:
         db.close()
@@ -530,11 +623,12 @@ def test_kpi_unidades_en_stock_suma_solo_las_filas_del_ambito(motor, escenario_k
 def test_kpi_tickets_activos_excluye_solo_el_nombre_literal_cerrado(
     motor, escenario_kpi
 ):
-    """AC-2: solo el nombre exacto "Cerrado" se excluye; el casing distinto cuenta.
+    """AC-2: solo "Cerrado" y "Anulado" exactos se excluyen; otro casing cuenta.
 
-    INSTA tiene 5 tickets: EnCurso y "cerrado" de Sol, "CERRADO" y "Cancelado" de
-    Dos (los cuatro activos), y un unico "Cerrado" excluido => 4. Una exclusion
-    insensible a mayusculas daria 2.
+    INSTA tiene 7 tickets: EnCurso y "cerrado" de Sol, "CERRADO" y "Cancelado" de
+    Dos (los cuatro activos), "Cerrado" y "Anulado" excluidos, y "Cancelado" con
+    `sede_id` nulo que si cuenta al Administrador => 4. Una exclusion insensible
+    a mayusculas daria 2. La 013 D-12/AC-22 fija los dos nombres terminales.
     """
     with _cliente(
         motor, "Administrador", departamento_id=escenario_kpi["dep_op_a"]
@@ -544,10 +638,14 @@ def test_kpi_tickets_activos_excluye_solo_el_nombre_literal_cerrado(
     assert kpi["tickets_activos"] == 4
 
 
-def test_kpi_tickets_activos_solicitante_cuenta_solo_los_propios(motor, escenario_kpi):
-    """AC-2/AC-9: el Solicitante cuenta solo sus propios tickets visibles.
+def test_kpi_tickets_activos_solicitante_cuenta_los_de_su_departamento(
+    motor, escenario_kpi
+):
+    """AC-20/D-9: el Solicitante cuenta los tickets de su departamento actual.
 
-    Sol tiene 2 activos (EnCurso, "cerrado"); los de Dos no entran.
+    Sol y Dos comparten "Operaciones": EnCurso y "cerrado" de Sol, "CERRADO" y
+    "Cancelado" de Dos => 4 activos, incluidos los de colegas. "Cerrado" y
+    "Anulado" quedan fuera por estado; el de INSTB y el de otra sede no cuentan.
     """
     with _cliente(
         motor,
@@ -557,7 +655,7 @@ def test_kpi_tickets_activos_solicitante_cuenta_solo_los_propios(motor, escenari
     ) as cliente:
         kpi = _leer_dashboard(cliente)["kpi"]
 
-    assert kpi["tickets_activos"] == 2
+    assert kpi["tickets_activos"] == 4
 
 
 # --- AC-3: departamentos ----------------------------------------------------
@@ -730,24 +828,67 @@ def _cuerpo_movimiento_sede(stock_sede_id: int, tipo: str, cantidad: int) -> dic
     }
 
 
-# --- AC-8: los cuatro roles limitados solo ven su institucion -----------------
+# --- AC-8/AC-23: el rol limitado no sale de su sede/departamento/institucion ---
+
+#: Cifras vigentes por rol sobre `escenario_kpi` (enmienda 009 §10).
+#: Admin = institucion (30/4/4/3); Bodeguero = su sede Operaciones (9/2/1/2);
+#: Solicitante = departamento del autor (tickets 4) + sede del departamento
+#: (unidades 9) + su unico departamento (1).
+_CASOS_ROL_LIMITADO = [
+    (
+        "Administrador",
+        None,
+        {
+            "unidades_en_stock": 30,
+            "tickets_activos": 4,
+            "total_departamentos": 4,
+            "total_alertas": 3,
+        },
+    ),
+    (
+        "Bodeguero",
+        "sede_papel_op_a",
+        {
+            "unidades_en_stock": 9,
+            "tickets_activos": 2,
+            "total_departamentos": 1,
+            "total_alertas": 2,
+        },
+    ),
+    (
+        "Solicitante",
+        None,
+        {
+            "unidades_en_stock": 9,
+            "tickets_activos": 4,
+            "total_departamentos": 1,
+            "total_alertas": 2,
+        },
+    ),
+]
 
 
-@pytest.mark.parametrize("rol", ["Administrador", "Bodeguero", "Solicitante"])
+@pytest.mark.parametrize("rol, clave_sede, esperado", _CASOS_ROL_LIMITADO)
 def test_rol_limitado_solo_ve_su_institucion_y_el_parametro_ajeno_se_ignora(
-    motor, escenario_kpi, rol
+    motor, escenario_kpi, rol, clave_sede, esperado
 ):
-    """AC-8: ningun KPI/alerta de INSTB aparece para un rol de INSTA.
+    """AC-8/AC-17/AC-18/AC-20/AC-21/AC-23: el ambito no se amplia desde el cliente.
 
     Un `institucion_id` adversarial en la query se ignora: la respuesta es identica
-    a la peticion sin parametro. Las cifras (30 unidades, 3 alertas, 4
-    departamentos) son las de INSTA, no las globales (33/4/5).
+    a la peticion sin parametro. Cada rol conserva sus cifras: el Administrador la
+    institucion (30/4/4/3), el Bodeguero su sede (9/2/1/2) y el Solicitante su
+    departamento y la sede de este (9/4/1/2); nunca las globales (33/4/5).
     """
+    sede_id = escenario_kpi[clave_sede] if clave_sede else None
+    usuario_id = (
+        escenario_kpi["solic1_a"] if rol == "Solicitante" else escenario_kpi["admin_a"]
+    )
     with _cliente(
         motor,
         rol,
         departamento_id=escenario_kpi["dep_op_a"],
-        usuario_id=escenario_kpi["admin_a"],
+        usuario_id=usuario_id,
+        sede_id=sede_id,
     ) as cliente:
         sin_parametro = _leer_dashboard(cliente)
         con_parametro = cliente.get(
@@ -755,13 +896,358 @@ def test_rol_limitado_solo_ve_su_institucion_y_el_parametro_ajeno_se_ignora(
         ).json()
 
     assert con_parametro == sin_parametro, "el parametro del cliente no amplia el ambito"
-    assert sin_parametro["kpi"]["unidades_en_stock"] == 30
-    assert sin_parametro["kpi"]["total_alertas"] == 3
-    assert sin_parametro["kpi"]["total_departamentos"] == 4
+    assert sin_parametro["kpi"] == esperado
     assert escenario_kpi["producto_papel_b"] not in {
         a["producto_id"] for a in sin_parametro["alertas"]
     }
     assert "INSTB" not in {a["institucion_id"] for a in sin_parametro["alertas"]}
+
+
+@pytest.mark.parametrize(
+    "rol, clave_sede",
+    [("Bodeguero", "sede_papel_op_a"), ("Solicitante", None)],
+)
+@pytest.mark.parametrize(
+    "parametro, valor",
+    [
+        ("institucion_id", "INSTB"),
+        ("sede_id", "sede_papel_b"),
+        ("departamento_id", "dep_op_b"),
+    ],
+)
+def test_parametros_de_ambito_del_cliente_se_ignoran(
+    motor, escenario_kpi, rol, clave_sede, parametro, valor
+):
+    """AC-23/D-13: `?institucion_id`, `?sede_id` y `?departamento_id` se ignoran.
+
+    La respuesta con el parametro adversarial es identica a la peticion sin
+    parametro: el ambito se deriva solo de la identidad autenticada.
+    """
+    sede_id = escenario_kpi[clave_sede] if clave_sede else None
+    usuario_id = (
+        escenario_kpi["solic1_a"] if rol == "Solicitante" else escenario_kpi["admin_a"]
+    )
+    valor_query = escenario_kpi.get(valor, valor)
+    with _cliente(
+        motor,
+        rol,
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=usuario_id,
+        sede_id=sede_id,
+    ) as cliente:
+        sin_parametro = _leer_dashboard(cliente)
+        con_parametro = cliente.get(
+            RUTA_DASHBOARD, params={parametro: valor_query}
+        ).json()
+
+    assert con_parametro == sin_parametro
+
+
+def test_bodeguero_ve_su_sede_en_los_cinco_bloques(motor, escenario_kpi):
+    """AC-17/AC-18/AC-19: el Bodeguero lee unidades, tickets, departamentos,
+    alertas y actividad solo de su sede.
+
+    Sede Operaciones: unidades 9 (Papel 9 + Insumo Cero 0), tickets 2 (EnCurso y
+    "cerrado"; fuera "Cerrado", "Anulado", el "CERRADO" de Bodega y el ticket con
+    `sede_id` nulo), departamentos 1 (su propio departamento), alertas 2 (Papel 9
+    e Insumo Cero 0). La actividad solo trae el movimiento de su sede, no el de
+    INSTB. Las cifras institucionales (30/4/4/3) quedan fuera.
+    """
+    fecha = datetime(2026, 6, 1, 12, 0, 0)
+    movimiento_propio = _sembrar_movimiento(
+        motor,
+        escenario_kpi["stock_sede_papel_op_a"],
+        fecha,
+        observacion="actividad de la sede del Bodeguero",
+    )
+    _sembrar_movimiento(
+        motor,
+        escenario_kpi["stock_sede_papel_b"],
+        fecha,
+        observacion="actividad de otra institucion",
+    )
+    _sembrar_movimiento(
+        motor,
+        escenario_kpi["stock_sede_papel_bod_a"],
+        fecha,
+        observacion="actividad de otra sede",
+    )
+
+    with _cliente(
+        motor,
+        "Bodeguero",
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=escenario_kpi["admin_a"],
+        sede_id=escenario_kpi["sede_papel_op_a"],
+    ) as cliente:
+        cuerpo = _leer_dashboard(cliente)
+
+    assert cuerpo["kpi"] == {
+        "unidades_en_stock": 9,
+        "tickets_activos": 2,
+        "total_departamentos": 1,
+        "total_alertas": 2,
+    }
+    assert cuerpo["kpi"]["total_alertas"] == len(cuerpo["alertas"]) == 2
+    assert {a["sede_id"] for a in cuerpo["alertas"]} == {
+        escenario_kpi["sede_papel_op_a"]
+    }
+    assert {(a["producto_nombre"], a["stock_actual"]) for a in cuerpo["alertas"]} == {
+        ("Papel Bond", STOCK_M_MENOS_1),
+        ("Insumo Cero", 0),
+    }
+
+    assert cuerpo["actividad_disponible"] is True
+    assert [m["movimiento_id"] for m in cuerpo["actividad_movimientos"]] == [
+        movimiento_propio
+    ]
+    assert {m["sede_id"] for m in cuerpo["actividad_movimientos"]} == {
+        escenario_kpi["sede_papel_op_a"]
+    }
+
+
+def test_bodeguero_de_la_sede_bodega_no_ve_la_sede_operaciones(motor, escenario_kpi):
+    """AC-17/AC-18/AC-23: el recorte por sede tambien funciona en la otra sede.
+
+    Sede Bodega: unidades 10, tickets 1 ("CERRADO"; el "Cancelado" tiene
+    `sede_id` nulo y los activos de Operaciones son de otra sede), departamentos
+    1 y alertas 1 (Papel 10 = minimo).
+    """
+    with _cliente(
+        motor,
+        "Bodeguero",
+        departamento_id=escenario_kpi["dep_bod_a"],
+        usuario_id=escenario_kpi["admin_a"],
+        sede_id=escenario_kpi["sede_bod_a"],
+    ) as cliente:
+        cuerpo = _leer_dashboard(cliente)
+
+    assert cuerpo["kpi"] == {
+        "unidades_en_stock": 10,
+        "tickets_activos": 1,
+        "total_departamentos": 1,
+        "total_alertas": 1,
+    }
+    assert {a["sede_id"] for a in cuerpo["alertas"]} == {
+        escenario_kpi["sede_bod_a"]
+    }
+    assert cuerpo["actividad_disponible"] is True
+    assert cuerpo["actividad_movimientos"] == []
+
+
+def test_bodeguero_sin_sede_devuelve_ceros_y_listas_vacias(motor, escenario_kpi):
+    """AC-24/D-12: Bodeguero sin sede => 200 vacio, sin `IS NULL` ni institucion.
+
+    La institucion se resuelve por su departamento, pero no hay sede: los cuatro
+    KPI quedan en cero, las alertas y la actividad vacias, y la actividad sigue
+    disponible (lista vacia, no error). Los datos institucionales (30/4/4/3 y el
+    movimiento sembrado) no se filtran.
+    """
+    _sembrar_movimiento(
+        motor,
+        escenario_kpi["stock_sede_papel_op_a"],
+        datetime(2026, 6, 1, 12, 0, 0),
+    )
+
+    with _cliente(
+        motor,
+        "Bodeguero",
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=escenario_kpi["admin_a"],
+        sede_id=None,
+    ) as cliente:
+        respuesta = cliente.get(RUTA_DASHBOARD)
+
+    assert respuesta.status_code == 200, respuesta.text
+    cuerpo = respuesta.json()
+    assert cuerpo["kpi"] == {
+        "unidades_en_stock": 0,
+        "tickets_activos": 0,
+        "total_departamentos": 0,
+        "total_alertas": 0,
+    }
+    assert cuerpo["alertas"] == []
+    assert cuerpo["actividad_disponible"] is True
+    assert cuerpo["actividad_movimientos"] == []
+
+
+def test_bodeguero_con_sede_pero_institucion_irresoluble_responde_403(
+    motor, escenario_kpi
+):
+    """AC-24/AC-11: substitucion de institucion no resuelta => 403, nunca global.
+
+    Aunque la identidad declare sede, sin departamento no se resuelve la
+    institucion; la precedencia vigente responde 403 antes de mirar la sede.
+    """
+    with _cliente(
+        motor,
+        "Bodeguero",
+        departamento_id=None,
+        usuario_id=escenario_kpi["admin_a"],
+        sede_id=escenario_kpi["sede_papel_op_a"],
+    ) as cliente:
+        respuesta = cliente.get(RUTA_DASHBOARD)
+
+    assert respuesta.status_code == 403, respuesta.text
+
+
+def _sembrar_ticket(
+    motor,
+    *,
+    usuario_id: int,
+    estado_id: int,
+    prioridad_id: int,
+    institucion_id: str,
+    sede_id: int | None = None,
+    asunto: str = "Ticket sembrado para el alcance",
+) -> int:
+    """Inserta un ticket con su instantanea de sede y devuelve su id."""
+    db = sessionmaker(bind=motor)()
+    try:
+        ticket = Ticket(
+            usuario_id=usuario_id,
+            prioridad_id=prioridad_id,
+            estado_id=estado_id,
+            asunto=asunto,
+            descripcion="Ticket sembrado para las pruebas de alcance del dashboard.",
+            institucion_id=institucion_id,
+            sede_id=sede_id,
+        )
+        db.add(ticket)
+        db.commit()
+        db.refresh(ticket)
+        return ticket.ticket_id
+    finally:
+        db.close()
+
+
+def test_kpi_tickets_activos_solicitante_incluye_otros_roles_y_excluye_otro_departamento(
+    motor, escenario_kpi
+):
+    """AC-20/AC-23: cuenta autores de otros roles del departamento, no otros departamentos.
+
+    Se suma un ticket activo de la Administradora de "Operaciones" (mismo
+    departamento => 5) y otro de una Solicitante de "Bodega" (otro departamento
+    => excluido). La pertenencia es el departamento **actual** del autor.
+    """
+    _sembrar_ticket(
+        motor,
+        usuario_id=escenario_kpi["admin_a"],
+        estado_id=escenario_kpi["estado_ids"]["EnCurso"],
+        prioridad_id=escenario_kpi["prioridad_id"],
+        institucion_id="INSTA",
+        sede_id=escenario_kpi["sede_papel_op_a"],
+        asunto="Activo de otro rol del departamento",
+    )
+    _sembrar_ticket(
+        motor,
+        usuario_id=escenario_kpi["solic3_a"],
+        estado_id=escenario_kpi["estado_ids"]["EnCurso"],
+        prioridad_id=escenario_kpi["prioridad_id"],
+        institucion_id="INSTA",
+        sede_id=escenario_kpi["sede_bod_a"],
+        asunto="Activo de otro departamento",
+    )
+
+    with _cliente(
+        motor,
+        "Solicitante",
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=escenario_kpi["solic1_a"],
+    ) as cliente:
+        kpi = _leer_dashboard(cliente)["kpi"]
+
+    assert kpi["tickets_activos"] == 5
+
+
+def test_solicitante_ve_unidades_y_alertas_de_la_sede_de_su_departamento(
+    motor, escenario_kpi
+):
+    """AC-21/D-9/D-10: stock y alertas de la sede del departamento; departamentos = 1.
+
+    El Solicitante de "Operaciones" (sede Operaciones) recibe 9 unidades y 2
+    alertas de esa sede, no las 30/3 institucionales; `total_departamentos` es 1
+    (su propio departamento, no los cuatro de la institucion) y no hay actividad.
+    """
+    with _cliente(
+        motor,
+        "Solicitante",
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=escenario_kpi["solic1_a"],
+    ) as cliente:
+        cuerpo = _leer_dashboard(cliente)
+
+    assert cuerpo["kpi"] == {
+        "unidades_en_stock": 9,
+        "tickets_activos": 4,
+        "total_departamentos": 1,
+        "total_alertas": 2,
+    }
+    assert cuerpo["kpi"]["total_alertas"] == len(cuerpo["alertas"]) == 2
+    assert {a["sede_id"] for a in cuerpo["alertas"]} == {
+        escenario_kpi["sede_papel_op_a"]
+    }
+    assert escenario_kpi["producto_papel_b"] not in {
+        a["producto_id"] for a in cuerpo["alertas"]
+    }
+    assert cuerpo["actividad_disponible"] is False
+    assert cuerpo["actividad_movimientos"] == []
+
+
+def test_solicitante_sin_departamento_responde_403(motor, escenario_kpi):
+    """AC-24/D-12: Solicitante sin departamento => 403 (007 D-31), nunca ceros."""
+    with _cliente(
+        motor,
+        "Solicitante",
+        departamento_id=None,
+        usuario_id=escenario_kpi["solic1_a"],
+    ) as cliente:
+        respuesta = cliente.get(RUTA_DASHBOARD)
+
+    assert respuesta.status_code == 403, respuesta.text
+    assert "kpi" not in respuesta.json()
+
+
+# --- AC-22: el Administrador conserva su alcance institucional ----------------
+
+
+def test_administrador_conserva_los_cinco_bloques_institucionales(motor, escenario_kpi):
+    """AC-22: el Administrador no recibe filtro de sede; su alcance no cambia.
+
+    Institucion INSTA: 30 unidades, 4 tickets activos (incluido el "Cancelado"
+    con `sede_id` nulo), 4 departamentos y 3 alertas de las dos sedes. La
+    actividad incluye movimientos de ambas sedes.
+    """
+    fecha = datetime(2026, 6, 2, 9, 0, 0)
+    movimiento_op = _sembrar_movimiento(
+        motor, escenario_kpi["stock_sede_papel_op_a"], fecha
+    )
+    movimiento_bod = _sembrar_movimiento(
+        motor, escenario_kpi["stock_sede_papel_bod_a"], fecha
+    )
+
+    with _cliente(
+        motor,
+        "Administrador",
+        departamento_id=escenario_kpi["dep_op_a"],
+        usuario_id=escenario_kpi["admin_a"],
+    ) as cliente:
+        cuerpo = _leer_dashboard(cliente)
+
+    assert cuerpo["kpi"] == {
+        "unidades_en_stock": 30,
+        "tickets_activos": 4,
+        "total_departamentos": 4,
+        "total_alertas": 3,
+    }
+    assert {a["sede_id"] for a in cuerpo["alertas"]} == {
+        escenario_kpi["sede_papel_op_a"],
+        escenario_kpi["sede_bod_a"],
+    }
+    assert {m["movimiento_id"] for m in cuerpo["actividad_movimientos"]} == {
+        movimiento_op,
+        movimiento_bod,
+    }
 
 
 # --- AC-11: ambito irresoluble responde 403 -----------------------------------
@@ -810,9 +1296,11 @@ def test_cruce_de_umbral_por_movimiento_real_no_persiste_alertas(motor, escenari
     Se parte de la sede Papel Bond/Operaciones en 9 (minimo 10, critica). Una
     ENTRADA real de 5 por el endpoint de movimientos (referencia nueva
     `stock_sede_id`) la lleva a 14 (no critica) y desaparece del log; una SALIDA
-    real de 5 la devuelve a 9 y reaparece. El unico cambio de auditoria son las
-    dos filas de `movimiento_inventario`; no se crea ninguna fila de alerta (el
-    total de filas del esquema crece exactamente 2).
+    real de 5 la devuelve a 9 y reaparece. Enmienda 009 §10 (AC-17): el Bodeguero
+    solo ve su sede, asi que el total de alertas pasa de 1 a 2 y viceversa (no
+    las 2/3 institucionales). El unico cambio de auditoria son las dos filas de
+    `movimiento_inventario`; no se crea ninguna fila de alerta (el total de filas
+    del esquema crece exactamente 2).
     """
     stock_sede_id = escenario_kpi["stock_sede_papel_op_a"]
     sede_id = escenario_kpi["sede_papel_op_a"]
@@ -852,8 +1340,8 @@ def test_cruce_de_umbral_por_movimiento_real_no_persiste_alertas(motor, escenari
         assert _alerta_de_la_sede(cliente), "la salida la vuelve a marcar critica"
         kpi_con_alerta = _leer_dashboard(cliente)["kpi"]
 
-    assert kpi_sin_alerta["total_alertas"] == 2
-    assert kpi_con_alerta["total_alertas"] == 3
+    assert kpi_sin_alerta["total_alertas"] == 1, "solo queda Insumo Cero en su sede"
+    assert kpi_con_alerta["total_alertas"] == 2, "Papel Bond vuelve a ser critico"
 
     filas_despues = _conteo_filas_por_tabla(motor)
     diferencia_total = sum(filas_despues.values()) - sum(filas_antes.values())

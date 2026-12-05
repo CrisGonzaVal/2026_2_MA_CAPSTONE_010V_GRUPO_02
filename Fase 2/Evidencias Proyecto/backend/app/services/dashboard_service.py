@@ -25,6 +25,16 @@ Decisiones de la spec que este modulo implementa:
   `fecha_movimiento DESC, movimiento_id DESC`, limite fijo, y solo para
   Superadmin, Administrador y Bodeguero. El Solicitante no dispara la consulta.
 
+Enmienda 009 §10 (D-8…D-12): el dashboard acota el **Bodeguero** a su sede
+(`usuario.sede_id`) en los cinco bloques y el **Solicitante** a los tickets del
+departamento actual del autor y al stock/alertas de la sede de su departamento
+(`departamento.sede_id`), con `total_departamentos=1`. El **Administrador**
+conserva la institucion. Sin sede, el Bodeguero recibe un DTO vacio (**200**);
+el Solicitante sin departamento recibe **403** y con departamento sin sede,
+**409**. El ambito se deriva solo de la identidad y la sesion del tenant: ningun
+parametro del cliente lo amplia y la clausula «solo los propios tickets» del
+Solicitante queda superada por D-9.
+
 Feature 011 (spec D-6/AC-11): los KPI conservan exactamente las formulas de la
 Feature 009 pero su **fuente** pasa de `inventario` departamental a `stock_sede`:
 unidades = suma de saldos por sede; alertas = filas `(sede, producto)` criticas.
@@ -37,6 +47,8 @@ modo que no hay N+1 ni descarga de colecciones de tickets a Python.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -78,6 +90,7 @@ NOMBRES_ESTADOS_NO_ACTIVOS = ("Cerrado", "Anulado")
 LIMITE_ACTIVIDAD = 10
 
 _SOLICITANTE = permisos.RolConocido.SOLICITANTE.value
+_BODEGUERO = permisos.RolConocido.BODEGUERO.value
 
 
 def _es_solicitante(identidad: IdentidadAutenticada | None) -> bool:
@@ -85,23 +98,124 @@ def _es_solicitante(identidad: IdentidadAutenticada | None) -> bool:
     return permisos.nombre_rol_de(identidad) == _SOLICITANTE
 
 
-def _sumar_unidades_en_stock(db: Session, institucion_id: str | None) -> int:
+def _es_bodeguero(identidad: IdentidadAutenticada | None) -> bool:
+    """`True` solo para el rol `Bodeguero` (un rol ausente/desconocido no)."""
+    return permisos.nombre_rol_de(identidad) == _BODEGUERO
+
+
+@dataclass(frozen=True)
+class _AlcanceDashboard:
+    """Filtros de sede/departamento derivados de la identidad (enmienda §10).
+
+    `None` en `sede_id`/`departamento_id` significa «sin recorte» (Administrador
+    y Superadmin global). `departamentos_fijos` fija el KPI del Solicitante en 1
+    (D-10). `sin_datos` cortocircuita al DTO vacio del Bodeguero sin sede
+    (D-12/AC-24) antes de consultar stock, tickets o departamentos.
+    """
+
+    sede_id: int | None = None
+    departamento_id: int | None = None
+    departamentos_fijos: int | None = None
+    sin_datos: bool = False
+
+
+def _resolver_alcance_por_rol(
+    db: Session, identidad: IdentidadAutenticada | None
+) -> _AlcanceDashboard:
+    """Traduce el rol exacto a los filtros de los cinco bloques (D-8…D-12).
+
+    * **Bodeguero:** su `usuario.sede_id`; sin sede, DTO vacio sin consultas.
+    * **Solicitante:** el departamento actual del autor para los tickets y su
+      `departamento.sede_id` para unidades y alertas; sin departamento **403**
+      (007 D-31) y con departamento sin sede **409** (D-12).
+    * **Administrador** (y Superadmin global): institucion, sin filtros.
+
+    La institucion ya se resolvio con `alcance_institucional`, de modo que este
+    alcance siempre la interseca; nunca la sustituye.
+    """
+    rol = permisos.nombre_rol_de(identidad)
+    usuario = getattr(identidad, "usuario", None)
+
+    if rol == _BODEGUERO:
+        sede_id = getattr(usuario, "sede_id", None)
+        return _AlcanceDashboard(sede_id=sede_id, sin_datos=sede_id is None)
+
+    if rol == _SOLICITANTE:
+        departamento_id = getattr(usuario, "departamento_id", None)
+        departamento = (
+            db.get(Departamento, departamento_id)
+            if departamento_id is not None
+            else None
+        )
+        if departamento is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No se pudo resolver la institucion del usuario",
+            )
+        if departamento.sede_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    "El departamento del solicitante no tiene una sede asignada"
+                ),
+            )
+        return _AlcanceDashboard(
+            sede_id=departamento.sede_id,
+            departamento_id=departamento.departamento_id,
+            departamentos_fijos=1,
+        )
+
+    return _AlcanceDashboard()
+
+
+def _dashboard_vacio() -> DashboardAnaliticoRespuesta:
+    """DTO en ceros y listas vacias para el Bodeguero sin sede (D-12/AC-24).
+
+    Se arma sin consultas: no se traduce a `sede_id IS NULL`, no se cae a la
+    institucion y no se responde 403/409. La actividad sigue disponible con la
+    lista vacia.
+    """
+    return DashboardAnaliticoRespuesta(
+        kpi=DashboardKpiRespuesta(
+            unidades_en_stock=0,
+            tickets_activos=0,
+            total_departamentos=0,
+            total_alertas=0,
+        ),
+        alertas=[],
+        actividad_disponible=True,
+        actividad_movimientos=[],
+    )
+
+
+def _sumar_unidades_en_stock(
+    db: Session, institucion_id: str | None, sede_id: int | None = None
+) -> int:
     """KPI «Unidades en Stock»: suma de los saldos por sede del ambito (D-4 #1).
 
     Feature 011 (spec D-6/AC-2): la unica fuente de saldo es `stock_sede`, asi que
     el KPI nunca lee `inventario` legado. Para Superadmin (`institucion_id is
     None`) es un **unico escalar global** (suma de todas las sedes); para el resto,
-    la suma de las sedes de su institucion. Sin filas devuelve `0` (`coalesce`).
+    la suma de las sedes de su institucion. Enmienda §10 (D-8/D-9): con `sede_id`
+    la suma se acota a esa sede (Bodeguero y sede del departamento del
+    Solicitante), en interseccion con la institucion. Sin filas devuelve `0`
+    (`coalesce`).
     """
     consulta = select(func.coalesce(func.sum(StockSede.stock_actual), 0))
     consulta = ambito_service.filtrar_por_institucion(
         consulta, StockSede.institucion_id, institucion_id
     )
+    if sede_id is not None:
+        consulta = consulta.where(StockSede.sede_id == sede_id)
     return db.execute(consulta).scalar_one()
 
 
 def _contar_tickets_activos(
-    db: Session, identidad: IdentidadAutenticada | None, institucion_id: str | None
+    db: Session,
+    identidad: IdentidadAutenticada | None,
+    institucion_id: str | None,
+    sede_id: int | None = None,
+    departamento_id: int | None = None,
 ) -> int:
     """KPI «Tickets activos»: tickets cuyo estado no es `Cerrado` ni `Anulado`.
 
@@ -109,10 +223,19 @@ def _contar_tickets_activos(
     exclusion es por **nombre exacto** de los dos estados terminales
     (`NOMBRES_ESTADOS_NO_ACTIVOS`), sin ids fijos y sin insensibilidad al
     casing, conservando la semantica documentada en la 009 (Feature 013,
-    spec D-12/AC-22). El alcance por rol replica la regla vigente de tickets
-    (D-3/AC-9): Superadmin, global; Administrador/Bodeguero, los de su
-    institucion via `ticket → usuario → departamento`; Solicitante, solo los
-    propios por `usuario_id`.
+    spec D-12/AC-22).
+
+    El alcance por rol es el de la enmienda §10:
+
+    * **Superadmin:** global (sin filtro).
+    * **Administrador:** los de su institucion via
+      `ticket → usuario → departamento`, incluidos los `ticket.sede_id` nulos.
+    * **Bodeguero (D-8):** `ticket.sede_id == sede_id`, la instantanea de la
+      011, en **interseccion** con la institucion; los `sede_id` nulos nunca
+      coinciden y sin sede no se cuenta nada.
+    * **Solicitante (D-9):** autor con el mismo `Usuario.departamento_id`
+      actual, no «solo los mios»; incluye colegas y otros roles del
+      departamento.
     """
     consulta = (
         select(func.count())
@@ -122,8 +245,22 @@ def _contar_tickets_activos(
     )
 
     if _es_solicitante(identidad):
-        consulta = consulta.where(
-            Ticket.usuario_id == identidad.usuario.usuario_id
+        consulta = consulta.join(
+            Usuario, Ticket.usuario_id == Usuario.usuario_id
+        ).where(Usuario.departamento_id == departamento_id)
+    elif _es_bodeguero(identidad):
+        if sede_id is None:
+            return 0
+        consulta = (
+            consulta.join(Usuario, Ticket.usuario_id == Usuario.usuario_id)
+            .join(
+                Departamento,
+                Usuario.departamento_id == Departamento.departamento_id,
+            )
+            .where(
+                Departamento.institucion_id == institucion_id,
+                Ticket.sede_id == sede_id,
+            )
         )
     elif institucion_id is not None:
         consulta = (
@@ -138,22 +275,33 @@ def _contar_tickets_activos(
     return db.execute(consulta).scalar_one()
 
 
-def _contar_departamentos(db: Session, institucion_id: str | None) -> int:
+def _contar_departamentos(
+    db: Session,
+    institucion_id: str | None,
+    sede_id: int | None = None,
+    fijo: int | None = None,
+) -> int:
     """KPI «Departamentos»: registros por PK dentro del ambito (D-4 #3).
 
     Cuenta `departamento` directamente, incluidos los que no tienen filas de
-    inventario. Superadmin cuenta el total global y los homonimos de
-    instituciones distintas por separado (cada PK una vez).
+    inventario, sin filtro de `activo`. Superadmin cuenta el total global y los
+    homonimos de instituciones distintas por separado (cada PK una vez).
+    Enmienda §10: el Bodeguero cuenta los departamentos de su sede (D-8) y el
+    Solicitante recibe `fijo=1` (su propio departamento, D-10), sin consultar.
     """
+    if fijo is not None:
+        return fijo
     consulta = select(func.count(Departamento.departamento_id))
     consulta = ambito_service.filtrar_por_institucion(
         consulta, Departamento.institucion_id, institucion_id
     )
+    if sede_id is not None:
+        consulta = consulta.where(Departamento.sede_id == sede_id)
     return db.execute(consulta).scalar_one()
 
 
 def _listar_alertas(
-    db: Session, institucion_id: str | None
+    db: Session, institucion_id: str | None, sede_id: int | None = None
 ) -> list[AlertaStockRespuesta]:
     """Log de alertas: una fila por stock de sede critico segun D-1 (AC-11).
 
@@ -166,6 +314,10 @@ def _listar_alertas(
     Feature 014 (AC-10): quedan fuera del log -y por tanto de `total_alertas`,
     que es `len(alertas)`- los productos retirados y los productos cuya
     categoria esta retirada. El resto de KPI conserva su formula.
+
+    Enmienda §10 (D-8/D-9): `sede_id` acota la proyeccion a la sede del
+    Bodeguero o a la de departamento del Solicitante, siempre en interseccion
+    con la institucion.
     """
     consulta = (
         select(
@@ -190,6 +342,8 @@ def _listar_alertas(
     consulta = ambito_service.filtrar_por_institucion(
         consulta, StockSede.institucion_id, institucion_id
     )
+    if sede_id is not None:
+        consulta = consulta.where(StockSede.sede_id == sede_id)
 
     return [
         AlertaStockRespuesta(**fila)
@@ -231,7 +385,7 @@ def _actividad_movimientos():
 
 
 def _listar_actividad(
-    db: Session, institucion_id: str | None
+    db: Session, institucion_id: str | None, sede_id: int | None = None
 ) -> list[MovimientoDashboardRespuesta]:
     """Actividad reciente: ultimos `LIMITE_ACTIVIDAD` movimientos (D-5).
 
@@ -239,14 +393,17 @@ def _listar_actividad(
     `StockSede`, `Producto`, `Sede` e `Institucion`. Se ordena
     `fecha_movimiento DESC, movimiento_id DESC` (desempate determinista ante
     fechas iguales) y se limita a `LIMITE_ACTIVIDAD`. Cada fila lleva la
-    atribucion institucional de su saldo. Solo se invoca para roles autorizados;
-    el Solicitante no dispara esta consulta.
+    atribucion institucional de su saldo. Enmienda §10 (D-11): `sede_id` acota
+    la actividad a los movimientos cuyo saldo pertenece a esa sede. Solo se
+    invoca para roles autorizados; el Solicitante no dispara esta consulta.
     """
     actividad = _actividad_movimientos().subquery("actividad")
     consulta = select(actividad)
     consulta = ambito_service.filtrar_por_institucion(
         consulta, actividad.c.institucion_id, institucion_id
     )
+    if sede_id is not None:
+        consulta = consulta.where(actividad.c.sede_id == sede_id)
     consulta = consulta.order_by(
         actividad.c.fecha_movimiento.desc(),
         actividad.c.movimiento_id.desc(),
@@ -349,10 +506,16 @@ def obtener_dashboard_analitico(
     """DTO consolidado de `GET /api/v1/dashboard/` (plan §1, AC-1..AC-12).
 
     Resuelve el ambito una sola vez (`alcance_institucional`; **403** si un rol
-    limitado no es resoluble) y ensambla las cuatro secciones. La actividad se
-    consulta solo para los roles autorizados: el Solicitante recibe
-    `actividad_disponible=False` y lista vacia **sin** consultar movimientos ni
-    ampliar su permiso denegado sobre `GET /inventario/movimientos`.
+    limitado no es resoluble) y, despues, el alcance por rol de la enmienda §10
+    (`_resolver_alcance_por_rol`): el Bodeguero se acota a su sede en los cinco
+    bloques y el Solicitante a su departamento para tickets y a la sede de ese
+    departamento para stock y alertas. El Administrador conserva la institucion.
+
+    La actividad se consulta solo para los roles autorizados: el Solicitante
+    recibe `actividad_disponible=False` y lista vacia **sin** consultar
+    movimientos ni ampliar su permiso denegado sobre
+    `GET /inventario/movimientos`. Un Bodeguero sin sede recibe el DTO vacio
+    (**200**) sin consultar stock, tickets ni departamentos.
 
     Feature 010 (D-9/AC-14): el Superadmin global sobre PostgreSQL agrega sobre
     los tenants registrados en una sola transaccion de lectura; si no hay tenants
@@ -366,17 +529,36 @@ def obtener_dashboard_analitico(
         if tenants:
             return _dashboard_global(db, identidad, tenants)
 
-    alertas = _listar_alertas(db, institucion_id)
+    alcance = _resolver_alcance_por_rol(db, identidad)
+    if alcance.sin_datos:
+        return _dashboard_vacio()
+
+    alertas = _listar_alertas(db, institucion_id, sede_id=alcance.sede_id)
     kpi = DashboardKpiRespuesta(
-        unidades_en_stock=_sumar_unidades_en_stock(db, institucion_id),
-        tickets_activos=_contar_tickets_activos(db, identidad, institucion_id),
-        total_departamentos=_contar_departamentos(db, institucion_id),
+        unidades_en_stock=_sumar_unidades_en_stock(
+            db, institucion_id, sede_id=alcance.sede_id
+        ),
+        tickets_activos=_contar_tickets_activos(
+            db,
+            identidad,
+            institucion_id,
+            sede_id=alcance.sede_id,
+            departamento_id=alcance.departamento_id,
+        ),
+        total_departamentos=_contar_departamentos(
+            db,
+            institucion_id,
+            sede_id=alcance.sede_id,
+            fijo=alcance.departamentos_fijos,
+        ),
         total_alertas=len(alertas),
     )
 
     puede_ver_actividad = not _es_solicitante(identidad)
     actividad_movimientos = (
-        _listar_actividad(db, institucion_id) if puede_ver_actividad else []
+        _listar_actividad(db, institucion_id, sede_id=alcance.sede_id)
+        if puede_ver_actividad
+        else []
     )
 
     return DashboardAnaliticoRespuesta(

@@ -165,7 +165,7 @@
                   type="button"
                   [attr.aria-expanded]="planVisible() === orden.orden_compra_id"
                   [attr.aria-label]="'Ver pedidos de la orden ' + orden.orden_compra_id"
-                  class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
+                  class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                   (click)="alternarPlan(orden)"
                 >
                   {{ planVisible() === orden.orden_compra_id ? 'Ocultar pedidos' : 'Ver pedidos' }}
@@ -180,7 +180,7 @@
                     <a
                       [routerLink]="['/compras', orden.orden_compra_id, 'editar']"
                       [attr.aria-label]="'Editar orden ' + (orden.numero_oc ?? orden.orden_compra_id)"
-                      class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
+                      class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2"
                     >
                       Editar
                     </a>
@@ -190,7 +190,7 @@
                       type="button"
                       [disabled]="procesando() === orden.orden_compra_id"
                       [attr.aria-label]="'Emitir orden ' + orden.orden_compra_id"
-                      class="rounded-lg bg-[#1a5296] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
+                      class="whitespace-nowrap rounded-lg bg-[#1a5296] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#163f7a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a5296] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300"
                       (click)="emitir(orden)"
                     >
                       Emitir
@@ -203,7 +203,7 @@
                         (orden.factura ? 'Editar factura de la orden ' : 'Registrar factura de la orden ') +
                         orden.orden_compra_id
                       "
-                      class="rounded-lg border border-amber-300 px-3 py-2 text-xs font-medium text-amber-800 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
+                      class="whitespace-nowrap rounded-lg border border-amber-300 px-3 py-2 text-xs font-medium text-amber-800 transition hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
                       (click)="abrirFactura(orden)"
                     >
                       {{ orden.factura ? 'Editar factura' : 'Facturar' }}
@@ -213,7 +213,7 @@
                     <button
                       type="button"
                       [attr.aria-label]="'Cancelar orden ' + orden.orden_compra_id"
-                      class="rounded-lg border border-rose-300 px-3 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+                      class="whitespace-nowrap rounded-lg border border-rose-300 px-3 py-2 text-xs font-medium text-rose-700 transition hover:bg-rose-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
                       (click)="abrirCancelacion(orden)"
                     >
                       Cancelar
@@ -317,7 +317,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="factura-titulo"
-        class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+        class="min-w-0 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
         (click)="$event.stopPropagation()"
       >
         <h3 id="factura-titulo" class="text-lg font-bold text-slate-900">
@@ -435,7 +435,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancelacion-titulo"
-        class="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl"
+        class="min-w-0 w-full max-w-lg rounded-xl bg-white p-6 shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto"
         (click)="$event.stopPropagation()"
       >
         <h3 id="cancelacion-titulo" class="text-lg font-bold text-slate-900">

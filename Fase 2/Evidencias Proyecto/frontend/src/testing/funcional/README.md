@@ -2,8 +2,8 @@
 
 Clasificación de los specs de Angular por **tipo de prueba**.
 
-Son **54 archivos** de spec bajo `src/app/` que ejecutan **934 casos** en la
-última corrida verificada (02/Dic/2026). El índice los cubre todos; al final hay
+Son **55 archivos** de spec bajo `src/app/` que ejecutan **1051 casos** en la
+última corrida verificada (07/Dic/2026). El índice los cubre todos; al final hay
 un comando para detectar si alguno queda fuera.
 
 ## Por qué hay un índice y no una mudanza
@@ -33,6 +33,7 @@ rápidos).
 | [`app/shared/utils/fecha-relativa.spec.ts`](../../app/shared/utils/fecha-relativa.spec.ts) | Fecha relativa de la campana («hace N min», «ayer») |
 | [`app/shared/utils/rut.spec.ts`](../../app/shared/utils/rut.spec.ts) | RUT: módulo 11 y forma visible |
 | [`app/shared/utils/validacion-http.spec.ts`](../../app/shared/utils/validacion-http.spec.ts) | Parser de `loc`/`type` del 422 |
+| [`app/shared/utils/foco-dialogo.spec.ts`](../../app/shared/utils/foco-dialogo.spec.ts) | Trampa de Tab/Shift+Tab del panel móvil: enfocables visibles y ciclo (AC-7) |
 | [`app/shared/components/icono/icono.tipos.spec.ts`](../../app/shared/components/icono/icono.tipos.spec.ts) | Catálogo cerrado de iconos: 33 claves, definiciones SVG y sonda negativa de `NombreIcono` (AC-9) |
 
 ### Integración — servicios, guards, interceptores y rutas
@@ -65,7 +66,7 @@ rápidos).
 
 | Spec | Qué prueba |
 |---|---|
-| [`app/app.component.spec.ts`](../../app/app.component.spec.ts) | Shell: cabecera, menú lateral, contexto institucional, badges por rol, estados de la campana y badge de acciones de «Pedidos» (AC-27) |
+| [`app/app.component.spec.ts`](../../app/app.component.spec.ts) | Shell: cabecera, menú lateral, contexto institucional, badges por rol, estados de la campana, badge de acciones de «Pedidos» (AC-27) y tramos responsive (panel móvil, tablet/escritorio, foco y scroll) |
 | [`app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts`](../../app/shared/components/campana-notificaciones/campana-notificaciones.component.spec.ts) | Campana y panel `<dialog>`: badge, dos pestañas, marcar una/todas, foco/teclado, estados y móvil |
 | [`app/shared/components/icono/icono.component.spec.ts`](../../app/shared/components/icono/icono.component.spec.ts) | Wrapper de icono: `data-icono`, escala 16/20/28, trazo 2 y host decorativo |
 | [`app/shared/components/marca/marca.component.spec.ts`](../../app/shared/components/marca/marca.component.spec.ts) | Marca: ruta por variante, `alt` decorativo o descriptivo y host `inline-flex` |
@@ -90,6 +91,14 @@ rápidos).
 | [`app/features/control/instituciones.component.spec.ts`](../../app/features/control/instituciones.component.spec.ts) | Listado y edición de instituciones |
 | [`app/features/auth/login.component.spec.ts`](../../app/features/auth/login.component.spec.ts) | Login con Clerk |
 | [`app/features/acceso-denegado/acceso-denegado.component.spec.ts`](../../app/features/acceso-denegado/acceso-denegado.component.spec.ts) | Pantalla de acceso denegado |
+
+> La Feature 031 aporta los tramos responsive con el doble de `matchMedia`, la medición de raíces
+> en contenedores de 320/288 px, la trampa de foco y el retorno del panel móvil, los objetivos de
+> 44×44, el contraste AA (10,35:1 disparador, 17,85:1 título, 7,87:1 cierre, 8,36:1 enlace activo,
+> 3,69:1 panel/backdrop) y el hub SSE acotado a Administrador/Bodeguero/Solicitante fuera de
+> `/control` (el Superadmin no abre `/api/v1/eventos/`). Las superficies F-01…F-21 se recorrieron a
+> 375 px y sus raíces se midieron en la suite a 320/288; la verificación de producto en 4200/8080
+> está registrada en `docs/spec/features/031-ui-responsiva/`.
 
 ### Aceptación — evidencia por feature
 

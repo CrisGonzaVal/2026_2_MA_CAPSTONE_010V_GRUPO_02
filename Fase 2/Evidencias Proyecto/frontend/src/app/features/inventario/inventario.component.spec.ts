@@ -1946,4 +1946,75 @@ describe('InventarioComponent', () => {
       expect(historial!.textContent).not.toContain('Cargando historial...');
     });
   });
+
+  /**
+   * Feature 031, T9/AC-14/AC-15: auditoría de F-03 y F-04. La medición real con
+   * A/B/S en 4200/8080 se registra en T15; aquí se monta la raíz en 320 px y en
+   * los 288 px útiles del `main`, y se comprueba que ni la vista completa ni el
+   * panel correspondiente desbordan.
+   */
+  describe('responsive a 320 px (Feature 031, T9)', () => {
+    /** Aplica un ancho al host y fuerza el layout antes de medir. */
+    function limitarAncho(ancho: number): {
+      host: HTMLElement;
+      panel: HTMLElement;
+    } {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      const panel =
+        panelExistencias() ?? panelGestion();
+      if (panel === null) {
+        throw new Error('No hay panel de inventario renderizado');
+      }
+      void host.offsetWidth;
+      return { host, panel };
+    }
+
+    it('F-03: la raíz y el panel de Existencias no desbordan a 320/288 px', () => {
+      montar();
+
+      for (const ancho of [320, 288]) {
+        const { host, panel } = limitarAncho(ancho);
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+        expect(panel.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(panel.clientWidth);
+      }
+    });
+
+    it('F-04: la raíz y el panel de Gestión no desbordan a 320/288 px', () => {
+      montarAdmin();
+      abrirGestion();
+
+      for (const ancho of [320, 288]) {
+        const { host, panel } = limitarAncho(ancho);
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+        expect(panel.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(panel.clientWidth);
+      }
+    });
+
+    it('AC-15: la tabla del catálogo conserva su scroll interno', () => {
+      montar();
+
+      const tabla = (fixture.nativeElement as HTMLElement).querySelector<HTMLTableElement>(
+        '#panel-existencias table',
+      );
+      expect(tabla).not.toBeNull();
+      expect(tabla!.classList.contains('min-w-[760px]')).toBeTrue();
+      expect(
+        tabla!.parentElement?.classList.contains('overflow-x-auto'),
+      ).toBeTrue();
+    });
+  });
 });

@@ -1,12 +1,15 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnDestroy,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
@@ -38,6 +41,16 @@ import { TiempoRealService } from './core/services/tiempo-real.service';
 import { CampanaNotificacionesComponent } from './shared/components/campana-notificaciones/campana-notificaciones.component';
 import { IconoComponent } from './shared/components/icono/icono.component';
 import { MarcaComponent } from './shared/components/marca/marca.component';
+import {
+  atraparTabulacion,
+  obtenerEnfocables,
+} from './shared/utils/foco-dialogo';
+
+/** Tramo responsive del shell (Feature 031, D-3). */
+export type Tramo = 'movil' | 'tablet' | 'escritorio';
+
+const CONSULTA_TABLET = '(min-width: 768px)';
+const CONSULTA_ESCRITORIO = '(min-width: 1024px)';
 
 @Component({
   selector: 'app-root',
@@ -46,6 +59,7 @@ import { MarcaComponent } from './shared/components/marca/marca.component';
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    NgTemplateOutlet,
     CampanaNotificacionesComponent,
     IconoComponent,
     MarcaComponent,
@@ -59,12 +73,32 @@ export class AppComponent implements OnDestroy {
   private readonly notificaciones = inject(NotificacionService);
   private readonly accionesPendientes = inject(AccionesPendientesService);
   private readonly router = inject(Router);
+  private readonly anfitrion: ElementRef<HTMLElement> = inject(ElementRef);
 
   constructor() {
-    // Feature 028, AC-19/AC-22: una sola conexión por pestaña. El hub es raíz e
-    // idempotente, así que navegar entre rutas no abre otra conexión; él mismo
-    // sigue la sesión (arranca al autenticarse y se cierra al cerrar sesión).
-    this.tiempoReal.iniciar();
+    // Feature 031, T2: el tramo se deriva de dos consultas de ancho. Se crean
+    // antes que el resto de la shell para que el estado inicial sea el del
+    // tramo real; `escritorio` es el valor compatible con el layout actual.
+    this.consultaTablet = window.matchMedia(CONSULTA_TABLET);
+    this.consultaEscritorio = window.matchMedia(CONSULTA_ESCRITORIO);
+    this.suscribirMedia();
+    this.actualizarTramo();
+
+    // Feature 028/031, corrección post-smoke: el hub SSE solo se abre para los
+    // roles de negocio fuera de `/control`. El Superadmin no tiene tenant y el
+    // `GET /eventos/` respondería 403 en cada recarga. La campana y el contador
+    // comparten la misma condición de superficie.
+    effect(
+      () => {
+        const autenticado = this.autenticacion.estaAutenticado();
+        const estadoIdentidad = this.autenticacion.estadoIdentidad();
+        const debeIniciar = this.debeIniciarTiempoReal();
+        untracked(() =>
+          this.sincronizarTiempoReal(autenticado, estadoIdentidad, debeIniciar),
+        );
+      },
+      { allowSignalWrites: true },
+    );
 
     // Feature 016, T6: la campana arranca y para con la sesión desde la shell,
     // que es el único componente persistente. Si lo hiciera la campana, al
@@ -101,9 +135,37 @@ export class AppComponent implements OnDestroy {
       },
       { allowSignalWrites: true },
     );
+
+    // Feature 031, T4: el `<dialog>` móvil se sincroniza con `panelMovilAbierto`.
+    // `showModal()` es obligatorio (D-5): el top layer escapa del
+    // `contain:paint` del shell y aporta backdrop, Escape y confinamiento nativo.
+    effect(() => {
+      const abierto = this.panelMovilAbierto();
+      const nativo = this.dialogoMenu()?.nativeElement;
+      if (!nativo) {
+        return;
+      }
+      if (abierto && !nativo.open) {
+        nativo.showModal();
+        this.enfocarCierreMenu(nativo);
+      } else if (!abierto && nativo.open) {
+        nativo.close();
+      }
+    });
   }
 
   ngOnDestroy(): void {
+    // Feature 031, T2: sin listeners de ancho no queda lógica reactiva viva.
+    this.dessuscribirMedia();
+    // AC-13: no debe quedar un foco diferido apuntando a una shell destruida.
+    this.limpiarTemporizadorFoco();
+    // T4: la shell no se destruye con el diálogo abierto.
+    const dialogo = this.dialogoMenu()?.nativeElement;
+    if (dialogo?.open) {
+      dialogo.close();
+    }
+    this.panelMovilAbierto.set(false);
+
     // Red de seguridad: si la shell se destruye con la sesión abierta, no
     // quedan conexión, temporizadores ni reintentos pendientes.
     this.tiempoReal.detener();
@@ -115,6 +177,43 @@ export class AppComponent implements OnDestroy {
 
   /** `sidebarAbierto` es un signal, no un booleano mutable: el toggle re-renderiza solo. */
   readonly sidebarAbierto = signal(true);
+
+  /**
+   * Tramo responsive vigente (Feature 031, D-3). Arranca en `escritorio` por
+   * compatibilidad con el layout actual y el constructor lo corrige una vez con
+   * `matchMedia` (D-9).
+   */
+  readonly tramo = signal<Tramo>('escritorio');
+
+  readonly esMovil = computed(() => this.tramo() === 'movil');
+  readonly esTablet = computed(() => this.tramo() === 'tablet');
+  readonly esEscritorio = computed(() => this.tramo() === 'escritorio');
+
+  /**
+   * Estado del panel móvil superpuesto. Es independiente de `sidebarAbierto`
+   * para que un cambio de tramo no mezcle ambos estados (D-4).
+   */
+  readonly panelMovilAbierto = signal(false);
+
+  /** `<dialog>` del menú móvil (031, T4). Opcional: vive en el DOM siempre. */
+  readonly dialogoMenu = viewChild<ElementRef<HTMLDialogElement>>('dialogoMenu');
+
+  /** Disparador de la cabecera; solo se pinta en móvil. */
+  readonly disparadorMenu =
+    viewChild<ElementRef<HTMLButtonElement>>('disparadorMenu');
+
+  /** Consultas de ancho que definen el tramo; se crean en el constructor. */
+  private readonly consultaTablet: MediaQueryList;
+  private readonly consultaEscritorio: MediaQueryList;
+
+  /** Temporizador del foco diferido al cruzar de tramo (AC-13). */
+  private temporizadorFoco: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Listener estable de `change`: la misma referencia debe usarse al suscribir
+   * y al desuscribir en `ngOnDestroy`.
+   */
+  private readonly alCambiarMedia = (): void => this.actualizarTramo();
 
   /**
    * Estado derivado de la identidad local (`/auth/me`) para la presentación.
@@ -271,6 +370,16 @@ export class AppComponent implements OnDestroy {
   );
 
   /**
+   * `true` si el hub SSE corresponde a este usuario y superficie (Feature 028 y
+   * corrección post-smoke de la 031): los tres roles de negocio, nunca el
+   * Superadmin ni `/control`. El Superadmin no tiene tenant y el `GET /eventos/`
+   * respondería 403.
+   */
+  private readonly debeIniciarTiempoReal = computed(
+    () => !this.portalControl() && this.puedeVerTickets(),
+  );
+
+  /**
    * `true` si la campana se pinta. Un 403 de capacidad `tickets` deja el
    * servicio en `oculta` y la campana desaparece sin error visible (spec §10.3).
    */
@@ -350,6 +459,24 @@ export class AppComponent implements OnDestroy {
   });
 
   /**
+   * Arranca el hub solo con sesión, identidad resuelta y superficie de negocio;
+   * lo detiene al cerrar la sesión o cuando el rol/superficie deja de aplicar
+   * (Superadmin, `/control`). `iniciar()` es idempotente y no abre una conexión
+   * propia: es el hub de la 028.
+   */
+  private sincronizarTiempoReal(
+    autenticado: boolean,
+    estadoIdentidad: EstadoIdentidad,
+    debeIniciar: boolean,
+  ): void {
+    if (autenticado && estadoIdentidad === 'disponible' && debeIniciar) {
+      this.tiempoReal.iniciar();
+    } else if (!autenticado || !debeIniciar) {
+      this.tiempoReal.detener();
+    }
+  }
+
+  /**
    * Arranca la campana solo con sesión, identidad resuelta y superficie de
    * negocio; la detiene al cerrar la sesión. `iniciar()` es idempotente y no
    * abre una conexión propia: se engancha al hub de la 028 (spec §10.3).
@@ -380,6 +507,181 @@ export class AppComponent implements OnDestroy {
       this.accionesPendientes.iniciar();
     } else if (!autenticado) {
       this.accionesPendientes.detener();
+    }
+  }
+
+  /**
+   * Tramo vigente según las dos consultas (Feature 031, D-3). Es pura: no muta
+   * estado y se puede probar directamente con el doble de `matchMedia`.
+   */
+  calcularTramo(): Tramo {
+    if (this.consultaEscritorio.matches) {
+      return 'escritorio';
+    }
+    return this.consultaTablet.matches ? 'tablet' : 'movil';
+  }
+
+  /**
+   * Recalcula el tramo y, solo si cambió, lo aplica. Dentro del mismo tramo se
+   * respeta la elección del usuario (D-4): el toggle no se resetea.
+   *
+   * AC-13: si el foco estaba en el panel móvil o en el `aside`, el control que
+   * desaparece al cambiar de tramo se lleva el foco consigo. Se captura antes de
+   * tocar señales y se enfoca el control equivalente cuando Angular ya renderizó
+   * el tramo nuevo.
+   */
+  private actualizarTramo(): void {
+    const nuevo = this.calcularTramo();
+    if (nuevo === this.tramo()) {
+      return;
+    }
+    const focoEnMenu = this.focoDentroDe('#menu-movil') || this.focoDentroDe('aside');
+    this.tramo.set(nuevo);
+    this.aplicarTramo(nuevo);
+    if (focoEnMenu) {
+      this.programarFocoDelTramo(nuevo);
+    }
+  }
+
+  /** `true` si el elemento activo está dentro del contenedor indicado. */
+  private focoDentroDe(selector: string): boolean {
+    const activo = document.activeElement;
+    return activo instanceof Element && activo.closest(selector) !== null;
+  }
+
+  /**
+   * Difiere el foco al siguiente turno para que Angular haya renderizado el
+   * control del tramo nuevo: el disparador en móvil, el toggle en tablet y
+   * escritorio (AC-13).
+   */
+  private programarFocoDelTramo(nuevo: Tramo): void {
+    this.limpiarTemporizadorFoco();
+    this.temporizadorFoco = setTimeout(() => {
+      this.temporizadorFoco = null;
+      if (nuevo === 'movil') {
+        this.disparadorMenu()?.nativeElement.focus();
+        return;
+      }
+      this.anfitrion.nativeElement
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Mostrar u ocultar el menu lateral"]',
+        )
+        ?.focus();
+    }, 0);
+  }
+
+  private limpiarTemporizadorFoco(): void {
+    if (this.temporizadorFoco !== null) {
+      clearTimeout(this.temporizadorFoco);
+      this.temporizadorFoco = null;
+    }
+  }
+
+  /**
+   * Estado por tramo (D-4): móvil y tablet arrancan con la barra compacta y el
+   * panel cerrado; escritorio, expandido. El panel móvil es independiente de la
+   * barra, pero un cambio de tramo siempre lo cierra.
+   */
+  private aplicarTramo(nuevo: Tramo): void {
+    this.panelMovilAbierto.set(false);
+    this.sidebarAbierto.set(nuevo === 'escritorio');
+  }
+
+  /** Foco inicial del panel: el botón de cierre o el primer enfocable. */
+  private enfocarCierreMenu(nativo: HTMLDialogElement): void {
+    const cerrar = nativo.querySelector<HTMLElement>('[data-cerrar-menu]');
+    if (cerrar !== null) {
+      cerrar.focus();
+      return;
+    }
+    obtenerEnfocables(nativo)[0]?.focus();
+  }
+
+  /** Suscribe `change` con `addEventListener` y respaldo `addListener` (D-9). */
+  private suscribirMedia(): void {
+    this.suscribirConsulta(this.consultaTablet);
+    this.suscribirConsulta(this.consultaEscritorio);
+  }
+
+  private suscribirConsulta(consulta: MediaQueryList): void {
+    if (typeof consulta.addEventListener === 'function') {
+      consulta.addEventListener('change', this.alCambiarMedia);
+    } else {
+      consulta.addListener(this.alCambiarMedia);
+    }
+  }
+
+  /** Quita los listeners de ambas consultas al destruir la shell (T2). */
+  private dessuscribirMedia(): void {
+    this.dessuscribirConsulta(this.consultaTablet);
+    this.dessuscribirConsulta(this.consultaEscritorio);
+  }
+
+  private dessuscribirConsulta(consulta: MediaQueryList): void {
+    if (typeof consulta.removeEventListener === 'function') {
+      consulta.removeEventListener('change', this.alCambiarMedia);
+    } else {
+      consulta.removeListener(this.alCambiarMedia);
+    }
+  }
+
+  /** Abre el panel móvil; el efecto abre el `<dialog>` con `showModal()`. */
+  abrirPanelMovil(): void {
+    if (!this.esMovil()) {
+      return;
+    }
+    this.panelMovilAbierto.set(true);
+  }
+
+  /**
+   * Cierra el panel móvil. Cierra primero el `<dialog>` nativo para que el
+   * foco pueda volver al disparador, que deja de ser inerte.
+   */
+  cerrarPanelMovil(restaurarFoco = true): void {
+    const nativo = this.dialogoMenu()?.nativeElement;
+    if (nativo?.open) {
+      nativo.close();
+    }
+    this.panelMovilAbierto.set(false);
+    if (restaurarFoco) {
+      this.disparadorMenu()?.nativeElement.focus();
+    }
+  }
+
+  /** `Esc`: se intercepta para cerrar por el mismo camino y restaurar el foco. */
+  alCancelarMenu(evento: Event): void {
+    evento.preventDefault();
+    this.cerrarPanelMovil();
+  }
+
+  /** Sincroniza la señal si el navegador cierra el diálogo por su cuenta. */
+  alCerrarMenuNativo(): void {
+    this.panelMovilAbierto.set(false);
+  }
+
+  /** Clic en el fondo: el navegador lo entrega al propio `<dialog>`. */
+  alClicFondoMenu(evento: MouseEvent): void {
+    if (evento.target === this.dialogoMenu()?.nativeElement) {
+      this.cerrarPanelMovil();
+    }
+  }
+
+  /** En móvil, activar un enlace del menú cierra el panel antes de navegar. */
+  alClicNavegacion(evento: MouseEvent): void {
+    if (!this.esMovil()) {
+      return;
+    }
+    const objetivo = evento.target;
+    if (objetivo instanceof Element && objetivo.closest('a') !== null) {
+      this.cerrarPanelMovil();
+    }
+  }
+
+  /** Tab/Shift+Tab quedan atrapados dentro del diálogo (AC-7). */
+  alPresionarTeclaMenu(evento: KeyboardEvent): void {
+    const nativo = this.dialogoMenu()?.nativeElement;
+    if (nativo) {
+      atraparTabulacion(evento, nativo);
     }
   }
 

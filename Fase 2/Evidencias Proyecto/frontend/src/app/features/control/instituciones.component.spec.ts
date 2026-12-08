@@ -249,4 +249,27 @@ describe('InstitucionesComponent', () => {
     expect(alerta?.textContent).toContain('No se puede desactivar');
     expect(texto()).toContain('Instituto Alfa');
   });
+
+  /**
+   * Feature 031, T13/AC-14/AC-15: auditoría de F-18. La medición real como
+   * Superadmin en 4200/8080 se registra en T15; aquí se mide la raíz con la
+   * lista y el formulario de edición en 320 px y 288 px.
+   */
+  it('F-18: la raíz de Instituciones no desborda a 320/288 px', () => {
+    montar();
+    boton('Editar')?.click();
+    fixture.detectChanges();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

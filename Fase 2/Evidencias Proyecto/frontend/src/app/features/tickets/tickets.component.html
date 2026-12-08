@@ -1,5 +1,5 @@
 <div class="space-y-6">
-  <div class="flex justify-between items-center">
+  <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 class="text-2xl font-bold text-slate-900">Estados de pedidos</h2>
       <p class="text-sm text-slate-500">
@@ -10,7 +10,7 @@
       <button
         type="button"
         (click)="abrirModal()"
-        class="bg-[#1a5296] hover:bg-[#163f7a] text-white font-medium px-4 py-2 rounded-lg shadow transition"
+        class="whitespace-nowrap bg-[#1a5296] hover:bg-[#163f7a] text-white font-medium px-4 py-2 rounded-lg shadow transition"
       >
         + Crear pedido
       </button>
@@ -26,7 +26,7 @@
   <dialog
     #dialogo
     (close)="cerrarModal()"
-    class="bg-transparent backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm p-0 max-w-2xl w-full"
+    class="bg-transparent backdrop:bg-slate-900/50 backdrop:backdrop-blur-sm p-0 max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto"
   >
     <div class="bg-white rounded-xl shadow-xl border border-slate-200">
       <div class="flex justify-between items-start border-b border-slate-200 px-6 py-4">
@@ -181,7 +181,7 @@
             <div formArrayName="detalles" class="space-y-2">
               @for (fila of detalles.controls; track $index; let i = $index) {
                 <div class="flex items-start gap-2" [formGroupName]="i">
-                  <div class="flex-1 space-y-1">
+                  <div class="min-w-0 flex-1 space-y-1">
                     <select
                       [id]="'alta-producto-' + i"
                       [name]="'producto-' + i"

@@ -410,4 +410,27 @@ describe('ProductoDetalleComponent', () => {
     expect(volver!.getAttribute('href')).toBe('/inventario?tab=gestion');
     expect(volver!.querySelector('app-icono[data-icono="volver"]')).not.toBeNull();
   });
+
+  /**
+   * Feature 031, T9/AC-14/AC-15: auditoría de F-05. La medición real con A/B/S
+   * en 4200/8080 se registra en T15; aquí se monta la raíz en 320 px y en los
+   * 288 px útiles del `main`, y se comprueba que no desborda.
+   */
+  it('F-05: la raíz del detalle no desborda a 320/288 px', async () => {
+    await montar();
+    httpMock.expectOne(RUTA_DETALLE).flush(crearDetalle());
+    fixture.detectChanges();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

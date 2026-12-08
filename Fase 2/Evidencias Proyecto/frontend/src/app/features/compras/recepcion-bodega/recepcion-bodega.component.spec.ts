@@ -238,4 +238,44 @@ describe('RecepcionBodegaComponent', () => {
     expect(alerta?.textContent).toContain('Debe ser mayor o igual que 1.');
     expect(texto()).toContain('OC-2026-000021');
   });
+
+  /**
+   * Feature 031, T12/AC-14/AC-15/AC-16: auditoría de F-14. La medición real
+   * como Bodeguero en 4200/8080 se registra en T15; aquí se monta la raíz y el
+   * overlay de confirmación en 320 px y 288 px.
+   */
+  describe('responsive a 320 px (Feature 031, T12)', () => {
+    it('F-14: la raíz de Recepción no desborda a 320/288 px', () => {
+      montar();
+
+      for (const ancho of [320, 288]) {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${ancho}px`;
+        void host.offsetWidth;
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+      }
+    });
+
+    it('AC-16: el overlay de recepción cabe a 320 px con scroll interno', () => {
+      montar();
+      botonPorAria('Recepcionar orden')?.click();
+      fixture.detectChanges();
+
+      const dialogo = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[role="dialog"]',
+      );
+      expect(dialogo).not.toBeNull();
+      dialogo!.style.width = '288px';
+      fixture.detectChanges();
+      void dialogo!.offsetWidth;
+
+      expect(dialogo!.scrollWidth).toBeLessThanOrEqual(dialogo!.clientWidth);
+      expect(dialogo!.clientHeight).toBeLessThanOrEqual(window.innerHeight - 32);
+    });
+  });
 });

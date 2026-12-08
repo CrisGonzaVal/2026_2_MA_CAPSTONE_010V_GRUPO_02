@@ -233,4 +233,33 @@ describe('DepartamentosComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]'),
     ).toBeTruthy();
   });
+
+  /**
+   * Feature 031, T11/AC-14/AC-15: auditoría de F-09. La medición real como
+   * Administrador en 4200/8080 se registra en T15; aquí se monta la raíz con
+   * el formulario de alta y un bloque de edición en 320 px y 288 px.
+   */
+  it('F-09: la raíz de Departamentos no desborda a 320/288 px', () => {
+    montar();
+    boton('Editar')?.click();
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '#editar-dep-nombre',
+      ),
+    ).not.toBeNull();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

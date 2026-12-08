@@ -2205,4 +2205,34 @@ describe('UsuariosComponent', () => {
       confirmarRecarga([usuario({ rol_id: 4, departamento_id: 11, sede_id: 1 })]);
     });
   });
+
+  /**
+   * Feature 031, T11/AC-14/AC-15: auditoría de F-10. La medición real como
+   * Administrador en 4200/8080 se registra en T15; aquí se monta la raíz con el
+   * formulario de alta y un bloque de edición en 320 px y 288 px.
+   */
+  it('F-10: la raíz de Usuarios no desborda a 320/288 px', () => {
+    montar();
+    abrirAlta();
+    boton('Editar')?.click();
+    fixture.detectChanges();
+
+    const hostConFormularios = fixture.nativeElement as HTMLElement;
+    expect(hostConFormularios.querySelector('#crear-usuario-nombre')).not.toBeNull();
+    expect(
+      hostConFormularios.querySelector('#editar-usuario-nombre'),
+    ).not.toBeNull();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

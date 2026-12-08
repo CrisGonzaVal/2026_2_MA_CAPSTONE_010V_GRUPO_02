@@ -392,4 +392,38 @@ describe('AdministradoresControlComponent', () => {
     montar([]);
     expect(texto()).toContain('no tiene Administradores');
   });
+
+  /**
+   * Feature 031, T13/AC-14/AC-15: auditoría de F-20. La medición real como
+   * Superadmin en 4200/8080 se registra en T15; aquí se mide la raíz con el
+   * alta y la edición abiertas en 320 px y 288 px.
+   */
+  it('F-20: la raíz de Administradores no desborda a 320/288 px', () => {
+    montar();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const componente = fixture.componentInstance;
+    const medir = (): void => {
+      for (const ancho of [320, 288]) {
+        host.style.display = 'block';
+        host.style.width = `${ancho}px`;
+        void host.offsetWidth;
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+      }
+    };
+
+    componente.abrirCreacion();
+    fixture.detectChanges();
+    expect(host.querySelector('#admin-nombre')).not.toBeNull();
+    medir();
+
+    componente.iniciarEdicion(componente.administradores()[0]);
+    fixture.detectChanges();
+    expect(host.querySelector('#admin-editar-nombre')).not.toBeNull();
+    medir();
+  });
 });

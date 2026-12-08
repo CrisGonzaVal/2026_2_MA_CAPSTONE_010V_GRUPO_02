@@ -17,12 +17,17 @@ frontend: navegadores, versiones, dispositivos y tamaños de pantalla.
 - Los recorridos de cierre se hacen en **4200** (dev server) y **8080**
   (build de producción servido por nginx), que es la misma base de código en
   dos formas de servirla, no en dos navegadores.
+- La **Feature 031** cubre en la suite los tramos de ancho con un doble de
+  `matchMedia` (móvil/tablet/escritorio) y midió las raíces de F-01…F-21 en
+  contenedores de 320/288 px; el recorrido manual en 4200 y 8080 se hizo en
+  Chromium/Edge a 320/375/768/1024/1366 (superficies a 375). No incorpora
+  Firefox, Safari ni navegadores móviles reales.
 
 ## Brecha
 
 Solo hay **un motor** verificado. Firefox, Safari y los navegadores móviles no
-están en la matriz de pruebas, y tampoco hay verificación de responsive más allá
-de la ventana de escritorio usada en los recorridos.
+están en la matriz de pruebas. La 031 cubre los tramos de ancho en Chromium
+(suite + recorrido manual en 4200/8080), pero no una matriz de motores reales.
 
 ## Qué debería entrar aquí
 

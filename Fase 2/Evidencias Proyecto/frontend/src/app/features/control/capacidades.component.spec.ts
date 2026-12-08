@@ -211,4 +211,25 @@ describe('CapacidadesComponent', () => {
         .find((c) => c.funcion === 'tickets')?.habilitada,
     ).toBe(true);
   });
+
+  /**
+   * Feature 031, T13/AC-14/AC-15: auditoría de F-19. La medición real como
+   * Superadmin en 4200/8080 se registra en T15; aquí se mide la raíz con las
+   * seis capacidades en 320 px y 288 px.
+   */
+  it('F-19: la raíz de Capacidades no desborda a 320/288 px', () => {
+    montar();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

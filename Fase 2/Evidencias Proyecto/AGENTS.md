@@ -118,6 +118,7 @@ Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/` (donde vive 
     - Las vistas consumen `<app-icono nombre="…" [tamano]="16|20|28" />` (`shared/components/icono/`); el wrapper registra `provideIcons(ICONOS)` localmente y fija `aria-hidden`, `data-icono` y el trazo 2. Escala cerrada 16/20/28; no se dimensionan iconos con `text-*`.
     - `shared/config/marca.ts` es la **única fuente de rutas de marca** y `app-marca` (`shared/components/marca/`) el único consumidor; está prohibido escribir `marca/*.svg` o `public/marca` fuera del catálogo. Los assets viven en `frontend/public/marca/`.
     - Un icono nuevo se agrega primero a `ICONOS` y a la tabla de la spec §6.5 de la 029, nunca directamente a una vista. Un rediseño se resuelve en los catálogos y wrappers.
+  - **UI responsive del shell (Feature 031):** tres tramos con Tailwind (`<768`, `768–1023`, `≥1024`), estado por tramo sin persistencia, panel móvil `<dialog>` con `showModal()`, altura `dvh` con respaldo `vh` y tramo derivado de `matchMedia`. Sin librerías de UI ni `karma.conf.js`; la suite usa el doble `src/testing/match-media-falso.ts`. La norma completa vive en `docs/spec/stack.md` §1.6.
 - **Base de Datos**:
   - Tablas y columnas en minúsculas en plural o singular consistente (`snake_case`).
   - Claves primarias obligatorias `SERIAL PRIMARY KEY` o `IDENTITY`.

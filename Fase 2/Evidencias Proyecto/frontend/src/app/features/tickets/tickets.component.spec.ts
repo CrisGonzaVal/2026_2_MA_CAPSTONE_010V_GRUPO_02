@@ -3841,4 +3841,62 @@ describe('TicketsComponent', () => {
       expect(componente.columnas().length).toBe(columnasAntes);
     }));
   });
+
+  /**
+   * Feature 031, T10/AC-14/AC-15/AC-16: auditoría de F-06. La medición real con
+   * A/B/S en 4200/8080 se registra en T15; aquí se monta el tablero y su modal
+   * de alta en 320 px y en los 288 px útiles del `main`.
+   */
+  describe('responsive a 320 px (Feature 031, T10)', () => {
+    it('F-06: la raíz del tablero no desborda a 320/288 px', () => {
+      responderArranque();
+
+      for (const ancho of [320, 288]) {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${ancho}px`;
+        void host.offsetWidth;
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+      }
+    });
+
+    it('F-06: el modal de alta cabe a 320 px con scroll interno', () => {
+      abrirConCatalogos();
+      const dialogo = componente.dialogo().nativeElement;
+      dialogo.style.width = '320px';
+      fixture.detectChanges();
+      void dialogo.offsetWidth;
+
+      expect(dialogo.scrollWidth).toBeLessThanOrEqual(dialogo.clientWidth);
+      expect(
+        dialogo.classList.contains('max-h-[calc(100dvh-2rem)]'),
+      ).toBeTrue();
+      expect(dialogo.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(dialogo.clientHeight).toBeLessThanOrEqual(
+        window.innerHeight - 32,
+      );
+    });
+
+    /**
+     * Corrección post-smoke (07/Dic/2026): «+ Crear pedido» cabe en una línea y
+     * la cabecera puede envolverlo cuando el título compite por el ancho.
+     */
+    it('el botón «+ Crear pedido» no parte su etiqueta', () => {
+      responderArranque();
+      const host = fixture.nativeElement as HTMLElement;
+      const boton = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((candidato) =>
+        (candidato.textContent ?? '').includes('Crear pedido'),
+      );
+
+      expect(boton).not.toBeNull();
+      expect(boton!.classList.contains('whitespace-nowrap')).toBeTrue();
+      expect(boton!.parentElement!.classList.contains('flex-wrap')).toBeTrue();
+    });
+  });
 });

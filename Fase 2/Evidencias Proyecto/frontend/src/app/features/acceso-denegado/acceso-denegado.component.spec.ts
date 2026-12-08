@@ -56,4 +56,22 @@ describe('AccesoDenegadoComponent', () => {
       ),
     ).toBe('16px');
   });
+
+  /**
+   * Feature 031, T14/AC-14: auditoría de F-21. La medición real como Solicitante
+   * en 4200/8080 se registra en T15; aquí se monta la raíz en 320 px y 288 px.
+   */
+  it('F-21: la raíz de acceso denegado no desborda a 320/288 px', () => {
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
 });

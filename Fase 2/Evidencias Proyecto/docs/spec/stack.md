@@ -258,6 +258,37 @@ de las features importa la librería de iconos ni escribe rutas de assets. Norma
   (`marca/*.svg` o `public/marca`): solo usan `app-icono` y `app-marca`. Un rediseño se resuelve en
   los catálogos y los wrappers, no en las vistas.
 
+### 1.6 UI responsive del shell (Feature 031)
+
+La shell autenticada es responsive con **Tailwind 3.4 y capacidades nativas del navegador**, sin
+librerías de UI ni `karma.conf.js`. Norma desde la Feature 031:
+
+- **Tramos y estados.** Móvil (< 768 px): panel cerrado y fuera del flujo, que se abre como
+  `<dialog>` modal con `showModal()` (top layer) y se cierra por fondo, Escape, botón o navegación;
+  tablet (768–1023 px): barra compacta de 80 px que se expande a 256 px en el flujo; escritorio
+  (≥ 1024 px): expandida por defecto y colapsable. **Sin persistencia:** cada carga arranca en el
+  estado de su tramo y, dentro del mismo tramo, se respeta el toggle.
+- **Una sola navegación.** `AppComponent` define marca, `<nav>`, identidad y cierre en un
+  `ng-template`; el `<aside>` (tablet/escritorio) o el `<dialog>` (móvil) es solo el contenedor.
+  Los badges de contexto viven en la cabecera en tablet/escritorio y en el pie del panel en móvil.
+- **Tramo con `matchMedia`.** Dos consultas, `(min-width: 768px)` y `(min-width: 1024px)`;
+  `tramo` es un `signal` y `aplicarTramo()` fija `sidebarAbierto`/`panelMovilAbierto`. La suite usa
+  el doble `src/testing/match-media-falso.ts`, nunca el viewport de Karma.
+- **Altura y contenido.** Shell y diálogo usan `h-screen supports-[height:100dvh]:h-dvh` (respaldo
+  `vh`); el `main` scrollea internamente con `p-4 md:p-6` y bloquea su scroll mientras el panel está
+  abierto.
+- **Accesibilidad.** El disparador es el único control del menú lateral con `aria-expanded` en
+  móvil; el cierre no lo lleva y la campana de la 016 conserva el suyo. Foco atrapado con
+  `shared/utils/foco-dialogo.ts`, foco inicial/retorno, objetivos de 44×44 y
+  `motion-reduce:transition-none`.
+- **Sesión y hub SSE.** La shell inicia el hub de tiempo real (`TiempoRealService`) solo para
+  Administrador, Bodeguero y Solicitante fuera de `/control`, con sesión e identidad disponible, y
+  lo detiene al cerrar sesión o al pasar a una superficie que no aplica. El **Superadmin no abre**
+  `GET /api/v1/eventos/`: no tiene tenant y el endpoint respondería 403 (Feature 028 §1.3).
+- **Sin dependencias.** No se agrega `@angular/cdk` ni ningún kit; `package.json` y el lockfile no
+  cambian. Las vistas solo reciben clases de layout (`min-w-0`, `overflow-x-auto`, `flex-wrap`,
+  `grid-cols-1`) y conservan tablas, textos, roles y contratos.
+
 ## 2. Estructura de Directorios (Definitiva)
 
 > **Nota de migración**: el código actual está en fase de migración a esta estructura, que es la normativa desde hoy (AGENTS.md describe la nueva estructura).

@@ -1,5 +1,5 @@
 import { WritableSignal, signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from './app.component';
@@ -18,6 +18,11 @@ import {
   Notificacion,
   SedeEfectiva,
 } from './shared/interfaces';
+import {
+  instalarMatchMediaFalso,
+  type ControlMatchMediaFalso,
+  type TramoPrueba,
+} from '../testing/match-media-falso';
 
 /**
  * Institución efectiva de la identidad limitada (Feature 008, AC-17). Procede de
@@ -99,6 +104,13 @@ describe('AppComponent', () => {
   };
 
   /**
+   * Doble de `matchMedia` (031, T2/D-9). Se instala en escritorio antes de
+   * crear cualquier componente para que los casos históricos del shell midan lo
+   * mismo que antes, sin depender del viewport de Karma (800×600).
+   */
+  let controlMedia: ControlMatchMediaFalso;
+
+  /**
    * Doble de `AccionesPendientesService` (016, AC-27). La shell lo arranca y
    * lo para y lee sus cuatro señales; con el doble no queda ningún
    * `GET /tickets/acciones-pendientes` pendiente.
@@ -114,6 +126,8 @@ describe('AppComponent', () => {
   };
 
   beforeEach(async () => {
+    controlMedia = instalarMatchMediaFalso('escritorio');
+
     autenticacionFalsa = {
       cerrarSesion: jasmine.createSpy('cerrarSesion').and.resolveTo(undefined),
       estaAutenticado: signal(true),
@@ -173,10 +187,33 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
+  afterEach(() => {
+    controlMedia?.restaurar();
+  });
+
   function crearYRenderizar(): HTMLElement {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
+  }
+
+  /**
+   * Reinstala el doble de `matchMedia` con el tramo pedido y crea la shell ya
+   * renderizada. Los casos de la 031 que necesitan otro tramo lo usan para no
+   * depender del escritorio del `beforeEach` (D-9).
+   */
+  function montarFixtureEnTramo(
+    tramo: TramoPrueba,
+  ): ComponentFixture<AppComponent> {
+    controlMedia.restaurar();
+    controlMedia = instalarMatchMediaFalso(tramo);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  function montarEnTramo(tramo: TramoPrueba): HTMLElement {
+    return montarFixtureEnTramo(tramo).nativeElement as HTMLElement;
   }
 
   it('should create the app', () => {
@@ -654,8 +691,9 @@ describe('AppComponent', () => {
    *
    * `TiempoRealService` es `providedIn: 'root'` e idempotente, así que una sola
    * llamada por shell mantiene una conexión por pestaña aunque se navegue entre
-   * rutas. El cierre de sesión lo resuelve el propio hub (observa la sesión); la
-   * shell solo lo detiene como red de seguridad al destruirse.
+   * rutas. El arranque y la parada se sincronizan desde la shell con la misma
+   * condición de superficie que la campana (A/B/S fuera de `/control`); al
+   * destruirse también se detiene como red de seguridad.
    */
   describe('arranque del hub en tiempo real (AC-19, AC-22)', () => {
     it('inicia el hub una sola vez al montar la shell', () => {
@@ -665,6 +703,65 @@ describe('AppComponent', () => {
 
       expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
       expect(tiempoRealFalso.detener).not.toHaveBeenCalled();
+    });
+
+    /**
+     * Corrección post-smoke (07/Dic/2026): el Superadmin no tiene tenant y el
+     * `GET /eventos/` responde 403. La shell no debe intentar abrir el hub.
+     */
+    it('no abre el hub SSE para el Superadmin', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(tiempoRealFalso.iniciar).not.toHaveBeenCalled();
+      expect(tiempoRealFalso.detener).toHaveBeenCalled();
+    });
+
+    it('detiene el hub si se pasa de un rol de negocio a Superadmin', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      fixture.detectChanges();
+      expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
+
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      fixture.detectChanges();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
+      expect(tiempoRealFalso.detener).toHaveBeenCalledTimes(1);
+    });
+
+    it('abre el hub para Administrador, Bodeguero y Solicitante', () => {
+      for (const rol of ['Administrador', 'Bodeguero', 'Solicitante']) {
+        autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol });
+        tiempoRealFalso.iniciar.calls.reset();
+        tiempoRealFalso.detener.calls.reset();
+
+        const fixture = TestBed.createComponent(AppComponent);
+        fixture.detectChanges();
+        TestBed.flushEffects();
+        fixture.detectChanges();
+
+        expect(tiempoRealFalso.iniciar)
+          .withContext(rol)
+          .toHaveBeenCalledTimes(1);
+        expect(tiempoRealFalso.detener)
+          .withContext(rol)
+          .not.toHaveBeenCalled();
+
+        fixture.destroy();
+      }
     });
 
     it('no duplica el hub ni cambia el layout al navegar entre rutas', async () => {
@@ -690,7 +787,7 @@ describe('AppComponent', () => {
       expect(navegacion!.classList.contains('overflow-y-auto')).toBe(true);
     });
 
-    it('al cerrar sesión no reinicia el hub y lo detiene al destruir la shell', async () => {
+    it('al cerrar sesión detiene el hub y no lo reinicia; al destruir la shell no queda activo', async () => {
       const router = TestBed.inject(Router);
       spyOn(router, 'navigate');
       const fixture = TestBed.createComponent(AppComponent);
@@ -701,14 +798,14 @@ describe('AppComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      // El hub observa la sesión y se cierra solo; la shell ni lo reabre ni lo
-      // reinicia después del cierre.
+      // La shell detiene explícitamente el hub al perder la sesión y no lo
+      // reabre después del cierre.
       expect(tiempoRealFalso.iniciar).toHaveBeenCalledTimes(1);
-      expect(tiempoRealFalso.detener).not.toHaveBeenCalled();
+      expect(tiempoRealFalso.detener).toHaveBeenCalledTimes(1);
 
       // Red de seguridad: al desaparecer la shell no quedan timers ni reintentos.
       fixture.destroy();
-      expect(tiempoRealFalso.detener).toHaveBeenCalledTimes(1);
+      expect(tiempoRealFalso.detener).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -1327,6 +1424,1339 @@ describe('AppComponent', () => {
       expect(contenedor!.lastElementChild?.tagName).toBe(
         'APP-CAMPANA-NOTIFICACIONES',
       );
+    });
+  });
+
+  /**
+   * Feature 031, T2/AC-1…AC-4, AC-13: el tramo se deriva de las dos consultas
+   * de `matchMedia` y el estado del shell se aplica por tramo. Los anchos son
+   * los de la matriz de la spec §7.1; el doble de D-9 recibe el tramo, no el
+   * ancho. Los casos de T2 validan el estado; los de AC-13 añaden la
+   * transferencia de foco con `fakeAsync`/`tick()`.
+   */
+  describe('tramo responsive y estado del shell (031, T2)', () => {
+    const TRAMOS: ReadonlyArray<{ tramo: TramoPrueba; anchos: string }> = [
+      { tramo: 'movil', anchos: '320 y 375 px' },
+      { tramo: 'tablet', anchos: '768 y 1023 px' },
+      { tramo: 'escritorio', anchos: '1024 y 1366 px' },
+    ];
+
+    /** Reinstala el doble con otro tramo antes de crear el componente. */
+    function reemplazarTramo(tramo: TramoPrueba): void {
+      controlMedia.restaurar();
+      controlMedia = instalarMatchMediaFalso(tramo);
+    }
+
+    it('deriva tramo e indicadores en 320/375, 768/1023 y 1024/1366', () => {
+      for (const caso of TRAMOS) {
+        reemplazarTramo(caso.tramo);
+        const fixture = TestBed.createComponent(AppComponent);
+        const app = fixture.componentInstance;
+
+        expect(app.calcularTramo()).withContext(caso.anchos).toBe(caso.tramo);
+        expect(app.tramo()).withContext(caso.anchos).toBe(caso.tramo);
+        expect(app.esMovil())
+          .withContext(caso.anchos)
+          .toBe(caso.tramo === 'movil');
+        expect(app.esTablet())
+          .withContext(caso.anchos)
+          .toBe(caso.tramo === 'tablet');
+        expect(app.esEscritorio())
+          .withContext(caso.anchos)
+          .toBe(caso.tramo === 'escritorio');
+
+        fixture.destroy();
+      }
+    });
+
+    it('aplica el estado inicial por tramo', () => {
+      reemplazarTramo('movil');
+      const movil = TestBed.createComponent(AppComponent);
+      expect(movil.componentInstance.esMovil()).toBeTrue();
+      expect(movil.componentInstance.sidebarAbierto()).toBeFalse();
+      expect(movil.componentInstance.panelMovilAbierto()).toBeFalse();
+      movil.destroy();
+
+      reemplazarTramo('tablet');
+      const tablet = TestBed.createComponent(AppComponent);
+      expect(tablet.componentInstance.esTablet()).toBeTrue();
+      expect(tablet.componentInstance.sidebarAbierto()).toBeFalse();
+      expect(tablet.componentInstance.panelMovilAbierto()).toBeFalse();
+      tablet.destroy();
+
+      reemplazarTramo('escritorio');
+      const escritorio = TestBed.createComponent(AppComponent);
+      expect(escritorio.componentInstance.esEscritorio()).toBeTrue();
+      expect(escritorio.componentInstance.sidebarAbierto()).toBeTrue();
+      expect(escritorio.componentInstance.panelMovilAbierto()).toBeFalse();
+      escritorio.destroy();
+    });
+
+    it('cruza 767→768 y 768→767 sin residuos de estado', () => {
+      reemplazarTramo('movil');
+      const fixture = TestBed.createComponent(AppComponent);
+      const app = fixture.componentInstance;
+
+      expect(app.tramo()).toBe('movil');
+      expect(app.sidebarAbierto()).toBeFalse();
+      expect(app.panelMovilAbierto()).toBeFalse();
+
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('tablet');
+      expect(app.esTablet()).toBeTrue();
+      expect(app.sidebarAbierto()).toBeFalse();
+      expect(app.panelMovilAbierto()).toBeFalse();
+
+      controlMedia.cambiar('movil');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('movil');
+      expect(app.esMovil()).toBeTrue();
+      expect(app.sidebarAbierto()).toBeFalse();
+      expect(app.panelMovilAbierto()).toBeFalse();
+
+      fixture.destroy();
+    });
+
+    it('cruza 1023→1024 y 1024→1023 sin residuos de estado', () => {
+      reemplazarTramo('tablet');
+      const fixture = TestBed.createComponent(AppComponent);
+      const app = fixture.componentInstance;
+
+      expect(app.tramo()).toBe('tablet');
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      controlMedia.cambiar('escritorio');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('escritorio');
+      expect(app.esEscritorio()).toBeTrue();
+      expect(app.sidebarAbierto()).toBeTrue();
+      expect(app.panelMovilAbierto()).toBeFalse();
+
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('tablet');
+      expect(app.esTablet()).toBeTrue();
+      expect(app.sidebarAbierto()).toBeFalse();
+      expect(app.panelMovilAbierto()).toBeFalse();
+
+      fixture.destroy();
+    });
+
+    it('transfiere el foco del panel móvil al toggle al cruzar a tablet', fakeAsync(() => {
+      const fixture = montarFixtureEnTramo('movil');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const disparador = compilado.querySelector<HTMLButtonElement>('#disparadorMenu')!;
+      disparador.click();
+      fixture.detectChanges();
+
+      const dialogo = compilado.querySelector<HTMLDialogElement>('#menu-movil')!;
+      const enlace = dialogo.querySelector<HTMLAnchorElement>('a[href="/tickets"]')!;
+      enlace.focus();
+      expect(document.activeElement).toBe(enlace);
+
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      tick(0);
+      fixture.detectChanges();
+
+      const toggle = compilado.querySelector<HTMLButtonElement>(
+        'button[aria-label="Mostrar u ocultar el menu lateral"]',
+      );
+      expect(toggle).not.toBeNull();
+      expect(document.activeElement).toBe(toggle);
+      expect(dialogo.open).toBeFalse();
+      const principal = compilado.querySelector('main')!;
+      expect(principal.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(principal.classList.contains('overflow-y-hidden')).toBeFalse();
+      expect(compilado.querySelectorAll('nav').length).toBe(1);
+
+      fixture.destroy();
+    }));
+
+    it('transfiere el foco del aside al disparador al cruzar a móvil', fakeAsync(() => {
+      const fixture = montarFixtureEnTramo('tablet');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const aside = compilado.querySelector('aside')!;
+      const enlace = aside.querySelector<HTMLAnchorElement>('a[href="/tickets"]')!;
+      enlace.focus();
+      expect(document.activeElement).toBe(enlace);
+
+      controlMedia.cambiar('movil');
+      fixture.detectChanges();
+      tick(0);
+      fixture.detectChanges();
+
+      const disparador = compilado.querySelector<HTMLButtonElement>('#disparadorMenu')!;
+      expect(document.activeElement).toBe(disparador);
+      const dialogo = compilado.querySelector<HTMLDialogElement>('#menu-movil')!;
+      expect(dialogo.open).toBeFalse();
+      expect(compilado.querySelector('aside')).toBeNull();
+      expect(compilado.querySelectorAll('dialog[open]').length).toBe(0);
+      expect(compilado.querySelectorAll('nav').length).toBe(1);
+
+      fixture.destroy();
+    }));
+
+    it('transfiere el foco al toggle en 1023→1024 y en 1024→1023', fakeAsync(() => {
+      const fixture = montarFixtureEnTramo('tablet');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const toggle = (): HTMLButtonElement | null =>
+        compilado.querySelector<HTMLButtonElement>(
+          'button[aria-label="Mostrar u ocultar el menu lateral"]',
+        );
+
+      compilado.querySelector<HTMLAnchorElement>('aside a[href="/tickets"]')!.focus();
+      controlMedia.cambiar('escritorio');
+      fixture.detectChanges();
+      tick(0);
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(toggle());
+
+      compilado.querySelector<HTMLAnchorElement>('aside a[href="/tickets"]')!.focus();
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      tick(0);
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(toggle());
+
+      fixture.destroy();
+    }));
+
+    it('no roba el foco si estaba fuera del panel y del aside', fakeAsync(() => {
+      const fixture = montarFixtureEnTramo('movil');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const campana = compilado.querySelector<HTMLButtonElement>(
+        'header app-campana-notificaciones button',
+      )!;
+      campana.focus();
+      expect(document.activeElement).toBe(campana);
+
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      tick(0);
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(campana);
+      expect(document.activeElement).not.toBe(
+        compilado.querySelector(
+          'button[aria-label="Mostrar u ocultar el menu lateral"]',
+        ),
+      );
+
+      fixture.destroy();
+    }));
+
+    it('conserva el toggle dentro del mismo tramo y lo reaplica al cambiar', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const app = fixture.componentInstance;
+
+      expect(app.tramo()).toBe('escritorio');
+      expect(app.sidebarAbierto()).toBeTrue();
+
+      app.alternarSidebar();
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      controlMedia.cambiar('tablet');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('tablet');
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      app.alternarSidebar();
+      expect(app.sidebarAbierto()).toBeTrue();
+      app.alternarSidebar();
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      controlMedia.cambiar('escritorio');
+      fixture.detectChanges();
+      expect(app.tramo()).toBe('escritorio');
+      expect(app.sidebarAbierto()).toBeTrue();
+
+      fixture.destroy();
+    });
+
+    it('no toca el sidebar si el tramo calculado no cambió', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const app = fixture.componentInstance;
+
+      app.alternarSidebar();
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      controlMedia.cambiar('escritorio');
+      fixture.detectChanges();
+
+      expect(app.tramo()).toBe('escritorio');
+      expect(app.sidebarAbierto()).toBeFalse();
+
+      fixture.destroy();
+    });
+
+    it('deja de reaccionar a change después de destruir la shell', () => {
+      const fixture = TestBed.createComponent(AppComponent);
+      const app = fixture.componentInstance;
+
+      expect(app.tramo()).toBe('escritorio');
+      fixture.destroy();
+
+      controlMedia.cambiar('movil');
+
+      expect(app.tramo()).toBe('escritorio');
+      expect(app.sidebarAbierto()).toBeTrue();
+      expect(app.panelMovilAbierto()).toBeFalse();
+    });
+  });
+
+  /**
+   * Feature 031, T3/AC-11, AC-12: la marca, la navegación, la identidad y el
+   * cierre de sesión se definen una sola vez en un `ng-template` y se renderizan
+   * en el `aside` (tablet/escritorio) o en el `<dialog>` móvil. Los badges se
+   * pintan en la cabecera o en el panel, nunca en ambos.
+   */
+  describe('navegación y marca compartidas (031, T3)', () => {
+    const TRAMOS: ReadonlyArray<TramoPrueba> = ['movil', 'tablet', 'escritorio'];
+
+    it('en escritorio y tablet renderiza un aside con una sola navegación', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        const compilado = montarEnTramo(tramo);
+        const aside = compilado.querySelector('aside');
+        const dialogo = compilado.querySelector<HTMLDialogElement>(
+          'dialog#menu-movil',
+        );
+
+        expect(aside).withContext(tramo).not.toBeNull();
+        expect(aside!.querySelectorAll('nav').length).withContext(tramo).toBe(1);
+        expect(compilado.querySelectorAll('nav').length).withContext(tramo).toBe(1);
+        expect(dialogo).withContext(tramo).not.toBeNull();
+        expect(dialogo!.open).withContext(tramo).toBeFalse();
+        expect(dialogo!.querySelector('nav')).withContext(tramo).toBeNull();
+      }
+    });
+
+    it('en móvil no hay aside y el diálogo cerrado contiene la única navegación', () => {
+      const compilado = montarEnTramo('movil');
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      );
+
+      expect(compilado.querySelector('aside')).toBeNull();
+      expect(dialogo).not.toBeNull();
+      expect(dialogo!.open).toBeFalse();
+      expect(dialogo!.querySelectorAll('nav').length).toBe(1);
+      expect(dialogo!.querySelector('nav')?.getAttribute('aria-label')).toBe(
+        'Navegacion principal',
+      );
+      expect(compilado.querySelectorAll('nav').length).toBe(1);
+    });
+
+    it('no duplica la navegación, la marca ni la identidad en ningún tramo', () => {
+      for (const tramo of TRAMOS) {
+        const compilado = montarEnTramo(tramo);
+
+        expect(compilado.querySelectorAll('nav').length)
+          .withContext(tramo)
+          .toBe(1);
+        expect(compilado.querySelectorAll('a[href="/tickets"]').length)
+          .withContext(tramo)
+          .toBe(1);
+        expect(
+          compilado.querySelectorAll('app-marca[data-variante="isotipo"]').length,
+        )
+          .withContext(tramo)
+          .toBe(1);
+
+        const identidades = compilado.querySelectorAll(
+          '[data-testid="identidad-sidebar"]',
+        ).length;
+        const wordmarks = compilado.querySelectorAll(
+          'app-marca[data-variante="logotipo-negativo"]',
+        ).length;
+
+        // La barra compacta de tablet es la única que no muestra etiquetas.
+        const etiquetasEsperadas = tramo === 'tablet' ? 0 : 1;
+        expect(identidades).withContext(tramo).toBe(etiquetasEsperadas);
+        expect(wordmarks).withContext(tramo).toBe(etiquetasEsperadas);
+      }
+    });
+
+    it('en tablet compacta conserva la navegación y oculta etiquetas e identidad', () => {
+      const compilado = montarEnTramo('tablet');
+      const aside = compilado.querySelector('aside')!;
+
+      expect(aside.querySelectorAll('nav').length).toBe(1);
+      expect(compilado.querySelector('[data-testid="identidad-sidebar"]')).toBeNull();
+      expect(
+        compilado.querySelector('app-marca[data-variante="logotipo-negativo"]'),
+      ).toBeNull();
+      expect(
+        compilado.querySelector('app-marca[data-variante="isotipo"]'),
+      ).not.toBeNull();
+    });
+
+    it('en móvil el panel reúne contexto, identidad, cierre y badge tras el texto', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Solicitante',
+        sede: SEDE,
+        departamento: DEPARTAMENTO,
+      });
+      accionesPendientesFalso.total.set(2);
+      const compilado = montarEnTramo('movil');
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      )!;
+      const header = compilado.querySelector('header')!;
+
+      expect(
+        dialogo.querySelector('[data-testid="contexto-institucional"]'),
+      ).not.toBeNull();
+      expect(dialogo.querySelector('[data-testid="contexto-sede"]')).not.toBeNull();
+      expect(
+        dialogo.querySelector('[data-testid="contexto-departamento"]'),
+      ).not.toBeNull();
+      expect(
+        dialogo.querySelector('[data-testid="identidad-sidebar"]'),
+      ).not.toBeNull();
+      expect(
+        dialogo.querySelector('button[aria-label="Cerrar sesión"]'),
+      ).not.toBeNull();
+
+      expect(
+        header.querySelector('[data-testid="contexto-institucional"]'),
+      ).toBeNull();
+      expect(header.querySelector('[data-testid="contexto-sede"]')).toBeNull();
+      expect(
+        header.querySelector('[data-testid="contexto-departamento"]'),
+      ).toBeNull();
+
+      const enlace = dialogo.querySelector<HTMLAnchorElement>(
+        'a[href="/tickets"]',
+      )!;
+      const badge = enlace.querySelector('[data-testid="badge-acciones"]');
+      expect(enlace.textContent).toContain('Pedidos');
+      expect(badge?.parentElement).toBe(enlace);
+      expect(badge?.previousElementSibling?.textContent?.trim()).toBe('Pedidos');
+    });
+
+    it('en móvil el panel usa el botón de cierre y no el toggle del sidebar', () => {
+      const compilado = montarEnTramo('movil');
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      )!;
+      const cerrar = dialogo.querySelector<HTMLButtonElement>('[data-cerrar-menu]');
+
+      expect(cerrar).not.toBeNull();
+      expect(cerrar!.getAttribute('aria-label')).toBe('Cerrar menú de navegación');
+      expect(cerrar!.hasAttribute('aria-expanded')).toBeFalse();
+      expect(cerrar!.classList.contains('h-11')).toBeTrue();
+      expect(cerrar!.classList.contains('w-11')).toBeTrue();
+      expect(cerrar!.querySelector('app-icono[data-icono="cerrar"]')).not.toBeNull();
+      expect(
+        compilado.querySelector(
+          'button[aria-label="Mostrar u ocultar el menu lateral"]',
+        ),
+      ).toBeNull();
+    });
+
+    it('en escritorio y tablet conserva el toggle y no pinta el cierre móvil', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        const compilado = montarEnTramo(tramo);
+
+        expect(compilado.querySelector('[data-cerrar-menu]'))
+          .withContext(tramo)
+          .toBeNull();
+        expect(
+          compilado.querySelector(
+            'button[aria-label="Mostrar u ocultar el menu lateral"]',
+          ),
+        )
+          .withContext(tramo)
+          .not.toBeNull();
+      }
+    });
+
+    it('los badges de contexto no se duplican entre cabecera y panel', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        const compilado = montarEnTramo(tramo);
+        const header = compilado.querySelector('header')!;
+        const dialogo = compilado.querySelector<HTMLDialogElement>(
+          'dialog#menu-movil',
+        )!;
+
+        expect(header.querySelector('[data-testid="contexto-institucional"]'))
+          .withContext(tramo)
+          .not.toBeNull();
+        expect(dialogo.querySelector('[data-testid="contexto-institucional"]'))
+          .withContext(tramo)
+          .toBeNull();
+      }
+
+      const movil = montarEnTramo('movil');
+      const header = movil.querySelector('header')!;
+      const dialogo = movil.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      )!;
+
+      expect(header.querySelector('[data-testid="contexto-institucional"]')).toBeNull();
+      expect(
+        dialogo.querySelector('[data-testid="contexto-institucional"]'),
+      ).not.toBeNull();
+      expect(
+        movil.querySelectorAll('[data-testid="contexto-institucional"]').length,
+      ).toBe(1);
+    });
+  });
+
+  /**
+   * Feature 031, T4/AC-4…AC-8, AC-13: el panel móvil es un diálogo modal real.
+   * Abre con `showModal()`, enfoca el cierre, atrapa Tab/Shift+Tab, bloquea el
+   * scroll del `main` y cierra por botón, fondo, Escape o navegación,
+   * devolviendo el foco al disparador.
+   */
+  describe('panel móvil: apertura, cierre y foco (031, T4)', () => {
+    function montarPanel(): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+      dialogo: HTMLDialogElement;
+      disparador: HTMLButtonElement;
+    } {
+      const fixture = montarFixtureEnTramo('movil');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const dialogo = compilado.querySelector<HTMLDialogElement>('#menu-movil');
+      const disparador = compilado.querySelector<HTMLButtonElement>(
+        '#disparadorMenu',
+      );
+      if (!dialogo || !disparador) {
+        throw new Error('La shell móvil no tiene panel o disparador');
+      }
+      return { fixture, compilado, dialogo, disparador };
+    }
+
+    function abrirPanel(
+      fixture: ComponentFixture<AppComponent>,
+      disparador: HTMLButtonElement,
+    ): void {
+      disparador.click();
+      fixture.detectChanges();
+    }
+
+    function main(compilado: HTMLElement): HTMLElement {
+      return compilado.querySelector('main') as HTMLElement;
+    }
+
+    it('solo pinta el disparador en móvil y lo conecta con el diálogo', () => {
+      const escritorio = montarFixtureEnTramo('escritorio');
+      expect(
+        (escritorio.nativeElement as HTMLElement).querySelector('#disparadorMenu'),
+      ).toBeNull();
+
+      const { compilado, dialogo, disparador } = montarPanel();
+
+      expect(disparador.getAttribute('aria-label')).toBe('Menú de navegación');
+      expect(disparador.getAttribute('aria-controls')).toBe('menu-movil');
+      expect(disparador.getAttribute('aria-expanded')).toBe('false');
+      expect(disparador.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(disparador.classList.contains('h-11')).toBeTrue();
+      expect(disparador.classList.contains('w-11')).toBeTrue();
+      expect(
+        disparador.querySelector('app-icono[data-icono="menu"]'),
+      ).not.toBeNull();
+      expect(dialogo.open).toBeFalse();
+      expect(
+        compilado.querySelectorAll('#menu-movil [aria-expanded]').length,
+      ).toBe(0);
+    });
+
+    it('abre con showModal, aria-expanded, foco en el cierre y scroll bloqueado', () => {
+      const espia = spyOn(
+        HTMLDialogElement.prototype,
+        'showModal',
+      ).and.callThrough();
+      const { fixture, compilado, dialogo, disparador } = montarPanel();
+
+      expect(main(compilado).classList.contains('overflow-y-auto')).toBeTrue();
+      expect(main(compilado).classList.contains('overflow-y-hidden')).toBeFalse();
+
+      abrirPanel(fixture, disparador);
+
+      expect(espia).toHaveBeenCalled();
+      expect(dialogo.open).toBeTrue();
+      expect(disparador.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(
+        dialogo.querySelector('[data-cerrar-menu]'),
+      );
+      expect(main(compilado).classList.contains('overflow-y-hidden')).toBeTrue();
+      expect(main(compilado).classList.contains('overflow-y-auto')).toBeFalse();
+
+      expect(dialogo.getAttribute('aria-modal')).toBe('true');
+      expect(dialogo.getAttribute('aria-labelledby')).toBe('titulo-menu-movil');
+      expect(
+        dialogo.querySelector('#titulo-menu-movil')?.textContent?.trim(),
+      ).toBe('Menú de navegación');
+      expect(dialogo.classList.contains('fixed')).toBeTrue();
+      expect(dialogo.classList.contains('inset-y-0')).toBeTrue();
+      expect(dialogo.classList.contains('left-0')).toBeTrue();
+      expect(dialogo.classList.contains('max-h-none')).toBeTrue();
+      expect(dialogo.classList.contains('w-[min(18rem,85vw)]')).toBeTrue();
+      expect(dialogo.classList.contains('max-w-none')).toBeTrue();
+      expect(dialogo.classList.contains('border-0')).toBeTrue();
+      expect(dialogo.classList.contains('bg-slate-900')).toBeTrue();
+      expect(
+        dialogo.classList.contains('backdrop:bg-slate-900/60'),
+      ).toBeTrue();
+      expect(
+        dialogo.classList.contains('motion-reduce:transition-none'),
+      ).toBeTrue();
+      expect(dialogo.classList.contains('h-screen')).toBeTrue();
+      expect(
+        dialogo.classList.contains('supports-[height:100dvh]:h-dvh'),
+      ).toBeTrue();
+    });
+
+    it('cierra por el botón de cierre y devuelve el foco al disparador', () => {
+      const { fixture, compilado, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+      const cerrar = dialogo.querySelector<HTMLButtonElement>(
+        '[data-cerrar-menu]',
+      );
+      expect(cerrar).not.toBeNull();
+
+      cerrar!.click();
+      fixture.detectChanges();
+
+      expect(dialogo.open).toBeFalse();
+      expect(disparador.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(disparador);
+      expect(main(compilado).classList.contains('overflow-y-auto')).toBeTrue();
+      expect(main(compilado).classList.contains('overflow-y-hidden')).toBeFalse();
+    });
+
+    it('cierra al pulsar el fondo del diálogo y devuelve el foco', () => {
+      const { fixture, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+      const evento = new MouseEvent('click', { bubbles: false });
+
+      dialogo.dispatchEvent(evento);
+      fixture.detectChanges();
+
+      expect(dialogo.open).toBeFalse();
+      expect(disparador.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(disparador);
+    });
+
+    it('cierra con Escape a través de cancel y devuelve el foco', () => {
+      const { fixture, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+      const cancelar = new Event('cancel', { cancelable: true });
+
+      dialogo.dispatchEvent(cancelar);
+      fixture.detectChanges();
+
+      expect(cancelar.defaultPrevented).toBeTrue();
+      expect(dialogo.open).toBeFalse();
+      expect(disparador.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(disparador);
+    });
+
+    it('cierra al activar un enlace del menú y conserva la navegación', async () => {
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const { fixture, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+      const enlace = dialogo.querySelector<HTMLAnchorElement>(
+        'a[href="/tickets"]',
+      );
+      expect(enlace).not.toBeNull();
+
+      enlace!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(router.navigateByUrl).toHaveBeenCalled();
+      expect(dialogo.open).toBeFalse();
+      expect(disparador.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(disparador);
+    });
+
+    it('atrapa Tab y Shift+Tab dentro del panel', () => {
+      const { fixture, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+      const enfocables = Array.from(
+        dialogo.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      const primero = enfocables[0];
+      const ultimo = enfocables[enfocables.length - 1];
+
+      ultimo.focus();
+      const tab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      });
+      dialogo.dispatchEvent(tab);
+
+      expect(tab.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(primero);
+
+      primero.focus();
+      const shiftTab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      dialogo.dispatchEvent(shiftTab);
+
+      expect(shiftTab.defaultPrevented).toBeTrue();
+      expect(document.activeElement).toBe(ultimo);
+    });
+
+    it('al cerrar no quedan controles del panel visibles al teclado', () => {
+      const { fixture, dialogo, disparador } = montarPanel();
+      abrirPanel(fixture, disparador);
+
+      dialogo.querySelector<HTMLButtonElement>('[data-cerrar-menu]')!.click();
+      fixture.detectChanges();
+
+      expect(dialogo.open).toBeFalse();
+      for (const elemento of Array.from(
+        dialogo.querySelectorAll('a[href], button'),
+      )) {
+        expect((elemento as HTMLElement).getClientRects().length).toBe(0);
+      }
+    });
+  });
+
+  /**
+   * Feature 031, T5/AC-9, AC-10, AC-12: la cabecera móvil queda con disparador,
+   * título visible truncado y campana según rol; los badges viven en el panel y
+   * la marca nunca entra en la cabecera. En tablet/escritorio se conserva la
+   * composición actual y la campana como último hijo de `div.justify-end`.
+   */
+  describe('cabecera móvil (031, T5)', () => {
+    const ROLES_CON_CAMPANA = ['Administrador', 'Bodeguero', 'Solicitante'] as const;
+
+    it('en móvil agrupa disparador y título visible truncado', () => {
+      const compilado = montarEnTramo('movil');
+      const header = compilado.querySelector('header')!;
+      const disparador = header.querySelector<HTMLButtonElement>(
+        '#disparadorMenu',
+      );
+      const h1 = header.querySelector('h1')!;
+      const grupoIzquierdo = h1.parentElement!;
+
+      expect(disparador).not.toBeNull();
+      expect(disparador!.getAttribute('aria-label')).toBe('Menú de navegación');
+      expect(disparador!.getAttribute('aria-controls')).toBe('menu-movil');
+      expect(disparador!.getAttribute('aria-expanded')).toBe('false');
+      expect(disparador!.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(disparador!.classList.contains('h-11')).toBeTrue();
+      expect(disparador!.classList.contains('w-11')).toBeTrue();
+
+      expect(grupoIzquierdo.contains(disparador!)).toBeTrue();
+      expect(grupoIzquierdo.classList.contains('flex')).toBeTrue();
+      expect(grupoIzquierdo.classList.contains('min-w-0')).toBeTrue();
+      expect(grupoIzquierdo.classList.contains('flex-1')).toBeTrue();
+      expect(grupoIzquierdo.classList.contains('items-center')).toBeTrue();
+
+      expect(h1.textContent?.trim()).toBe('Sistema de Gestión de Insumos');
+      expect(h1.classList.contains('min-w-0')).toBeTrue();
+      expect(h1.classList.contains('flex-1')).toBeTrue();
+      expect(h1.classList.contains('truncate')).toBeTrue();
+      expect(h1.classList.contains('text-base')).toBeTrue();
+      expect(h1.classList.contains('md:text-xl')).toBeTrue();
+      expect(h1.classList.contains('sr-only')).toBeFalse();
+    });
+
+    it('en móvil muestra la campana a A/B/S y no al Superadmin', () => {
+      for (const rol of ROLES_CON_CAMPANA) {
+        autenticacionFalsa.identidad.set({ ...IDENTIDAD_RESUELTA, rol });
+        const compilado = montarEnTramo('movil');
+
+        expect(compilado.querySelector('header app-campana-notificaciones'))
+          .withContext(rol)
+          .not.toBeNull();
+      }
+
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      const compilado = montarEnTramo('movil');
+
+      expect(
+        compilado.querySelector('header app-campana-notificaciones'),
+      ).toBeNull();
+    });
+
+    it('en móvil deja los badges en el panel y la marca fuera de la cabecera', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Solicitante',
+        sede: SEDE,
+        departamento: DEPARTAMENTO,
+      });
+      const compilado = montarEnTramo('movil');
+      const header = compilado.querySelector('header')!;
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        '#menu-movil',
+      )!;
+
+      expect(
+        header.querySelector('[data-testid="contexto-institucional"]'),
+      ).toBeNull();
+      expect(header.querySelector('[data-testid="contexto-sede"]')).toBeNull();
+      expect(
+        header.querySelector('[data-testid="contexto-departamento"]'),
+      ).toBeNull();
+
+      expect(
+        dialogo.querySelector('[data-testid="contexto-institucional"]'),
+      ).not.toBeNull();
+      expect(dialogo.querySelector('[data-testid="contexto-sede"]')).not.toBeNull();
+      expect(
+        dialogo.querySelector('[data-testid="contexto-departamento"]'),
+      ).not.toBeNull();
+      expect(
+        compilado.querySelectorAll('[data-testid="contexto-institucional"]')
+          .length,
+      ).toBe(1);
+
+      expect(header.querySelector('app-marca')).toBeNull();
+    });
+
+    it('en móvil ajusta padding y anula los márgenes negativos', () => {
+      const compilado = montarEnTramo('movil');
+      const header = compilado.querySelector('header')!;
+      const derecha = header.querySelector<HTMLElement>('div.justify-end')!;
+      const campana = derecha.querySelector('app-campana-notificaciones')!;
+
+      expect(header.classList.contains('px-4')).toBeTrue();
+      expect(header.classList.contains('md:px-6')).toBeTrue();
+      expect(derecha.classList.contains('justify-end')).toBeTrue();
+      expect(derecha.classList.contains('mr-0')).toBeTrue();
+      expect(derecha.classList.contains('md:mr-12')).toBeTrue();
+      expect(derecha.classList.contains('pr-1')).toBeTrue();
+      expect(campana.classList.contains('md:-mr-8')).toBeTrue();
+      expect(campana.classList.contains('-mr-8')).toBeFalse();
+    });
+
+    it('en móvil la campana sigue siendo el último hijo de la zona derecha', () => {
+      const compilado = montarEnTramo('movil');
+      const derecha = compilado.querySelector<HTMLElement>(
+        'header div.justify-end',
+      )!;
+
+      expect(derecha.lastElementChild?.tagName).toBe(
+        'APP-CAMPANA-NOTIFICACIONES',
+      );
+    });
+
+    it('en tablet y escritorio no pinta el disparador y conserva badges y h1', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        autenticacionFalsa.identidad.set({
+          ...IDENTIDAD_RESUELTA,
+          rol: 'Administrador',
+        });
+        const compilado = montarEnTramo(tramo);
+        const header = compilado.querySelector('header')!;
+        const h1 = header.querySelector('h1')!;
+
+        expect(header.querySelector('#disparadorMenu'))
+          .withContext(tramo)
+          .toBeNull();
+        expect(header.querySelector('[data-testid="contexto-institucional"]'))
+          .withContext(tramo)
+          .not.toBeNull();
+        expect(h1.textContent?.trim())
+          .withContext(tramo)
+          .toBe('Sistema de Gestión de Insumos');
+        expect(h1.classList.contains('truncate')).withContext(tramo).toBeTrue();
+        expect(h1.classList.contains('md:text-xl'))
+          .withContext(tramo)
+          .toBeTrue();
+        expect(h1.classList.contains('sr-only')).withContext(tramo).toBeFalse();
+      }
+    });
+
+    it('en tablet y escritorio la campana de A/B/S es el último hijo y el Superadmin no la recibe', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        autenticacionFalsa.identidad.set({
+          ...IDENTIDAD_RESUELTA,
+          rol: 'Administrador',
+        });
+        const compilado = montarEnTramo(tramo);
+        const derecha = compilado.querySelector<HTMLElement>(
+          'header div.justify-end',
+        )!;
+
+        expect(derecha.lastElementChild?.tagName)
+          .withContext(tramo)
+          .toBe('APP-CAMPANA-NOTIFICACIONES');
+
+        autenticacionFalsa.identidad.set({
+          ...IDENTIDAD_RESUELTA,
+          rol: 'Superadmin',
+          institucion: null,
+        });
+        const superadmin = montarEnTramo(tramo);
+        const derechaSuperadmin = superadmin.querySelector<HTMLElement>(
+          'header div.justify-end',
+        )!;
+
+        expect(derechaSuperadmin.querySelector('app-campana-notificaciones'))
+          .withContext(tramo)
+          .toBeNull();
+      }
+    });
+  });
+
+  /**
+   * Feature 031, T13/AC-20: acreditación del Superadmin en móvil. No recibe la
+   * campana (016) y su contexto «Todas las instituciones» se consulta en el
+   * panel, no en la cabecera. Solo cubre la lógica existente.
+   */
+  describe('Superadmin en móvil (031, T13)', () => {
+    it('no recibe campana y consulta «Todas las instituciones» en el panel', () => {
+      autenticacionFalsa.identidad.set({
+        ...IDENTIDAD_RESUELTA,
+        rol: 'Superadmin',
+        institucion: null,
+      });
+      const compilado = montarEnTramo('movil');
+      const header = compilado.querySelector('header')!;
+      const dialogo = compilado.querySelector<HTMLDialogElement>('#menu-movil')!;
+
+      expect(header.querySelector('app-campana-notificaciones')).toBeNull();
+      expect(
+        header.querySelector('[data-testid="contexto-institucional"]'),
+      ).toBeNull();
+
+      const badge = dialogo.querySelector(
+        '[data-testid="contexto-institucional"]',
+      );
+      expect(badge).not.toBeNull();
+      expect(badge!.textContent).toContain('Todas las instituciones');
+      expect(
+        compilado.querySelectorAll(
+          '[data-testid="contexto-institucional"]',
+        ).length,
+      ).toBe(1);
+    });
+  });
+
+  /**
+   * Feature 031, T6/AC-1, AC-2, AC-3, AC-10, AC-13: tablet arranca compacta y
+   * vuelve a compacta tras expandir; escritorio arranca expandido y alterna sin
+   * fondo ni superposición. El ancho del `aside` se resuelve desde
+   * `sidebarAbierto()` y el `main` se reacomoda con un delta de 176 px.
+   */
+  describe('tablet compacta y escritorio expandido (031, T6)', () => {
+    function montarAside(tramo: TramoPrueba): {
+      fixture: ComponentFixture<AppComponent>;
+      compilado: HTMLElement;
+      aside: HTMLElement;
+      main: HTMLElement;
+      dialogo: HTMLDialogElement;
+      toggle: HTMLButtonElement;
+    } {
+      const fixture = montarFixtureEnTramo(tramo);
+      const compilado = fixture.nativeElement as HTMLElement;
+      const aside = compilado.querySelector<HTMLElement>('aside');
+      const main = compilado.querySelector<HTMLElement>('main');
+      const dialogo = compilado.querySelector<HTMLDialogElement>('#menu-movil');
+      const toggle = compilado.querySelector<HTMLButtonElement>(
+        'button[aria-label="Mostrar u ocultar el menu lateral"]',
+      );
+      if (!aside || !main || !dialogo || !toggle) {
+        throw new Error('La shell no tiene aside, main, diálogo o toggle');
+      }
+      return { fixture, compilado, aside, main, dialogo, toggle };
+    }
+
+    it('en tablet (768/1023) arranca compacta, expande y vuelve a compacta', () => {
+      for (const ancho of [768, 1023]) {
+        const { fixture, compilado, aside, main, dialogo, toggle } =
+          montarAside('tablet');
+        const contexto = `${ancho} px`;
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeFalse();
+        expect(aside.classList.contains('w-20')).withContext(contexto).toBeTrue();
+        expect(aside.classList.contains('w-64'))
+          .withContext(contexto)
+          .toBeFalse();
+        expect(dialogo.open).withContext(contexto).toBeFalse();
+        expect(
+          compilado.querySelector(
+            'app-marca[data-variante="logotipo-negativo"]',
+          ),
+        )
+          .withContext(contexto)
+          .toBeNull();
+        expect(
+          compilado.querySelector('[data-testid="identidad-sidebar"]'),
+        )
+          .withContext(contexto)
+          .toBeNull();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('false');
+        expect(main.scrollWidth)
+          .withContext(contexto)
+          .toBeLessThanOrEqual(main.clientWidth);
+
+        toggle.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeTrue();
+        expect(aside.classList.contains('w-64')).withContext(contexto).toBeTrue();
+        expect(aside.classList.contains('w-20'))
+          .withContext(contexto)
+          .toBeFalse();
+        expect(
+          compilado.querySelector(
+            'app-marca[data-variante="logotipo-negativo"]',
+          ),
+        )
+          .withContext(contexto)
+          .not.toBeNull();
+        expect(
+          compilado.querySelector('[data-testid="identidad-sidebar"]'),
+        )
+          .withContext(contexto)
+          .not.toBeNull();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('true');
+        expect(dialogo.open).withContext(contexto).toBeFalse();
+
+        toggle.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeFalse();
+        expect(aside.classList.contains('w-20')).withContext(contexto).toBeTrue();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('false');
+        expect(
+          compilado.querySelector(
+            'app-marca[data-variante="logotipo-negativo"]',
+          ),
+        )
+          .withContext(contexto)
+          .toBeNull();
+
+        fixture.destroy();
+      }
+    });
+
+    it('en escritorio (1024/1366) arranca expandida, colapsa y vuelve a expandir', () => {
+      for (const ancho of [1024, 1366]) {
+        const { fixture, compilado, aside, dialogo, toggle } =
+          montarAside('escritorio');
+        const contexto = `${ancho} px`;
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeTrue();
+        expect(aside.classList.contains('w-64')).withContext(contexto).toBeTrue();
+        expect(aside.classList.contains('w-20'))
+          .withContext(contexto)
+          .toBeFalse();
+        expect(dialogo.open).withContext(contexto).toBeFalse();
+        expect(
+          compilado.querySelector(
+            'app-marca[data-variante="logotipo-negativo"]',
+          ),
+        )
+          .withContext(contexto)
+          .not.toBeNull();
+        expect(
+          compilado.querySelector('[data-testid="identidad-sidebar"]'),
+        )
+          .withContext(contexto)
+          .not.toBeNull();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('true');
+
+        toggle.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeFalse();
+        expect(aside.classList.contains('w-20')).withContext(contexto).toBeTrue();
+        expect(aside.classList.contains('w-64'))
+          .withContext(contexto)
+          .toBeFalse();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('false');
+        expect(
+          compilado.querySelector(
+            'app-marca[data-variante="logotipo-negativo"]',
+          ),
+        )
+          .withContext(contexto)
+          .toBeNull();
+
+        toggle.click();
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.sidebarAbierto())
+          .withContext(contexto)
+          .toBeTrue();
+        expect(aside.classList.contains('w-64')).withContext(contexto).toBeTrue();
+        expect(toggle.getAttribute('aria-expanded'))
+          .withContext(contexto)
+          .toBe('true');
+        expect(dialogo.open).withContext(contexto).toBeFalse();
+
+        fixture.destroy();
+      }
+    });
+
+    it('al colapsar en escritorio el main gana 176 px y vuelve a su ancho', () => {
+      const { fixture, aside, main } = montarAside('escritorio');
+      const app = fixture.componentInstance;
+
+      // La transición de ancho del aside es visual; para medir layout se
+      // neutraliza y el ancho final se lee de forma síncrona.
+      aside.style.transition = 'none';
+
+      const anchoExpandido = main.clientWidth;
+      expect(aside.classList.contains('w-64')).toBeTrue();
+      expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+
+      app.alternarSidebar();
+      fixture.detectChanges();
+      const anchoCompacto = main.clientWidth;
+
+      expect(aside.classList.contains('w-20')).toBeTrue();
+      expect(Math.abs(anchoCompacto - anchoExpandido - 176)).toBeLessThanOrEqual(
+        1,
+      );
+      expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+
+      app.alternarSidebar();
+      fixture.detectChanges();
+
+      expect(aside.classList.contains('w-64')).toBeTrue();
+      expect(main.clientWidth).toBe(anchoExpandido);
+      expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
+    });
+
+    it('una instancia nueva en escritorio arranca expandida sin persistir el toggle', () => {
+      const primera = montarFixtureEnTramo('escritorio');
+      primera.componentInstance.alternarSidebar();
+      primera.detectChanges();
+
+      expect(primera.componentInstance.sidebarAbierto()).toBeFalse();
+      primera.destroy();
+
+      const segunda = montarFixtureEnTramo('escritorio');
+      const aside = (segunda.nativeElement as HTMLElement).querySelector(
+        'aside',
+      )!;
+
+      expect(segunda.componentInstance.sidebarAbierto()).toBeTrue();
+      expect(aside.classList.contains('w-64')).toBeTrue();
+      expect(aside.classList.contains('w-20')).toBeFalse();
+    });
+  });
+
+  /**
+   * Feature 031, T7/AC-19, AC-22: altura con `dvh`, padding móvil, scroll
+   * condicional, objetivos táctiles de 44×44 y movimiento reducido. El contraste
+   * y la medición de `visualViewport` a 375×667 son evidencia manual y quedan
+   * fuera de Karma.
+   */
+  describe('altura, padding, táctil y movimiento reducido (031, T7)', () => {
+    it('aplica dvh al shell y al diálogo y conserva el recorte del shell', () => {
+      const fixture = montarFixtureEnTramo('escritorio');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const shell = compilado.querySelector<HTMLElement>('.flex.h-screen')!;
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      )!;
+
+      expect(shell.classList.contains('h-screen')).toBeTrue();
+      expect(
+        shell.classList.contains('supports-[height:100dvh]:h-dvh'),
+      ).toBeTrue();
+      expect(shell.classList.contains('overflow-hidden')).toBeTrue();
+      expect(shell.classList.contains('[contain:paint]')).toBeTrue();
+
+      expect(dialogo.classList.contains('h-screen')).toBeTrue();
+      expect(
+        dialogo.classList.contains('supports-[height:100dvh]:h-dvh'),
+      ).toBeTrue();
+      expect(
+        dialogo.classList.contains('motion-reduce:transition-none'),
+      ).toBeTrue();
+    });
+
+    it('respeta prefers-reduced-motion en el aside y en el panel', () => {
+      for (const tramo of ['tablet', 'escritorio'] as TramoPrueba[]) {
+        const fixture = montarFixtureEnTramo(tramo);
+        const compilado = fixture.nativeElement as HTMLElement;
+        const aside = compilado.querySelector('aside')!;
+        const dialogo = compilado.querySelector('dialog#menu-movil')!;
+
+        expect(aside.classList.contains('motion-reduce:transition-none'))
+          .withContext(tramo)
+          .toBeTrue();
+        expect(dialogo.classList.contains('motion-reduce:transition-none'))
+          .withContext(tramo)
+          .toBeTrue();
+      }
+    });
+
+    it('aplica padding responsive y mantiene el scroll condicional del main', () => {
+      const escritorio = montarFixtureEnTramo('escritorio');
+      const mainEscritorio = (escritorio.nativeElement as HTMLElement).querySelector(
+        'main',
+      )!;
+
+      expect(mainEscritorio.classList.contains('p-4')).toBeTrue();
+      expect(mainEscritorio.classList.contains('md:p-6')).toBeTrue();
+      expect(mainEscritorio.classList.contains('p-6')).toBeFalse();
+      expect(mainEscritorio.classList.contains('overflow-x-hidden')).toBeTrue();
+      expect(mainEscritorio.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(mainEscritorio.classList.contains('overflow-y-hidden')).toBeFalse();
+
+      const movil = montarFixtureEnTramo('movil');
+      const compiladoMovil = movil.nativeElement as HTMLElement;
+      const mainMovil = compiladoMovil.querySelector('main')!;
+      const disparador = compiladoMovil.querySelector<HTMLButtonElement>(
+        '#disparadorMenu',
+      )!;
+
+      expect(mainMovil.classList.contains('p-4')).toBeTrue();
+      expect(mainMovil.classList.contains('md:p-6')).toBeTrue();
+      expect(mainMovil.classList.contains('overflow-y-auto')).toBeTrue();
+
+      disparador.click();
+      movil.detectChanges();
+
+      expect(mainMovil.classList.contains('overflow-y-hidden')).toBeTrue();
+      expect(mainMovil.classList.contains('overflow-y-auto')).toBeFalse();
+    });
+
+    it('da caja de 44×44 al disparador y al cierre, y 44 de alto a la navegación', () => {
+      const fixture = montarFixtureEnTramo('movil');
+      const compilado = fixture.nativeElement as HTMLElement;
+      const disparador = compilado.querySelector<HTMLButtonElement>(
+        '#disparadorMenu',
+      )!;
+
+      expect(disparador.classList.contains('h-11')).toBeTrue();
+      expect(disparador.classList.contains('w-11')).toBeTrue();
+      expect(disparador.classList.contains('focus-visible:ring-2')).toBeTrue();
+
+      disparador.click();
+      fixture.detectChanges();
+
+      const dialogo = compilado.querySelector<HTMLDialogElement>(
+        'dialog#menu-movil',
+      )!;
+      const cerrar = dialogo.querySelector<HTMLButtonElement>(
+        '[data-cerrar-menu]',
+      )!;
+
+      expect(cerrar.classList.contains('h-11')).toBeTrue();
+      expect(cerrar.classList.contains('w-11')).toBeTrue();
+      expect(cerrar.classList.contains('focus-visible:ring-2')).toBeTrue();
+
+      const cajaDisparador = disparador.getBoundingClientRect();
+      const cajaCerrar = cerrar.getBoundingClientRect();
+      expect(cajaDisparador.width).toBeGreaterThanOrEqual(44);
+      expect(cajaDisparador.height).toBeGreaterThanOrEqual(44);
+      expect(cajaCerrar.width).toBeGreaterThanOrEqual(44);
+      expect(cajaCerrar.height).toBeGreaterThanOrEqual(44);
+
+      const enlaces = Array.from(
+        dialogo.querySelectorAll<HTMLAnchorElement>('nav a[href]'),
+      );
+      expect(enlaces.length).toBeGreaterThan(0);
+      for (const enlace of enlaces) {
+        const contexto = enlace.getAttribute('href') ?? '';
+        expect(enlace.classList.contains('py-3'))
+          .withContext(contexto)
+          .toBeTrue();
+        expect(enlace.getBoundingClientRect().height)
+          .withContext(contexto)
+          .toBeGreaterThanOrEqual(44);
+      }
+    });
+  });
+
+  /**
+   * Feature 031, corrección post-smoke (07/Dic/2026): con la barra compacta los
+   * enlaces del menú solo muestran el icono `aria-hidden`; deben conservar un
+   * nombre accesible. En escritorio expandido el nombre vuelve a venir del
+   * texto visible y no se duplica `aria-label`. Pedidos conserva su
+   * `aria-label` dinámico de la 016.
+   */
+  describe('nombres accesibles del menú por tramo (031, corrección post-smoke)', () => {
+    it('tablet compacta: todos los enlaces del nav tienen aria-label', () => {
+      for (const rol of [
+        'Administrador',
+        'Bodeguero',
+        'Solicitante',
+        'Superadmin',
+      ]) {
+        autenticacionFalsa.identidad.set({
+          ...IDENTIDAD_RESUELTA,
+          rol,
+          institucion: rol === 'Superadmin' ? null : INSTITUCION,
+        });
+        const compilado = montarEnTramo('tablet');
+        const enlaces = Array.from(
+          compilado.querySelectorAll<HTMLAnchorElement>('nav a[href]'),
+        );
+
+        expect(enlaces.length).withContext(rol).toBeGreaterThan(0);
+        for (const enlace of enlaces) {
+          const nombre = (enlace.getAttribute('aria-label') ?? '').trim();
+          expect(nombre)
+            .withContext(`${rol} · ${enlace.getAttribute('href')}`)
+            .not.toBe('');
+        }
+      }
+    });
+
+    it('escritorio expandido: el nombre viene del texto y no se duplica', () => {
+      const compilado = montarEnTramo('escritorio');
+      const enlaces = Array.from(
+        compilado.querySelectorAll<HTMLAnchorElement>('nav a[href]'),
+      );
+
+      for (const enlace of enlaces) {
+        const href = enlace.getAttribute('href') ?? '';
+        const texto = (enlace.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+        if (href === '/tickets') {
+          // La 016 conserva su nombre accesible con el contador de acciones.
+          expect(enlace.getAttribute('aria-label')).toContain('Pedidos');
+          expect(texto).toContain('Pedidos');
+          continue;
+        }
+
+        expect(enlace.getAttribute('aria-label'))
+          .withContext(href)
+          .toBeNull();
+        expect(texto).withContext(href).not.toBe('');
+      }
     });
   });
 });

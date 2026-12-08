@@ -205,4 +205,54 @@ describe('NecesidadesComponent', () => {
     ).find((a) => (a.textContent ?? '').includes('Crear OC'));
     expect(enlaceCrear).toBeUndefined();
   });
+
+  /**
+   * Feature 031, T12/AC-14/AC-15: auditoría de F-12. La medición real como
+   * Administrador en 4200/8080 se registra en T15; aquí se monta la raíz con
+   * filas y demanda en 320 px y 288 px.
+   */
+  it('F-12: la raíz de Necesidades no desborda a 320/288 px', () => {
+    montar();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+      expect(host.scrollWidth)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(host.clientWidth);
+    }
+  });
+
+  /**
+   * Feature 031, corrección post-smoke (07/Dic/2026): el enlace «Crear OC» de la
+   * tabla no debe partir la etiqueta en dos líneas a 320/288 px.
+   */
+  it('el enlace «Crear OC» queda en una línea a 320/288 px', () => {
+    montar();
+
+    const enlace = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+        'a',
+      ),
+    ).find((candidato) => (candidato.textContent ?? '').trim() === 'Crear OC');
+
+    expect(enlace).not.toBeNull();
+    expect(enlace!.classList.contains('whitespace-nowrap')).toBeTrue();
+
+    for (const ancho of [320, 288]) {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      void host.offsetWidth;
+
+      const caja = enlace!.getBoundingClientRect();
+      expect(caja.height)
+        .withContext(`${ancho} px`)
+        .toBeLessThanOrEqual(40);
+    }
+  });
 });

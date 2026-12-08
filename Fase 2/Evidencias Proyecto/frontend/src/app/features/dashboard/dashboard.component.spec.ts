@@ -1038,4 +1038,53 @@ describe('DashboardComponent', () => {
       resolverCarga(crearDashboardSolicitante());
     });
   });
+
+  /**
+   * Feature 031, T8/AC-14/AC-15: auditoría de F-02. La medición real a
+   * 320/375 px con sesión se registra en T15; aquí se monta la raíz en un
+   * contenedor de 320 px y se verifica que no desborde, además de la grilla de
+   * KPI y el scroll interno de la tabla de alertas.
+   */
+  describe('responsive a 320 px (Feature 031, T8)', () => {
+    function raiz(ancho = 320): HTMLElement {
+      const host = fixture.nativeElement as HTMLElement;
+      host.style.display = 'block';
+      host.style.width = `${ancho}px`;
+      const elemento = host.firstElementChild as HTMLElement | null;
+      if (elemento === null) {
+        throw new Error('El dashboard no tiene raíz');
+      }
+      // Fuerza el cálculo de layout antes de leer las medidas.
+      void elemento.offsetWidth;
+      return elemento;
+    }
+
+    it('AC-14: la raíz de F-02 no desborda a 320 px (y en los 288 px útiles del main)', () => {
+      montar();
+
+      for (const ancho of [320, 288]) {
+        const contenedor = raiz(ancho);
+
+        expect(contenedor.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(contenedor.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(contenedor.clientWidth);
+      }
+    });
+
+    it('AC-15: los KPI apilan a una columna y la tabla de alertas scrollea dentro', () => {
+      montar();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const grillaKpi = host.querySelector<HTMLElement>('.grid.grid-cols-1');
+      const tabla = host.querySelector<HTMLTableElement>('table');
+
+      expect(grillaKpi).not.toBeNull();
+      expect(grillaKpi!.classList.contains('md:grid-cols-4')).toBeTrue();
+      expect(tabla).not.toBeNull();
+      expect(
+        tabla!.parentElement?.classList.contains('overflow-x-auto'),
+      ).toBeTrue();
+    });
+  });
 });

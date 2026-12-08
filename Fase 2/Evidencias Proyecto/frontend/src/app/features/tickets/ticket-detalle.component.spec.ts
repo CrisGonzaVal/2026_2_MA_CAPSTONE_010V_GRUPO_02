@@ -1917,4 +1917,77 @@ describe('TicketDetalleComponent', () => {
       expect(esqueletoDetalle()).toBeUndefined();
     }));
   });
+
+  /**
+   * Feature 031, T10/AC-14/AC-15/AC-16: auditoría de F-07. La medición real con
+   * A/B/S en 4200/8080 se registra en T15; aquí se monta el detalle con
+   * cobertura y OC, y su modal de edición, en 320 px y en los 288 px útiles del
+   * `main`.
+   */
+  describe('responsive a 320 px (Feature 031, T10)', () => {
+    function crearDetalleConCobertura(): TicketDetalle {
+      const detalle = crearDetalle(2);
+      detalle.asignaciones = [
+        {
+          orden_compra_ticket_id: 1,
+          orden_compra_id: 21,
+          numero_oc: 'OC-2026-000021',
+          estado_orden: 'Recibida',
+          producto_id: 1,
+          producto_nombre: 'Papel oficio',
+          cantidad_asignada: 2,
+          cantidad_faltante: 0,
+          fecha_asignacion: '2026-11-03T10:05:00',
+        },
+      ];
+      detalle.cadena_productos = [
+        {
+          producto_id: 1,
+          producto_nombre: 'Papel oficio',
+          solicitado: 3,
+          comprado: 2,
+          recibido: 2,
+          entregado: 1,
+          faltante: 0,
+        },
+      ];
+      return detalle;
+    }
+
+    it('F-07: la raíz del detalle no desborda a 320/288 px', () => {
+      responderCarga(crearDetalleConCobertura());
+
+      for (const ancho of [320, 288]) {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${ancho}px`;
+        void host.offsetWidth;
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+      }
+    });
+
+    it('F-07: el modal de edición cabe a 320 px con scroll interno', () => {
+      responderCarga(crearDetalle(1));
+      boton('Editar')!.click();
+      fixture.detectChanges();
+
+      const dialogo = dialogoEdicion();
+      dialogo.style.width = '320px';
+      fixture.detectChanges();
+      void dialogo.offsetWidth;
+
+      expect(dialogo.scrollWidth).toBeLessThanOrEqual(dialogo.clientWidth);
+      expect(
+        dialogo.classList.contains('max-h-[calc(100dvh-2rem)]'),
+      ).toBeTrue();
+      expect(dialogo.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(dialogo.clientHeight).toBeLessThanOrEqual(
+        window.innerHeight - 32,
+      );
+    });
+  });
 });

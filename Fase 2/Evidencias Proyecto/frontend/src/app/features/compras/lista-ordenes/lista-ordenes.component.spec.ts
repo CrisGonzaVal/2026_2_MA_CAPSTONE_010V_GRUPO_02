@@ -479,4 +479,107 @@ describe('ListaOrdenesComponent', () => {
       expect(texto()).toContain('Orden de compra creada en borrador.');
     });
   });
+
+  /**
+   * Feature 031, T12/AC-14/AC-15/AC-16: auditoría de F-11. La medición real
+   * como Administrador en 4200/8080 se registra en T15; aquí se monta la raíz y
+   * los overlays de factura y cancelación en 320 px y 288 px.
+   */
+  describe('responsive a 320 px (Feature 031, T12)', () => {
+    it('F-11: la raíz de Órdenes no desborda a 320/288 px', () => {
+      montar();
+
+      for (const ancho of [320, 288]) {
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.display = 'block';
+        host.style.width = `${ancho}px`;
+        void host.offsetWidth;
+
+        expect(host.clientWidth).withContext(`${ancho} px`).toBe(ancho);
+        expect(host.scrollWidth)
+          .withContext(`${ancho} px`)
+          .toBeLessThanOrEqual(host.clientWidth);
+      }
+    });
+
+    it('AC-16: el overlay de factura cabe a 320 px con scroll interno', () => {
+      montar([orden({ estado: 'Emitida', numero_oc: 'OC-2026-000021' })]);
+      botonPorAria('Registrar factura')?.click();
+      fixture.detectChanges();
+
+      const dialogo = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[role="dialog"]',
+      );
+      expect(dialogo).not.toBeNull();
+      dialogo!.style.width = '288px';
+      fixture.detectChanges();
+      void dialogo!.offsetWidth;
+
+      expect(dialogo!.scrollWidth).toBeLessThanOrEqual(dialogo!.clientWidth);
+      expect(dialogo!.clientHeight).toBeLessThanOrEqual(window.innerHeight - 32);
+      expect(
+        dialogo!.classList.contains('max-h-[calc(100dvh-2rem)]'),
+      ).toBeTrue();
+      expect(dialogo!.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(dialogo!.scrollHeight).toBeGreaterThan(dialogo!.clientHeight);
+    });
+
+    it('AC-16: el overlay de cancelación cabe a 320 px con scroll interno', () => {
+      montar([orden({ estado: 'Emitida', numero_oc: 'OC-2026-000021' })]);
+      botonPorAria('Cancelar orden')?.click();
+      fixture.detectChanges();
+
+      const dialogo = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[role="dialog"]',
+      );
+      expect(dialogo).not.toBeNull();
+      dialogo!.style.width = '288px';
+      fixture.detectChanges();
+      void dialogo!.offsetWidth;
+
+      expect(dialogo!.scrollWidth).toBeLessThanOrEqual(dialogo!.clientWidth);
+      expect(dialogo!.clientHeight).toBeLessThanOrEqual(window.innerHeight - 32);
+      expect(
+        dialogo!.classList.contains('max-h-[calc(100dvh-2rem)]'),
+      ).toBeTrue();
+      expect(dialogo!.classList.contains('overflow-y-auto')).toBeTrue();
+      expect(dialogo!.scrollHeight).toBeGreaterThan(dialogo!.clientHeight);
+    });
+
+    /**
+     * Corrección post-smoke (07/Dic/2026): las etiquetas cortas de la columna de
+     * acciones no deben partirse en dos líneas cuando la tabla se comprime.
+     */
+    it('las acciones de la tabla no parten su etiqueta', () => {
+      montar([orden({ estado: 'Borrador' })]);
+
+      const controles = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'button, a',
+        ),
+      );
+      for (const etiqueta of ['Ver pedidos', 'Editar', 'Emitir', 'Cancelar']) {
+        const control = controles.find(
+          (candidato) => (candidato.textContent ?? '').trim() === etiqueta,
+        );
+        expect(control).withContext(etiqueta).toBeTruthy();
+        expect(control!.classList.contains('whitespace-nowrap'))
+          .withContext(etiqueta)
+          .toBeTrue();
+      }
+    });
+
+    it('la acción «Facturar» no parte su etiqueta', () => {
+      montar([orden({ estado: 'Emitida', numero_oc: 'OC-2026-000021' })]);
+
+      const control = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'button, a',
+        ),
+      ).find((candidato) => (candidato.textContent ?? '').trim() === 'Facturar');
+
+      expect(control).not.toBeNull();
+      expect(control!.classList.contains('whitespace-nowrap')).toBeTrue();
+    });
+  });
 });

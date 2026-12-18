@@ -315,19 +315,21 @@ Para lograr un proyecto verdaderamente modular, escalable y mantenible, la estru
 Aquí tienes la estructura profesional definitiva, adaptada exactamente a FastAPI y Angular 18+ (Standalone).
 
 ### 1. Estructura Raíz del Proyecto
-Esta es la vista global dentro de tu carpeta Fase 2/Evidencias Proyecto/. Aísla la infraestructura, la documentación y las dos aplicaciones.
+Esta es la vista global dentro de tu carpeta Fase 2/Evidencias Proyecto/. Aísla los documentos de entrega, la infraestructura, la documentación técnica y las dos aplicaciones.
 
 ```text
 Evidencias Proyecto/
-├── docker-compose.yml         # Orquestador de servicios (DB, Backend, Frontend)
-├── .env                       # Variables de entorno globales (oculto en git)
-├── docs/
-│   └── spec/                  # Metodología SDD (Constitution, Features, Tasks)
-├── database/                    # Dos scripts; initdb los corre en orden alfabético
-│   ├── 01_esquema.sql           # control + un tenant por institución (DDL)
-│   └── 02_datos_semilla.sql     # Semilla QA + reparto a tenants + mapa + versión
-├── backend/                   # 🐍 Entorno FastAPI
-└── frontend/                  # 🅰️ Entorno Angular 18
+├── Evidencias de documentación/   # Documentos de entrega (informes, fichas, evaluaciones)
+└── Evidencias de sistema/         # Proyecto (código, base de datos y documentación técnica)
+    ├── docker-compose.yml         # Orquestador de servicios (DB, Backend, Frontend)
+    ├── .env                       # Variables de entorno globales (oculto en git)
+    ├── docs/
+    │   └── spec/                  # Metodología SDD (Constitution, Features, Tasks)
+    ├── database/                    # Dos scripts; initdb los corre en orden alfabético
+    │   ├── 01_esquema.sql           # control + un tenant por institución (DDL)
+    │   └── 02_datos_semilla.sql     # Semilla QA + reparto a tenants + mapa + versión
+    ├── backend/                   # 🐍 Entorno FastAPI
+    └── frontend/                  # 🅰️ Entorno Angular 18
 ```
 
 ### 2. Estructura del Backend (FastAPI + SQLAlchemy)

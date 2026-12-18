@@ -18,7 +18,7 @@ El ciclo completo puede dirigirse con el agente `@coordinator` (delega en `@plan
 | Roadmap | `docs/spec/roadmap.md` |
 | Features | `docs/spec/features/NNN-nombre-feature/` |
 
-> Las rutas son relativas a la raiz de `Fase 2/Evidencias Proyecto/`, que es donde vive `AGENTS.md`.
+> Las rutas son relativas a la raiz de `Fase 2/Evidencias Proyecto/Evidencias de sistema/`, que es donde vive `AGENTS.md`.
 
 **No existe** `docs/spec/constitution/tech-stack.md`. Si alguien te lo pide, las fuentes son `constitucion.md` + `stack.md`.
 

@@ -195,7 +195,7 @@ readiness es `NullPool`; evidencia manual tras ≥ 6 minutos de inactividad.
 ### 2.5 `frontend/vercel.json` — mismo origen, barra final y sin cacheo
 
 Archivo nuevo en `frontend/`, con el **Root Directory** en el panel
-`Fase 2/Evidencias Proyecto/frontend` (ruta **relativa a la raíz del repositorio**, que es
+`Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend` (ruta **relativa a la raíz del repositorio**, que es
 `Proyecto Capstone`; no al workspace local) y el resto **en el archivo**, que se lee desde esa raíz. El
 `destination` usa la URL real de Render al momento de la tarea T10 (el placeholder `<backend>` de la spec
 se sustituye por el host definitivo; es un dato público).
@@ -276,7 +276,7 @@ valores):
 Estructura (una sola prueba por caso lógico, todas en un pase):
 
 ```text
-raiz(por defecto) = Path(__file__).resolve().parents[4]   # Fase 2/Evidencias Proyecto
+raiz(por defecto) = Path(__file__).resolve().parents[4]   # Fase 2/Evidencias Proyecto/Evidencias de sistema
 verificar(raiz) -> list[Hallazgo]                          # función pura, testeable con un repo temporal
 ```
 
@@ -319,9 +319,9 @@ genera en runtime. Así el `git grep` de AC-3 y el propio escaneo quedan en verd
 
 1. Prerrequisito de la base (conteos de verificación, sin cadena ni contraseña).
 2. Paso 1 — Render Key Value (URL interna).
-3. Paso 2 — Render web service con **Root Directory `Fase 2/Evidencias Proyecto/backend`** (relativo a la
+3. Paso 2 — Render web service con **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend`** (relativo a la
    raíz del repositorio), variables **por nombre**, sonda `/health` y plan Free.
-4. Paso 3 — Vercel con **Root Directory `Fase 2/Evidencias Proyecto/frontend`** (relativo a la raíz del
+4. Paso 3 — Vercel con **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`** (relativo a la raíz del
    repositorio), `frontend/vercel.json`, ruta profunda y API.
 5. Paso 4 — segundo pase con `ALLOWED_ORIGINS` **y** `AZP_PERMITIDOS` juntos.
 6. Paso 5 — verificación final (login de los cuatro roles, mutación por relectura, SSE de dos sesiones,
@@ -356,14 +356,14 @@ El orden es normativo y no se salta ningún paso (spec §6):
 |---|---|---|---|
 | 0 | **Neon (prerrequisito cumplido)** | Base sembrada con TLS | Conteos: `control` 26, 23 por tenant, `016.1`, mapa 17, funciones 28, proveedores 3 |
 | 1 | **Render Key Value** | URL interna `redis://red-xxxx:6379` | Instancia en la misma región; acceso externo **no** habilitado |
-| 2 | **Render web service** | `https://<backend>.onrender.com`; **Root Directory `Fase 2/Evidencias Proyecto/backend`** | `/health` 200; `/ready` 200 con la base despierta; `/openapi.json` 79 paths |
-| 3 | **Vercel** | `https://<app>.vercel.app`; **Root Directory `Fase 2/Evidencias Proyecto/frontend`** | Ruta profunda 200 HTML; `/api/v1/…` con `X-Request-ID`; transporte SSE con token controlado |
+| 2 | **Render web service** | `https://<backend>.onrender.com`; **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend`** | `/health` 200; `/ready` 200 con la base despierta; `/openapi.json` 79 paths |
+| 3 | **Vercel** | `https://<app>.vercel.app`; **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`** | Ruta profunda 200 HTML; `/api/v1/…` con `X-Request-ID`; transporte SSE con token controlado |
 | 4 | **Segundo pase al backend** | `ALLOWED_ORIGINS` **y** `AZP_PERMITIDOS` juntos | CORS con el origen de la SPA; login 200; **prueba SSE completa de dos sesiones justo después** |
 | 5 | **Verificación final** | Evidencia | Cuatro roles, mutación por relectura, SSE, arranque en frío, suspensión de la base |
 
 > **Rutas raíz de los paneles.** Render y Vercel las piden **relativas a la raíz del repositorio**
-> (`Proyecto Capstone`), no al workspace local: `Fase 2/Evidencias Proyecto/backend` y
-> `Fase 2/Evidencias Proyecto/frontend`. El `vercel.json` vive en `frontend/` y se lee desde esa raíz; el
+> (`Proyecto Capstone`), no al workspace local: `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend` y
+> `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`. El `vercel.json` vive en `frontend/` y se lee desde esa raíz; el
 > `outputDirectory` sigue siendo `dist/frontend-app/browser`.
 
 > **Corrección T9.1 entre los pasos 2 y 3.** El arranque en Render destapó que `postgresql://` sin
@@ -469,7 +469,7 @@ sesión. Las capturas se revisan antes de subirlas.
   016 (campana). **No depende de** la 015 y **no reabre** la 029.
 - La base de Neon sigue sembrada y sin cambios de esquema; los planes gratuitos continúan disponibles.
 - **Las rutas raíz de los paneles son relativas a la raíz del repositorio** (`Proyecto Capstone`), no al
-  workspace local: `Fase 2/Evidencias Proyecto/backend` y `Fase 2/Evidencias Proyecto/frontend`.
+  workspace local: `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend` y `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`.
 - El host del backend se conoce al crear el servicio y el de la SPA al crear el proyecto; los
   placeholders de la spec se sustituyen en la evidencia.
 - **Sin preguntas abiertas:** las decisiones D-1…D-18 y las notas del `@reviewer` están cerradas.

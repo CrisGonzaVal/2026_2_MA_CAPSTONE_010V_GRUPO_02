@@ -377,7 +377,7 @@ incorpora una comprobación ejecutable que falla si:
    (V-01).
 
 **Raíz acotada (normativa).** La comprobación corre sobre la **raíz de este proyecto**
-(`Fase 2/Evidencias Proyecto`), definida de forma explícita e inyectable: por omisión, un parámetro
+(`Fase 2/Evidencias Proyecto/Evidencias de sistema`), definida de forma explícita e inyectable: por omisión, un parámetro
 `raiz_repositorio` derivado de la ubicación del propio archivo de test (`parents[4]`) y, para el caso
 negativo, un repositorio temporal que se le pasa por el mismo parámetro. **No** se usa
 `git rev-parse --show-toplevel`: el repositorio git contiene las fases hermanas, que están fuera de
@@ -650,7 +650,7 @@ dominios y URLs se escriben con placeholders: `<backend>.onrender.com`, `<app>.v
       dependencias: solo biblioteca estándar y `git` por `subprocess`.
   - **Verificación — raíz y alcance (H-04):** la prueba recibe la raíz por un parámetro
     `raiz_repositorio` cuyo valor por omisión se deriva de su propia ubicación (`parents[4]` →
-    `Fase 2/Evidencias Proyecto`); no usa `git rev-parse --show-toplevel`; todos los *pathspecs* van
+    `Fase 2/Evidencias Proyecto/Evidencias de sistema`); no usa `git rev-parse --show-toplevel`; todos los *pathspecs* van
     prefijados con esa raíz y la prueba **afirma** que está escaneando esa raíz (y no la del
     repositorio, que incluye las fases hermanas). Se verifica leyendo el test y su salida.
   - **Verificación — cuatro casos, un pase (H-21):** `cd backend && pytest
@@ -755,7 +755,7 @@ dominios y URLs se escriben con placeholders: `<backend>.onrender.com`, `<app>.v
       archivo** (H-27); desactiva el cacheo de la reescritura (H-10); no habilita `trailingSlash` ni
       `cleanUrls` (H-02); y no contiene secretos. El archivo de referencia de §7.3 es **la forma
       completa exigida**: si le falta la desactivación de cacheo o las reglas exactas, no cumple (V-08).
-  - **Verificación:** lectura de `frontend/vercel.json` y validación de JSON (`Get-Content frontend/vercel.json | ConvertFrom-Json`); el archivo contiene `outputDirectory`, los **pares de reglas exactas** de las rutas canónicas declaradas (`/api/v1/eventos`, `/api/v1/tickets`, `/api/v1/dashboard`, `/api/v1/notificaciones`, con y sin barra) antes de la regla general, la regla de `/api/:path*` antes de `/(.*)` y ninguna clave `trailingSlash` ni `cleanUrls`; **ninguna reescritura lleva `headers`** y el cacheo se desactiva con la entrada **de nivel superior** `headers` (`source` `/api/:path*`, `x-vercel-enable-rewrite-caching` `0`), o con `Cache-Control: private, no-store` en la API (C-02); una respuesta de la API a través del rewrite **no** llega con `Cache-Control` público (`curl -sI https://<app>.vercel.app/api/v1/auth/me | Select-String -Pattern 'cache-control|x-vercel-cache'` → sin `public`/`s-maxage`); configuración del proyecto con **solo** el directorio raíz `Fase 2/Evidencias Proyecto/frontend` (relativo a la raíz del repositorio) en el panel.
+  - **Verificación:** lectura de `frontend/vercel.json` y validación de JSON (`Get-Content frontend/vercel.json | ConvertFrom-Json`); el archivo contiene `outputDirectory`, los **pares de reglas exactas** de las rutas canónicas declaradas (`/api/v1/eventos`, `/api/v1/tickets`, `/api/v1/dashboard`, `/api/v1/notificaciones`, con y sin barra) antes de la regla general, la regla de `/api/:path*` antes de `/(.*)` y ninguna clave `trailingSlash` ni `cleanUrls`; **ninguna reescritura lleva `headers`** y el cacheo se desactiva con la entrada **de nivel superior** `headers` (`source` `/api/:path*`, `x-vercel-enable-rewrite-caching` `0`), o con `Cache-Control: private, no-store` en la API (C-02); una respuesta de la API a través del rewrite **no** llega con `Cache-Control` público (`curl -sI https://<app>.vercel.app/api/v1/auth/me | Select-String -Pattern 'cache-control|x-vercel-cache'` → sin `public`/`s-maxage`); configuración del proyecto con **solo** el directorio raíz `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend` (relativo a la raíz del repositorio) en el panel.
 
 - [ ] **AC-14** Una ruta profunda de la SPA responde `200` con `text/html` (no 404), la raíz sirve la
       aplicación y los favicons y assets de marca se sirven con su **tipo de contenido y contenido
@@ -838,8 +838,8 @@ El orden es normativo: cada paso depende del anterior y **no se salta ninguno**.
 |---|---|---|---|
 | 0 | **Base de datos (prerrequisito cumplido)** | Base sembrada en Neon con TLS | Conteos: `control` 26 tablas, 23 por tenant, `016.1`, mapa 17, 28 filas de funciones, 3 proveedores |
 | 1 | **Redis** | **URL interna** del almacén (`redis://<host-interno>:6379`, red privada) | Instancia en la misma región que el backend; el host interno responde; `rediss://` externo **no** se habilita (D-17) |
-| 2 | **Backend** | URL del servicio (`https://<backend>.onrender.com`) y **Root Directory `Fase 2/Evidencias Proyecto/backend`** (relativo a la raíz del repositorio) | `/health` 200 y `/ready` 200 con la base despierta; `/openapi.json` 79 paths; limitador en **600/min** con `confiar_proxy=false` y `REDIS_URL` interno |
-| 3 | **SPA** | Dominio de la SPA (`https://<app>.vercel.app`) y **Root Directory `Fase 2/Evidencias Proyecto/frontend`** (relativo a la raíz del repositorio) | Ruta profunda 200 HTML; `/api/v1/...` con `X-Request-ID`; **ambas formas con y sin barra final** sin 307; **transporte SSE con token controlado** (no es la prueba de la SPA, D-18) |
+| 2 | **Backend** | URL del servicio (`https://<backend>.onrender.com`) y **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend`** (relativo a la raíz del repositorio) | `/health` 200 y `/ready` 200 con la base despierta; `/openapi.json` 79 paths; limitador en **600/min** con `confiar_proxy=false` y `REDIS_URL` interno |
+| 3 | **SPA** | Dominio de la SPA (`https://<app>.vercel.app`) y **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`** (relativo a la raíz del repositorio) | Ruta profunda 200 HTML; `/api/v1/...` con `X-Request-ID`; **ambas formas con y sin barra final** sin 307; **transporte SSE con token controlado** (no es la prueba de la SPA, D-18) |
 | 4 | **Segundo pase al backend** | `ALLOWED_ORIGINS` **y** `AZP_PERMITIDOS` declarados **a la vez** con el dominio de la SPA | CORS con el origen de la SPA; login 200 y `/auth/me` con rol; **prueba SSE completa de dos sesiones inmediatamente después de este paso** (V-04) |
 | 5 | **Verificación final** | Evidencia | `/health`, `/ready`, login, mutación real, **SSE en vivo (obligatorio)**, arranque en frío, suspensión de la base |
 
@@ -917,7 +917,7 @@ Reglas transversales:
 ### 7.3 Contrato de la configuración del hosting de la SPA
 
 Un solo archivo versionado, en `frontend/`, en JSON válido. El proyecto se crea con el directorio raíz
-**`Fase 2/Evidencias Proyecto/frontend`** —ruta **relativa a la raíz del repositorio**, no al workspace
+**`Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`** —ruta **relativa a la raíz del repositorio**, no al workspace
 local— y el archivo se lee desde esa raíz; **el resto de la configuración de build vive en el archivo**,
 no solo en el panel.
 

@@ -19,8 +19,8 @@
 > necesita el dominio de Vercel de T10.
 
 > **Rutas raíz de los paneles.** Render y Vercel las piden **relativas a la raíz del repositorio**
-> (`Proyecto Capstone`), no al workspace local: `Fase 2/Evidencias Proyecto/backend` y
-> `Fase 2/Evidencias Proyecto/frontend`. El `vercel.json` vive en `frontend/` y se lee desde esa raíz;
+> (`Proyecto Capstone`), no al workspace local: `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend` y
+> `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`. El `vercel.json` vive en `frontend/` y se lee desde esa raíz;
 > `outputDirectory` sigue siendo `dist/frontend-app/browser`.
 
 ## Convenciones
@@ -51,7 +51,7 @@
 
 **Pasos:**
 
-- [x] Implementar `raiz = Path(__file__).resolve().parents[4]` (`Fase 2/Evidencias Proyecto`) y una
+- [x] Implementar `raiz = Path(__file__).resolve().parents[4]` (`Fase 2/Evidencias Proyecto/Evidencias de sistema`) y una
       función `verificar(raiz) -> list[Hallazgo]` inyectable.
 - [x] Caso 1: `git ls-files`, basename `^\.env(\.|$)` y exclusión de `*.env.example`.
 - [x] Caso 2: `git check-ignore --no-index --quiet` **por ruta** (`.env`, `.env.local`,
@@ -509,7 +509,7 @@ valores.
 - [ ] Registrar el prerrequisito de la base con sus conteos (sin cadena ni contraseña).
 - [ ] Crear **Render Key Value** en la misma región; copiar la URL **interna** `redis://…:6379` al
       servicio (no habilitar acceso externo).
-- [ ] Crear el **web service** con el repo, **Root Directory `Fase 2/Evidencias Proyecto/backend`**
+- [ ] Crear el **web service** con el repo, **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/backend`**
       (relativo a la raíz del repositorio, no al workspace local), Docker, plan Free y sonda `/health`.
 - [ ] Declarar las variables del backend por nombre (incluida `AZP_PERMITIDOS` y `REDIS_URL`), sin
       escribir valores en el repositorio.
@@ -640,7 +640,7 @@ del fix.
       `x-vercel-enable-rewrite-caching: 0`; sustituir `<backend>` por el host real de Render.
 - [x] Sin `trailingSlash`, `cleanUrls` ni `headers` dentro de una reescritura.
 - [x] Validar el JSON y hacer commit/push.
-- [ ] Crear el proyecto en Vercel con **Root Directory `Fase 2/Evidencias Proyecto/frontend`** (relativo
+- [ ] Crear el proyecto en Vercel con **Root Directory `Fase 2/Evidencias Proyecto/Evidencias de sistema/frontend`** (relativo
       a la raíz del repositorio); sin variables de entorno. El `vercel.json` se lee desde esa raíz y
       `outputDirectory` sigue siendo `dist/frontend-app/browser`.
 - [ ] Verificar ruta profunda, favicons y API a través del rewrite.

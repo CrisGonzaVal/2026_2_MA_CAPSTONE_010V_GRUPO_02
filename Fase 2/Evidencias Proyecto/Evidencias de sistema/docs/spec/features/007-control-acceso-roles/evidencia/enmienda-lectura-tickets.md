@@ -36,7 +36,7 @@ Comprobación en vivo de esta tarea: `GET http://localhost:8000/openapi.json` de
 
 ## 3. Semilla recreada
 
-Comandos ejecutados en `Fase 2/Evidencias Proyecto/`:
+Comandos ejecutados en `Fase 2/Evidencias Proyecto/Evidencias de sistema/`:
 
 ```
 docker compose -f docker-compose.yml down -v

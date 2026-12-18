@@ -80,7 +80,7 @@ negocio, contrato de API ni dato:
 - **Panel de métricas del Superadmin**: es otra feature; aquí solo se expone el endpoint.
 - **Gate local `verificar.ps1`/`.cmd`**: no se crea.
 - **GitHub Actions / CI**: requeriría `.github/workflows` en la raíz del repositorio, fuera
-  de `Fase 2/Evidencias Proyecto/` (`AGENTS.md` §0).
+  de `Fase 2/Evidencias Proyecto/Evidencias de sistema/` (`AGENTS.md` §0).
 - **Redis y cualquier caché**: Feature 025.
 - **Paginación (026), refactor de servicios grandes (027), ESLint/Prettier y `shared/interfaces`
   (028), load testing (029)**.

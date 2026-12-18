@@ -4,9 +4,9 @@
 
 **Este directorio es el único territorio de trabajo.**
 
-- Toda lectura, escritura, edición, búsqueda, análisis o ejecución ocurre dentro de `Fase 2/Evidencias Proyecto/` (la carpeta donde vive este archivo). Nada fuera.
+- Toda lectura, escritura, edición, búsqueda, análisis o ejecución ocurre dentro de `Fase 2/Evidencias Proyecto/Evidencias de sistema/` (la carpeta donde vive este archivo). Nada fuera.
 - **Única excepción: los comandos de git.** `git status`, `git diff`, `git log`, `git show`, `git add`, `git commit` pueden ejecutarse sobre el repositorio completo, porque la raíz del repo está por encima. Aun así, al reportar resultados de git, **enfócate solo en los cambios de este proyecto** e ignora lo que ocurra en otras fases.
-- **No leas, listes ni explores las fases anteriores o posteriores.** `../../Fase 1/`, `../../Fase 3/` y cualquier otra carpeta hermana están **fu de alcance**. No abras archivos `.docx`, `.pdf`, diagramas, prototipos ni prototipos UI/UX de otras fases, aunque aparezcan listados en `git status`.
+- **No leas, listes ni explores las fases anteriores o posteriores.** `../../../Fase 1/`, `../../../Fase 3/` y cualquier otra carpeta hermana están **fu de alcance**. No abras archivos `.docx`, `.pdf`, diagramas, prototipos ni prototipos UI/UX de otras fases, aunque aparezcan listados en `git status`.
 - Si una tarea parece requerir un archivo fuera de este directorio, **pide permiso antes**. No lo asumas.
 - Solo sales de aquí si el usuario lo dice explícitamente ("revisa la Fase 1", "mira el prototype de UX", etc.).
 
@@ -32,7 +32,7 @@ Compustock ERP es un sistema web para la administración centralizada, trazabili
 - **Entorno local**: Docker Compose levanta `db`, `backend` (puerto 8000) y `frontend` (puerto 8080).
 
 ## 4. Estructura del Espacio de Trabajo
-Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/` (donde vive este archivo). Arquitectura definida en `docs/spec/stack.md`:
+Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/Evidencias de sistema/` (donde vive este archivo). Arquitectura definida en `docs/spec/stack.md`:
 - `docs/spec/` — Documentación viva de Spec-Driven Development (única fuente de verdad): `constitucion.md`, `roadmap.md`, `stack.md`.
 - `docs/diagramas/` — Diagramas en **HTML + PNG** generados con el skill `diagram-design`: casos de uso por actor y vista general del sistema.
 - `docs/spec/features/` — Especificaciones por incremento (`spec.md`, `plan.md`, `tasks.md`).
@@ -42,7 +42,7 @@ Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/` (donde vive 
 - `.agents/skills/` — Skills del proyecto (ver §9). `opencode.json` y `skills-lock.json` configuran tooling.
 - `docs/spec/deuda-tecnica.md` — Registro único de deuda técnica abierta: hallazgos, severidad dev/producción y cierre propuesto. Fuente única; ningun otro archivo (`roadmap.md`, `MEMORY.md`) repite su contenido.
 
-> **Fuera de alcance**: `../../Fase 1/` y `../../Fase 3/` existen en el mismo repositorio pero **no se leen** (ver §0). No son fuente de verdad para este trabajo.
+> **Fuera de alcance**: `../../../Fase 1/` y `../../../Fase 3/` existen en el mismo repositorio pero **no se leen** (ver §0). No son fuente de verdad para este trabajo.
 
 > **Nota de migración**: el código actual está en fase de migración a esta estructura, que es la normativa desde hoy.
 
@@ -129,7 +129,7 @@ Las rutas son relativas a la raíz de `Fase 2/Evidencias Proyecto/` (donde vive 
 - No cambies el esquema de autenticación ni reintroduzcas JWT local HS256: Clerk es la única autoridad de autenticación desde la Feature 006. La autorización por rol (guards, permisos, redirecciones por rol) se implementó en la Feature 007; no se reabre ni se reimplementa fuera de su matriz central.
 - No instales paquetes en `package.json` o `requirements.txt` sin previo análisis de dependencias.
 - No subas secretos, credenciales ni archivos `.env` al repositorio.
-- **No leas ni modifiques nada fuera de `Fase 2/Evidencias Proyecto/`** — incluidas las fases hermanas. Los comandos de git son la única excepción (ver §0).
+- **No leas ni modifiques nada fuera de `Fase 2/Evidencias Proyecto/Evidencias de sistema/`** — incluidas las fases hermanas. Los comandos de git son la única excepción (ver §0).
 
 ## 8. Flujo de Trabajo (Spec-Driven Development)
 1. Leer `docs/spec/constitucion.md`, `docs/spec/roadmap.md` y `docs/spec/stack.md` antes de cada tarea.

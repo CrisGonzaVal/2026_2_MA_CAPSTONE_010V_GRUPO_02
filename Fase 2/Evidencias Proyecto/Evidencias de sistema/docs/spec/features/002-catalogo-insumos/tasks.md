@@ -221,7 +221,7 @@ frontend **12 tests en verde** (4 previos + 8 nuevos) · `npm run build` compila
 - [x] `roadmap.md`: fila de la Feature 002 con los 3 enlaces del índice
 - [x] `MEMORY.md`: estado, decisiones (D-1 con su disparador) y aprendizajes
 - [x] `grep` de coherencia sobre `AGENTS.md`, `MEMORY.md` y `.agents/skills/`
-- [x] `git status` — ningún archivo fuera del alcance de `Fase 2/Evidencias Proyecto/`
+- [x] `git status` — ningún archivo fuera del alcance de `Fase 2/Evidencias Proyecto/Evidencias de sistema/`
 
 ## Desviaciones y hallazgos
 

@@ -1,7 +1,7 @@
 """AC-1, AC-2, AC-3 y AC-4 de la Feature 030: higiene de secretos versionados.
 
 La comprobacion es ejecutable y falla, no es una convencion: recorre el arbol
-versionado y la historia del **proyecto** (`Fase 2/Evidencias Proyecto`) y
+versionado y la historia del **proyecto** (`Fase 2/Evidencias Proyecto/Evidencias de sistema`) y
 devuelve un `Hallazgo` por cada hueco.
 
 Raiz acotada (D-10, H-04)
@@ -59,7 +59,7 @@ from urllib.parse import urlsplit
 import pytest
 
 #: Raiz del proyecto: `backend/tests/no_funcional/seguridad/<este archivo>`.
-#: `parents[4]` es `Fase 2/Evidencias Proyecto`; nunca se resuelve con
+#: `parents[4]` es `Fase 2/Evidencias Proyecto/Evidencias de sistema`; nunca se resuelve con
 #: `git rev-parse --show-toplevel` porque esa raiz incluye las fases hermanas.
 raiz = Path(__file__).resolve().parents[4]
 
@@ -460,10 +460,11 @@ def hallazgos_del_proyecto() -> list[Hallazgo]:
 
 
 def test_la_raiz_por_defecto_es_la_del_proyecto_y_no_la_del_repositorio():
-    """La raiz escaneada es `Fase 2/Evidencias Proyecto`, no el toplevel."""
+    """La raiz escaneada es `Fase 2/Evidencias Proyecto/Evidencias de sistema`, no el toplevel."""
     assert raiz == Path(__file__).resolve().parents[4]
-    assert raiz.name == "Evidencias Proyecto"
-    assert raiz.parent.name == "Fase 2"
+    assert raiz.name == "Evidencias de sistema"
+    assert raiz.parent.name == "Evidencias Proyecto"
+    assert raiz.parent.parent.name == "Fase 2"
     assert (raiz / "AGENTS.md").is_file()
     assert (raiz / "backend" / "tests" / "conftest.py").is_file()
 

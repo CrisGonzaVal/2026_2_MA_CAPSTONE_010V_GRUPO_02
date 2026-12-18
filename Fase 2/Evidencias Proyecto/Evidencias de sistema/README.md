@@ -47,9 +47,6 @@ docker compose -f docker-compose.yml down -v
 docker compose -f docker-compose.yml up -d
 ```
 
-En Windows puedes usar los atajos `reset-db.cmd` (o `reset-db.ps1` en PowerShell)
-desde la raíz del proyecto.
-
 Servicios tras `up -d`:
 
 - Frontend (nginx): <http://localhost:8080>

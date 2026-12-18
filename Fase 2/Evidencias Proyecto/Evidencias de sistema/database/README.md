@@ -64,8 +64,6 @@ docker compose -f docker-compose.yml down -v
 docker compose -f docker-compose.yml up -d
 ```
 
-En Windows: `reset-db.cmd` o `reset-db.ps1` desde la raíz del proyecto.
-
 Un cambio de esquema o de semilla se resuelve actualizando `01_`/`02_` y
 recreando el volumen; no se crean scripts nuevos ni carpetas de migración.
 
